@@ -2891,7 +2891,8 @@ def save_site(req,evidence=None):
     """After a confirmed task that led to a page of a website: its address and the names that were pressed to get there."""
     import __main__ as host
     if not memory_enabled(req) or under_examination():return
-    steps=req.get("_steps_done") or []
+    # Only what was done in a browser belongs to the page. A page that merely stood open behind another program had once been remembered with the buttons of a calculator.
+    steps=[s for s in req.get("_steps_done") or [] if s.get("action")=="app_open_url" or s.get("program") and is_browser(s["program"])]
     if not any(s.get("action") in ("app_open_url","control_action","surface_input") for s in steps):return
     asked=" ".join(str(req.get("goal") or "").split());title=method_title(req)
     if not title or private_text(asked):return
@@ -3769,11 +3770,20 @@ def keep_memory_proposal(req,obj):
     if isinstance(obj.get("speaker"),dict):req["_speaker_claim"]=obj["speaker"]
     if found:req["_memory_proposal"]=dict(req.get("_memory_proposal") or {},**found)
 
+def plain_addresses(text):
+    """An address of ordinary words is long but no secret, so its parts are looked at one by one. With a question mark, a name before the @ or a part that looks drawn by lot it stays whole."""
+    import re
+    def parts(found):
+        url=found[0];pieces=re.split(r"[/#.:]+",url)
+        if re.search(r"[?@=&%]",url) or any(len(p)>=24 or len(p)>=12 and re.search(r"\d",p) and re.search(r"[^\W\d_]",p) and "-" not in p for p in pieces):return url
+        return " ".join(pieces)
+    return re.sub(r"https?://[^\s\"'<>\\]+",parts,str(text))
+
 def private_text(text):
     """True for text that must never be remembered: secrets, codes, identity and payment numbers."""
     import re
     text=str(text)
-    if safe_record(text)!=text or re.search(spoken("private_text"),text):return True
+    if safe_record(text)!=text or re.search(spoken("private_text"),plain_addresses(text)) or re.search(r"://[^/\s]*:[^/\s]*@",text):return True
     dates=re.sub(r"\b\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\b"," ",text)
     for run in re.findall(r"\+?\d(?:[ -]?\d)+",dates):
         digits=re.sub(r"\D","",run)

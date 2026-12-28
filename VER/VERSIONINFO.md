@@ -5006,3 +5006,17 @@ Date: 2026-12-28. Source before: alpha.556 (5b385d0). Files: Companion.cs, Look.
 - After Stop the person reads one full sentence in the language of the request: that it stopped, and that what was already done stays as it is. Before, the window showed only "Stopped" in English, also for a request in Hebrew.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.557, 2026-12-28
+
+- PASS on 557, Stop during a request in Hebrew: the card and the conversation say "stopped" once and then "What was already done stays as it is", in Hebrew.
+- Small: the line at the bottom of the window still says "Stopped" in the language of the interface, which is English here. That is the interface, not an answer.
+
+### Alpha.558 A web address is no secret
+
+Date: 2026-12-28. Source before: alpha.557 (43b8f10). Files: runtime_yak.py.
+
+- Reviews that contain a web address were left out when Yak learned from his mistakes: any row of 32 signs without a space counted as a secret, also "https://friends.walla.co.il/#/login". Now the parts of an address are looked at one by one. An address with a question mark, a key or a password in it stays private.
+- What was done in another program is no longer remembered for the website that stood open behind it. The memory of walla.co.il held the buttons of the calculator.
+
+STATUS: built. The result in the real Yak follows.
