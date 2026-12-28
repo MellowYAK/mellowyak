@@ -5305,3 +5305,13 @@ Date: 2026-12-28. Source before: alpha.581 (9b31ea6). Files: runtime_yak.py, wor
 - When the person says it themselves ("tick I am not a robot"), Yak presses it as their hand and does not ask a second time. Without these words it still stops, explains and waits for their answer.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.583 Experts outside the screen, and their steps at once
+
+Date: 2026-12-28. Source before: alpha.582 (109befe). Files: runtime_yak.py, worker.py, languages.txt, words.json.
+
+- The experts are asked in a browser process of Yak's own, outside the screen. Nothing jumps up in front of the person, the process is known from the first moment, and it ends with the answer. Google answers in 2 to 4.5 seconds.
+- "Google plans the steps first": the answer also carries the steps for a machine, with the names of buttons in the language in which Windows is shown. Yak carries them out at once, without a model. What is not found on the screen, a switch with an unknown state, and anything that could delete, send, pay, install or change security is left to the model and its usual approval.
+- What worked is remembered with the words of the request, so that nobody is asked the next time. The person's "no" takes it out. A site that was found once is also known by the sound of its name in another language.
+
+STATUS: built. The result in the real Yak follows.

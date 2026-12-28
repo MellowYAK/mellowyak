@@ -2175,8 +2175,15 @@ def instant_command(source,emit,read):
                     page=call("control_list",target=target,query=plan["name"],limit=20);mark("heard")
             presses=dict(Button="invoke",MenuItem="invoke",TabItem="invoke",SplitButton="invoke",Hyperlink="invoke")
             if plan.get("clicked"):presses.update(TabItem="select",ListItem="select",RadioButton="select",CheckBox="toggle")
+            if plan.get("advised"):presses.update(ComboBox="expand")
             same=[x for x in page.get("items",[]) if str(x.get("label","")).split("\t")[0].replace("&","").strip().casefold()==wanted
                   and presses.get(x.get("role")) in (x.get("actions") or [])]
+            if plan.get("advised") and len(same)==1:
+                # A switch is only pressed when it is known to stand the other way.
+                now=same[0].get("value") if same[0].get("value") in (0,1) else None
+                if plan.get("state") or same[0].get("role")=="CheckBox":
+                    if now is None or not plan.get("state"):return False
+                    if now==int(plan["state"]=="on"):emit("answer",tr("instant.done",source["goal"]));return True
             if len(same)==1 and page.get("next_offset") is None:
                 rect=win32gui.GetWindowRect(handle);before=instant_view(handle,rect,req)
                 sent=True;call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent")
@@ -2332,10 +2339,10 @@ def row_plans(goal):
         plans.append((step,dict(plan,clicked=True) if plan["kind"]=="named" else plan))
     return (app,plans,"") if len(plans)>1 or app and plans else None
 
-def instant_row(source,emit,read):
+def instant_row(source,emit,read,found=None):
     """Several plain commands in one go. Everything is worked out before the first one is done. A name must belong to exactly one thing in the window; where it does not, the model goes on from there and is told what was done."""
     import win32gui,win32process,__main__ as host
-    found=row_plans(source.get("goal"))
+    found=found or row_plans(source.get("goal"))
     if not found:return False
     app,plans,question=found;said=[];began=time.monotonic();done=source.setdefault("_steps_done",[])
     def quiet(kind,*values,**details):
@@ -3077,7 +3084,7 @@ def known_lessons(c,program):
 
 def save_method(req):
     """After a confirmed task keep how it was done. A shorter verified way replaces the earlier one, which stays as a fallback."""
-    for save in (save_site,save_program_name):
+    for save in (save_site,save_program_name,expert_keep):
         try:save(req)
         except InterruptedError:raise
         except Exception as exc:diagnostic("memory_write_failed",type=type(exc).__name__)
@@ -3235,7 +3242,7 @@ def site_failed(address):
 def rate_site(turn,worked):
     """The person's word about the task that last reached this page: right counts double, wrong takes the page out."""
     with db() as c:
-        for ident,body in c.execute("SELECT id,body FROM memory WHERE kind IN ('site','called')").fetchall():
+        for ident,body in c.execute("SELECT id,body FROM memory WHERE kind IN ('site','called','expert')").fetchall():
             if json.loads(body).get("turn")!=turn:continue
             if worked:c.execute("UPDATE memory SET ok=ok+2,status='active' WHERE id=?",(ident,))
             else:c.execute("UPDATE memory SET fail=fail+2,status='failed' WHERE id=?",(ident,))
@@ -6579,6 +6586,13 @@ def web_assist(req,value):
 
 GOOGLE_FORM='Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":""}. name: what it is called. address: the official web address, if there is one. steps: short steps in order, with exact names of menus, buttons and keys. value: a calculated or looked up value. code: a command, only when that is the best way. Leave empty what does not apply.'
 
+def google_do_form():
+    """The same form with steps for a machine as well. The labels are asked for in the language in which Windows is shown here."""
+    import ctypes,locale
+    shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
+    return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":""},{"press":"","state":""}]}. name: the program or website. address: its official web address, if it is a website. '
+        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, press is one exact label of a menu, button or list entry as in the '+shown+' version, state is on or off only for a switch. Leave empty what does not apply.')
+
 def google_allowed(req):
     """The switch is on, or the person says Google in this very request."""
     import re
@@ -6596,6 +6610,12 @@ def google_fields(text):
     line=lambda v,n:" ".join(str(v).split())[:n] if isinstance(v,(str,int,float)) and not isinstance(v,bool) else ""
     out=dict(name=line(found.get("name"),80),value=line(found.get("value"),200),code=str(found.get("code") or "").strip()[:1500] if isinstance(found.get("code"),str) else "",
         steps=[line(s,200) for s in found["steps"][:12] if line(s,200)] if isinstance(found.get("steps"),list) else [],address=google_address(found.get("address")))
+    do=[]
+    for one in found["do"][:8] if isinstance(found.get("do"),list) else []:
+        kind=next((k for k in ("open","press") if isinstance(one,dict) and line(one.get(k),60)),None)
+        if not kind:do=[];break # A step that cannot be read makes the whole row unsure.
+        do.append({kind:line(one[kind],60),**({"state":one["state"]} if kind=="press" and one.get("state") in ("on","off") else {})})
+    out["do"]=do
     return {k:v for k,v in out.items() if v}
 
 def google_address(url):
@@ -6640,9 +6660,20 @@ def chatgpt_page(uia,page,question):
 EXPERTS=dict(google=("https://www.google.com/search?udm=50&q=",lambda host,path:host.startswith("www.google.") and path=="/search",google_page),
     chatgpt=("https://chatgpt.com/?q=",lambda host,path:host=="chatgpt.com" and not path.startswith("/auth"),chatgpt_page))
 
-def google_ask(req,question,seconds=14,expert="google"):
+def expert_folder():return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"expert-browser"
+
+def expert_left_over():
+    """An expert browser that an earlier end of Yak left behind. Only the process that was written down, while it still is that one."""
+    import psutil
+    note=expert_folder().with_suffix(".pid")
+    try:
+        pid,created=note.read_text().split();old=psutil.Process(int(pid))
+        if abs(old.create_time()-float(created))<1 and any(str(expert_folder()) in a for a in old.cmdline()):old.terminate();old.wait(2)
+    except (OSError,ValueError,psutil.Error):pass
+
+def google_ask(req,question,seconds=14,expert="google",show=False):
     """One question to the AI answer of Google, or to ChatGPT, in a private window of the person's own browser: no account, and nothing is kept. The window is closed again when it is still only this page. A check page is never answered: it stays open for the person."""
-    import subprocess,win32gui,win32process,psutil
+    import subprocess,threading,win32gui,win32process,psutil
     from urllib.parse import quote,urlsplit
     from pywinauto.uia_defines import IUIA
     exe=default_browser();before=set();front=win32gui.GetForegroundWindow();uia=IUIA().iuia;began=time.monotonic();window=0;out={};stopped="";stay=False;ours=False
@@ -6651,42 +6682,103 @@ def google_ask(req,question,seconds=14,expert="google"):
         found=[]
         def one(h,_):
             try:
-                if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h) and not win32gui.GetWindow(h,4) and Path(psutil.Process(win32process.GetWindowThreadProcessId(h)[1]).exe()).name.casefold()==exe.name.casefold():found.append(h)
+                if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h) and not win32gui.GetWindow(h,4) and (win32process.GetWindowThreadProcessId(h)[1]==own.pid if own else Path(psutil.Process(win32process.GetWindowThreadProcessId(h)[1]).exe()).name.casefold()==exe.name.casefold()):found.append(h)
             except Exception:pass
             return True
         win32gui.EnumWindows(one,None);return found
-    before=set(windows())
-    private=PRIVATE_WINDOW.get(exe.name.casefold(),"--incognito")
-    subprocess.Popen([str(exe),*([private] if private.startswith("-private") else [private,"--new-window"]),start+quote(question)],close_fds=True)
+    own=None;before=set(windows());private=PRIVATE_WINDOW.get(exe.name.casefold(),"--incognito")
+    if private.startswith("-private"):subprocess.Popen([str(exe),private,start+quote(question)],close_fds=True)
+    else:
+        # A browser process of its own, outside the screen: nothing jumps up in front of the person, its process is known from the first moment, and closing it touches nothing of theirs.
+        expert_left_over();quiet=subprocess.STARTUPINFO();quiet.dwFlags=subprocess.STARTF_USESHOWWINDOW;quiet.wShowWindow=4
+        own=subprocess.Popen([str(exe),"--user-data-dir="+str(expert_folder()),private,"--no-first-run","--no-default-browser-check","--disable-features=CalculateNativeWinOcclusion",
+            "--force-renderer-accessibility","--window-position=-20000,0","--window-size=1200,900","--new-window",start+quote(question)],startupinfo=quiet,close_fds=True)
+        try:expert_folder().with_suffix(".pid").write_text(f"{own.pid} {psutil.Process(own.pid).create_time()}")
+        except (OSError,psutil.Error):pass
     try:
         while time.monotonic()-began<seconds and not out and not stopped:
-            check_cancellation();time.sleep(.3)
+            check_cancellation();time.sleep(.15)
             window=window or next((h for h in windows() if h not in before),0)
             if not window:continue
             try:
                 page=uia.ElementFromHandle(window).FindFirst(4,uia.CreatePropertyCondition(30003,50030))
                 if not page:continue
                 place=urlsplit(str(page.GetCurrentPropertyValue(30045) or ""));host=(place.hostname or "").casefold()
-                if host and not here(host,place.path):stopped="check";stay=True;break
+                if host and not here(host,place.path):stopped="check";stay=show or not own;break
                 ours=bool(host);out=read_page(uia,page,question)
             except InterruptedError:raise
             except Exception:check_cancellation()
     finally:
-        try:
+        if own and stay and window:
+            try:win32gui.SetWindowPos(window,0,80,60,1200,900,0);win32gui.SetForegroundWindow(window)
+            except Exception as exc:diagnostic("google_window_left",type=type(exc).__name__)
+        elif own:
+            def end():
+                try:
+                    if window:win32gui.PostMessage(window,0x10,0,0);own.wait(3)
+                    else:own.terminate()
+                except subprocess.TimeoutExpired:own.terminate()
+                except Exception:pass
+            closing=threading.Thread(target=end);closing.start()
+        else:
+          try:
             if window and not stay and win32gui.IsWindow(window):
                 tabs=uia.ElementFromHandle(window).FindAll(4,uia.CreatePropertyCondition(30003,50019))
                 if tabs.Length<=1 and ours:win32gui.PostMessage(window,0x10,0,0)
-        except Exception as exc:diagnostic("google_window_left",type=type(exc).__name__)
-        if front and not stay:give_front_back(front,req)
+          except Exception as exc:diagnostic("google_window_left",type=type(exc).__name__)
+        if front and not stay and not own:give_front_back(front,req)
         diagnostic("google_answer",expert=expert,found=sorted(out),stopped=stopped,window=bool(window),duration_ms=round((time.monotonic()-began)*1000))
     return dict(out,stopped=stopped) if stopped else out
 
 def google_words(kind):
     words=spoken("google_"+kind);return words.get(_answer_language,words["en"])
 
-def google_assist(req,query,emit):
+def expert_known(req):
+    """What an expert said about these very words before, when it worked. Then nobody is asked again."""
+    import re
+    if not memory_enabled(req):return None
+    words=lambda t:sorted(re.findall(r"\w+",str(t).casefold()));said=words(req.get("goal"))
+    with db() as c:rows=c.execute("SELECT id,body FROM memory WHERE kind='expert' AND status='active' ORDER BY updated DESC LIMIT 300").fetchall()
+    for ident,body in rows:
+        row=json.loads(body)
+        if words(row.get("asked"))==said:
+            with db() as c:c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),ident))
+            diagnostic("expert_known");return dict(source="remembered from "+str(row.get("source"))[:40],fields=row["fields"],snippets=[json.dumps(row["fields"],ensure_ascii=False)[:2500]],note="This way worked here before.")
+    return None
+
+def expert_keep(req):
+    """After a task that was done with the help of an expert: the question and the steps, on this computer only. The person's "no" takes it out again."""
+    said=req.get("_expert_said");asked=" ".join(str(req.get("goal") or "").split())
+    if not said or not memory_enabled(req) or under_examination() or private_text(asked):return
+    now=time.time();fields=said["fields"];body=json.dumps(dict(asked=asked[:200],fields=fields,source=said["source"],turn=task_id),ensure_ascii=False)
+    with db() as c:
+        same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='expert'") if json.loads(b).get("asked","").casefold()==asked[:200].casefold()),None)
+        if same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,body=? WHERE id=?",(now,body,same))
+        else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('expert',?,?,?,'web',1,?,?)",(fields.get("name",""),asked[:80],body,now,now))
+        c.execute("DELETE FROM memory WHERE kind='expert' AND id NOT IN (SELECT id FROM memory WHERE kind='expert' ORDER BY updated DESC LIMIT 300)")
+    diagnostic("expert_kept",repeated=bool(same))
+
+def expert_row(req,emit,read):
+    """The steps of the expert, carried out at once and without a model. Only opening a program and pressing plain names; the first step that is not found on the screen, or that could change more than it says, leaves the rest to the model."""
+    import re
+    do=((req.get("_expert_said") or {}).get("fields") or {}).get("do") or [];plans=[]
+    if len(do)<2 or "open" not in do[0] or any("open" in s for s in do[1:]):return False
+    if any(re.search(spoken("expert_not_alone"),v,re.I) for s in do for v in s.values()):diagnostic("expert_row",stage="careful");return False
+    for s in do:
+        if "open" in s:plans.append((tr("expert.open",s["open"]),dict(kind="open",name=s["open"])))
+        else:plans.append((tr("expert.press",s["press"]),dict(kind="named",name=s["press"],clicked=True,advised=True,state=s.get("state"))))
+    plan_state.update(asked=True,own=True,steps=[t for t,_ in plans],at=1);plan_state.pop("shown",None);plan_show()
+    said=[]
+    def hold(kind,*values,**details):
+        if kind=="answer":said.append(values)
+        else:emit(kind,*values,**details)
+    if not instant_row(req,hold,read,("",plans,"")):return False
+    expert_keep(req);diagnostic("expert_row",stage="complete",steps=len(plans))
+    emit("answer",tr("expert.done"," → ".join(s.get("open") or s["press"] for s in do)));return True
+
+def google_assist(req,query,emit,form=None):
     """What Google's AI says about one general question, as data in fixed fields. It never decides anything: the model or a check in this program does."""
-    question=query.rstrip(" .?!")+"? "+GOOGLE_FORM;found={};who="Google"
+    question=query.rstrip(" .?!")+"? "+(form or GOOGLE_FORM);found={};who="Google"
     if google_rests():diagnostic("google_rests")
     else:
         emit("toolStep",tr("google.asking"));found=google_ask(req,question)
@@ -6710,23 +6802,27 @@ def chatgpt_window(req,emit):
     found=next((m for m in (re.fullmatch(p,said,re.I) for p in spoken("ask_chatgpt")) if m),None)
     if not found or len(said)>400 or private_text(said):return False
     emit("toolStep",tr("chatgpt.asking"))
-    answer=google_ask(req,found["ask"].strip(" ,:.-"),45,"chatgpt").get("text","")
+    answer=google_ask(req,found["ask"].strip(" ,:.-"),45,"chatgpt",True).get("text","")
     emit("answer",tr("chatgpt.says",answer) if answer else tr("chatgpt.none"));return True
 
-def google_first(req,emit):
+def google_first(req,emit,read):
     """The mode in which Google plans: its steps for the request are shown at once, and the model on this computer carries them out and checks them on the screen. Only the words of the request and the name of the program in front are sent."""
     import re,psutil
     goal=" ".join(str(req.get("goal") or "").split())
     if req.get("googleAdvisor") is not True or req.get("googleFirst") is not True or req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or req.get("_web_evidence"):return
+    known=expert_known(req)
+    if known:
+        req["_expert_said"]=req["_web_evidence"]=known;return expert_row(req,emit,read)
     if goal.endswith("?") or not re.search(spoken("asks_for_action"),goal,re.I) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
     front=next((r for r in everything_open(req) if not r.get("minimized")),None)
     place=" ("+Path(front["program"]).stem+")" if front and front["program"].casefold() not in ("explorer.exe","claude.exe") else ""
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
-    found=google_assist(req,goal.rstrip(" .!")+place+". Windows 11: "+google_words("how"),emit)
+    found=google_assist(req,goal.rstrip(" .!")+place+". Windows 11: "+google_words("how"),emit,google_do_form())
     if not found:return
-    req["_web_evidence"]=found;req["_web_used"]=True;steps=found["fields"].get("steps") or []
+    req["_expert_said"]=req["_web_evidence"]=found;req["_web_used"]=True;steps=found["fields"].get("steps") or []
     if 1<len(steps)<=6 and not plan_state.get("steps"):plan_state.update(asked=True,own=True,steps=[s[:120] for s in steps],at=1);plan_show()
-    diagnostic("google_first",steps=len(steps))
+    diagnostic("google_first",steps=len(steps),do=len(found["fields"].get("do") or []))
+    return expert_row(req,emit,read)
 
 def google_go(req,emit,read):
     """"Go to X", where nothing on this computer is called X: the address is known from last time, or Google is asked, and the site is opened. No model is needed. False leaves the request to the model."""
@@ -6750,6 +6846,9 @@ def google_go(req,emit,read):
             for (body,) in c.execute("SELECT body FROM memory WHERE kind='site' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 200"):
                 row=json.loads(body)
                 if " ".join(str(row.get("asked") or "").split()).strip(".!? ").casefold()==said.casefold():address=google_address(row.get("address"));break
+                # The same name said in another language: by its sound, and then the first page of the site.
+                host_name=re.sub(r"^https?://(?:www\.)?","",str(row.get("address") or "")).split("/")[0]
+                if len(words)==1 and len(sound_of(name))>2 and sound_of(name)==sound_of(site_name(host_name).split(".")[0]):address=google_address("https://"+host_name);break
     asked=not address
     if asked:
         req.setdefault("_advisor_queries",[]).append(said.casefold())

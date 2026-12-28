@@ -3394,13 +3394,11 @@ google.help|Free, and it works with every model. When a name is unknown or sever
 google.asking|Asking Google…|Спрашиваю Google…
 google.says|Google says: {0}|Google отвечает: {0}
 google.none|Google gave no usable answer. I go on by myself.|Google не дал подходящего ответа. Продолжаю сам.
-google.check|Google shows a page that only you can answer. It stays open; I go on without it.|Google показывает страницу, на которую можете ответить только вы. Она остаётся открытой, я продолжаю без неё.
 he.google.switch|מומחה מייעץ: לשאול את Google כש־Yak לא יודע איך לפעול|מומחה מייעץ: לשאול את Google כש־Yak לא יודע איך לפעול
 he.google.help|חינם, ועובד עם כל מודל. כששם לא מוכר או כשכמה ניסיונות נכשלו, Yak פותח את Google בחלון פרטי בדפדפן, בלי חשבון, שואל שאלה כללית קצרה אחת, קורא את התשובה וסוגר את החלון. השיחה והקבצים לא נשלחים, ושום דבר לא נשמר בדפדפן. תמיד אפשר לומר: תבדוק בגוגל. אם ל־Google אין תשובה, נשאל ChatGPT באותה דרך.|חינם, ועובד עם כל מודל. כששם לא מוכר או כשכמה ניסיונות נכשלו, Yak פותח את Google בחלון פרטי בדפדפן, בלי חשבון, שואל שאלה כללית קצרה אחת, קורא את התשובה וסוגר את החלון. השיחה והקבצים לא נשלחים, ושום דבר לא נשמר בדפדפן. תמיד אפשר לומר: תבדוק בגוגל. אם ל־Google אין תשובה, נשאל ChatGPT באותה דרך.
 he.google.asking|שואל את Google…|שואל את Google…
 he.google.says|Google עונה: {0}|Google עונה: {0}
 he.google.none|Google לא נתן תשובה מתאימה. ממשיך לבד.|Google לא נתן תשובה מתאימה. ממשיך לבד.
-he.google.check|Google מציג דף שרק אדם יכול לענות עליו. הוא נשאר פתוח, ואני ממשיך בלעדיו.|Google מציג דף שרק אדם יכול לענות עליו. הוא נשאר פתוח, ואני ממשיך בלעדיו.
 google.first|Let Google plan the steps first|Пусть Google сначала составит план
 google.first_help|For every action that Yak cannot do at once, Google first writes the steps. You see them immediately, and the model on this computer carries them out and checks them on your screen. The words of your request and the name of the program in front are sent. Requests with numbers, addresses or private details are not.|Для каждого действия, которое Yak не может выполнить сразу, Google сначала пишет шаги. Вы сразу их видите, а модель на этом компьютере выполняет их и проверяет на экране. Отправляются слова запроса и название открытой программы. Запросы с номерами, адресами и личными данными не отправляются.
 he.google.first|ש־Google יתכנן קודם את השלבים|ש־Google יתכנן קודם את השלבים
@@ -3411,3 +3409,11 @@ chatgpt.none|ChatGPT gave no answer.|ChatGPT не дал ответа.
 he.chatgpt.asking|שואל את ChatGPT|שואל את ChatGPT
 he.chatgpt.says|ChatGPT עונה: {0}|ChatGPT עונה: {0}
 he.chatgpt.none|ChatGPT לא נתן תשובה.|ChatGPT לא נתן תשובה.
+google.check|Google wants to know whether a person is there. I leave that page and go on another way.|Google хочет убедиться, что здесь человек. Я оставляю эту страницу и продолжаю иначе.
+he.google.check|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.
+expert.open|Open {0}|Открыть {0}
+he.expert.open|לפתוח את {0}|לפתוח את {0}
+expert.press|Press {0}|Нажать «{0}»
+he.expert.press|ללחוץ על {0}|ללחוץ על {0}
+expert.done|Done, on the advice of the expert: {0}. Did it work?|Сделано по совету эксперта: {0}. Получилось?
+he.expert.done|בוצע לפי עצת המומחה: {0}. זה הצליח?|בוצע לפי עצת המומחה: {0}. זה הצליח?
