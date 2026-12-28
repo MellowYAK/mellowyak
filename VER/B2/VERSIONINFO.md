@@ -4440,3 +4440,15 @@ Date: 2026-12-28. Source before: alpha.601 (32e2cef). Files: expert_plan.py, run
 - When an expert needs to know something about this computer, Yak looks it up and asks again: open programs, buttons in the window, installed programs, the system, or a picture when its own switch is on.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.603 Expert team
+
+Date: 2026-12-28. Source before: alpha.602 (e85c5fe). Files: Team.cs, runtime_yak.py, worker.py, Companion.cs, languages.txt, words.json.
+
+- Settings, Permissions, "Expert team": the person chooses which expert plans, finds the button, looks at pictures, looks things up, writes texts and checks plans. "Automatic" goes by the time each good answer really took here. A button beside each role tries it.
+- The experts can work without the model on this computer. What they cannot do then is said plainly.
+- A second expert looks over long plans, or when the person asks for a second opinion.
+- Perplexity is not offered: without an account its page asks for a sign-in instead of answering.
+- More words for actions are known, such as put, arrange, sort and enable, so that the expert is asked at once.
+
+STATUS: built. The result in the real Yak follows.
