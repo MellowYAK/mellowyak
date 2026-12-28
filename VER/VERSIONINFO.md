@@ -4938,3 +4938,18 @@ Date: 2026-12-28. Source before: alpha.551 (8accfed). Files: runtime_yak.py.
 - The whole request is decided in one take: a model on this computer is told beside a request with several steps that one call presses all named things in a row, also those that appear only after an earlier press, with a whole example. Yak then does the presses one after another without asking the model in between. The way to do it existed, the model did not use it.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.552, 2026-12-28
+
+- PASS on 552, "go to Stopwatch, press Start and then press Pause" with agw-35b: 47.4 seconds. The model still decided one press at a time, although it was told how to do all in one call. It wrote "Sto pwatch" in its answer. 553 does such rows without the model.
+- PASS: the first request after an update kept 11,615 tokens and read 4,439.
+
+### Alpha.553 A row of plain commands in one go
+
+Date: 2026-12-28. Source before: alpha.552 (3e060f6). Files: runtime_yak.py, worker.py, words.json.
+
+- One take for every request that is a row of plain commands, in any program: "in the Clock window go to Stopwatch, press Start and then press Pause". Yak works out all steps first and then does them one after another without a model. Every name must belong to exactly one thing in the window. If one step is anything else, for example a condition, nothing of this is used and the model decides as before. If a step does not go as planned, the model goes on from there and is told what was done.
+- A question at the end ("and tell me what is written there") is answered by the model, which then only has to read.
+- What is typed after opening a program goes only into a new window.
+
+STATUS: built. The result in the real Yak follows.

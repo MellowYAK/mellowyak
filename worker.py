@@ -7511,7 +7511,7 @@ def run(req):
             if req.get("mode")=="chat":rt.plan_begin(req)
             # An insult or an apology alone is no task: the character answers for itself, and no model is asked.
             if isinstance(req.get("feelingAnswer"),str) and req["feelingAnswer"]:emit("answer",req["feelingAnswer"][:200]);return
-            if rt.instant_command(req,emit,read) or rt.instant_chain(req,emit,read):return
+            if rt.instant_command(req,emit,read) or rt.instant_chain(req,emit,read) or rt.instant_row(req,emit,read):return
             rt.set_agent_guard(None)
     if req.get("mode")=="chat" and not req.get("photo") and not req.get("document"):
         import re

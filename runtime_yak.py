@@ -2074,6 +2074,77 @@ def instant_chain(source,emit,read):
     if good:plan_show(True)
     emit("answer",tr("instant.result",asked[0],result,first["name"]) if asked else tr("instant.done",source["goal"]) if good else said[-1][1]);return True
 
+def row_plans(goal):
+    """A request as a row of plain commands: the program that it names, the commands with their own words, and the question at the end, if any. None when one step is anything else, because it could be a condition for the others."""
+    import re
+    steps=spoken_steps(goal) or [" ".join(str(goal or "").split()).rstrip(".!")];app="";plans=[]
+    for pattern in spoken("row_where"):
+        found=re.fullmatch(pattern,steps[0],flags=re.I)
+        if found:
+            app=found["app"].strip(" \"'");steps=([found["rest"]] if found["rest"] else [])+steps[1:];break
+    for i,step in enumerate(steps):
+        if plans and i==len(steps)-1 and re.match(spoken("row_question"),step,flags=re.I):return app,plans,step
+        plan=next((dict(kind="named",name=m["a"].strip(" \"'"),goto=True) for p in spoken("row_goto") for m in [re.fullmatch(p,step,flags=re.I)] if m),None) or instant_parse(step)
+        text=None if plan else plain_writing(step)
+        if text:plan=dict(kind="type",text=text)
+        if not plan or plan.get("app") or plan["kind"] not in ("named","keys","type","place","entry") and not (plan["kind"]=="open" and i==0 and not app and not plan.get("windows")):return None
+        plans.append((step,dict(plan,clicked=True) if plan["kind"]=="named" else plan))
+    return (app,plans,"") if len(plans)>1 or app and plans else None
+
+def instant_row(source,emit,read):
+    """Several plain commands in one go. Everything is worked out before the first one is done. A name must belong to exactly one thing in the window; where it does not, the model goes on from there and is told what was done."""
+    import win32gui,win32process,__main__ as host
+    found=row_plans(source.get("goal"))
+    if not found:return False
+    app,plans,question=found;said=[];began=time.monotonic();done=source.setdefault("_steps_done",[])
+    def quiet(kind,*values,**details):
+        if kind in ("answer","providerError"):said.append((kind,str(values[0]) if values else ""))
+        else:emit(kind,*values,**details)
+    def leave(stage):
+        diagnostic("instant_row",stage=stage,steps=len(plans),done=len(done),duration_ms=round((time.monotonic()-began)*1000))
+        if not done:source.pop("_steps_done",None)
+        return False
+    if plans[0][1]["kind"]=="open":
+        # Nothing is written into work that is open already.
+        writes=any(p["kind"] in ("type","keys") for _,p in plans[1:]);fronts=set();win32gui.EnumWindows(lambda h,_:fronts.add(h) or True,None)
+        if not instant_command(dict(source,goal=plans[0][0],_instant_plan=dict(plans[0][1],**({"new":True} if writes else {}))),quiet,read):return leave("open")
+        handle=(program_in_use(source) or {}).get("window_handle")
+        if writes and handle in fronts:return leave("not_new")
+        if not handle or said[-1:]!=[("answer",tr("instant.opened",plans[0][1]["name"]))]:return leave("open")
+        done.append(dict(action="app_open",window_title_after=win32gui.GetWindowText(handle)[:120],note="Yak opened this window for the step: "+plans[0][0]));rest=plans[1:]
+    else:
+        rest=plans;handle=source.get("externalWindow") or 0
+        if app:
+            rows=windows_by_program(source);wanted=app.casefold()
+            group=[w for w in rows if w["title"].casefold()==wanted] or [w for w in rows if w["program"]==program_meant(app,rows)]
+            if len(group)!=1:return leave("window")
+            handle=group[0]["handle"]
+    if not handle or not win32gui.IsWindow(handle):return leave("window")
+    if not quiet_mode(source) and (win32gui.IsIconic(handle) or win32gui.GetForegroundWindow()!=handle):
+        try:present_user_window(handle,host.window_identity(handle))
+        except Exception:check_cancellation();return leave("window")
+    for step,plan in rest:
+        until=time.monotonic()+3;pid=win32process.GetWindowThreadProcessId(handle)[1];fine=False
+        while True:
+            check_cancellation();said.clear()
+            # What an earlier press brings may need a moment to appear. As long as the answer is no, nothing was sent.
+            if instant_command(dict(source,goal=step,externalWindow=handle,externalPid=pid,_instant_plan=dict(plan)),quiet,read):
+                fine=said[-1:]==[("answer",tr("instant.done",step))] or plan.get("goto") and said[-1:]==[("answer",tr("instant.unchanged",step))] or plan["kind"] in ("place","entry") and said[-1:]!=[("answer",tr("instant.unchanged",step))] and said[-1:] and said[-1][0]=="answer"
+                done.append(dict(action="control_action",window_title_after=win32gui.GetWindowText(handle)[:120] if win32gui.IsWindow(handle) else "",note=("Yak did this step: " if fine else "Yak sent this step, but saw no change in the window: ")+step));break
+            if time.monotonic()>=until or plan["kind"] not in ("named","place","entry"):return leave("name")
+            time.sleep(.15)
+        if not fine:return leave("effect")
+        plan_state["at"]=min(plan_state.get("at",1)+1,len(plan_state.get("steps") or [1]));plan_show()
+        front=win32gui.GetForegroundWindow()
+        try:
+            if front!=handle and program_key(front,win32process.GetWindowThreadProcessId(front)[1])[0]==program_key(handle,pid)[0]:handle=front # A window that the step opened.
+        except Exception:check_cancellation()
+        if not win32gui.IsWindow(handle) and (step,plan)!=rest[-1]:return leave("window_gone")
+    if question:
+        source.update(externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1]);return leave("question")
+    diagnostic("instant_row",stage="complete",steps=len(plans),done=len(done),verified=True,duration_ms=round((time.monotonic()-began)*1000))
+    plan_show(True);emit("answer",tr("instant.done",source["goal"]));return True
+
 def program_in_use(req):
     """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""
     try:
