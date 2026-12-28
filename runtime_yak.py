@@ -7975,6 +7975,44 @@ def direct_way(goal):
             if len(parts)==len(rest) and all(short(a)&short(b) for a,b in zip(parts,rest)):return address
     return ""
 
+def direct_fact(req,emit):
+    """A plain question about this computer that Windows answers at once: who uses the most memory or processor, free space, battery. Only reading. True when it was answered."""
+    import re,psutil
+    if req.get("mode")!="chat" or req.get("photo") or req.get("document"):return False
+    said=" ".join(str(req.get("goal") or "").split()).rstrip("?.! ").casefold();facts=spoken("direct_facts")
+    if re.search(facts["not"],said):return False
+    kinds=[k for k in ("memory","processor","disk","battery") if any(re.search(p,said) for p in facts[k])]
+    if len(kinds)!=1:return False
+    kind=kinds[0]
+    if kind in ("memory","processor"):
+        rows={};idle=("","system idle process","system","registry","memcompression","memory compression");cores=psutil.cpu_count() or 1
+        running=list(psutil.process_iter(["name","memory_info"]))
+        if kind=="processor":
+            for p in running:
+                try:p.cpu_percent()
+                except psutil.Error:pass
+            time.sleep(.7);check_cancellation()
+        for p in running:
+            name=str(p.info["name"] or "")
+            if name.casefold() in idle:continue
+            try:rows[name]=rows.get(name,0)+(p.cpu_percent()/cores if kind=="processor" else p.info["memory_info"].rss if p.info["memory_info"] else 0)
+            except psutil.Error:pass
+        best=sorted(rows.items(),key=lambda r:-r[1])[:3]
+        if not best:return False
+        line=lambda r:(r[0][:-4] if r[0].casefold().endswith(".exe") else r[0])+(f" ({r[1]:.0f}%)" if kind=="processor" else f" ({r[1]/2**30:.1f} GB)")
+        text=tr("fact."+kind,line(best[0]))+(" "+tr("fact.next",", ".join(map(line,best[1:]))) if best[1:] else "")
+    elif kind=="disk":
+        rows=[]
+        for part in psutil.disk_partitions():
+            try:use=psutil.disk_usage(part.mountpoint)
+            except OSError:continue
+            rows.append(tr("fact.disk_one",part.mountpoint.rstrip("\\"),round(use.free/2**30),round(use.total/2**30)))
+        if not rows:return False
+        text=tr("fact.disk",", ".join(rows))
+    else:
+        power=psutil.sensors_battery();text=tr("fact.no_battery") if power is None else tr("fact.battery_charging" if power.power_plugged else "fact.battery",round(power.percent))
+    diagnostic("direct_fact",fact=kind);emit("answer",text);return True
+
 def direct_open(req,emit,read):
     """Opens what Windows opens by one command. True when the page stands there."""
     if req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document"):return False
@@ -20569,7 +20607,7 @@ def desktop_tool(req,name,args,exit_selector=None,exit_authorization=None):
         if not offset:
             # The user sees these windows too, although Yak cannot control them.
             restricted=[row for row in protected_windows() if not filter_pids or row["pid"] in filter_pids]
-            if restricted:result["restricted_windows"]=restricted
+            if restricted:result.update(restricted_windows=restricted,restricted_note="Windows does not let Yak read or use the restricted windows. Do not try them; get the facts with other tools or say what cannot be done.")
         return text_result(result)
     if name=="yak.inspect_accessibility":
         from pywinauto import Desktop

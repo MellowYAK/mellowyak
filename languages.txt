@@ -3431,8 +3431,24 @@ he.chatgpt.asking|שואל את ChatGPT|שואל את ChatGPT
 he.chatgpt.says|ChatGPT עונה: {0}|ChatGPT עונה: {0}
 he.chatgpt.none|ChatGPT לא נתן תשובה.|ChatGPT לא נתן תשובה.
 chatgpt.check|ChatGPT has reached its limit without an account. I leave it alone for half an hour and go on by myself.|ChatGPT исчерпал лимит без аккаунта. Я не трогаю его полчаса и продолжаю сам.
+fact.memory|Most memory is used by {0}.|Больше всего памяти занимает {0}.
+fact.processor|The processor is used most by {0}.|Больше всего процессор занимает {0}.
+fact.next|After it: {0}.|Затем: {0}.
+fact.disk|Free space: {0}.|Свободное место: {0}.
+fact.disk_one|{0} {1} GB of {2} GB|{0} {1} ГБ из {2} ГБ
+fact.battery|The battery is at {0}%.|Заряд батареи: {0}%.
+fact.battery_charging|The battery is at {0}% and the charger is connected.|Заряд батареи: {0}%, зарядка подключена.
+fact.no_battery|This computer has no battery.|В этом компьютере нет батареи.
 google.check|Google wants to know whether a person is there. I leave that page and go on another way.|Google хочет убедиться, что здесь человек. Я оставляю эту страницу и продолжаю иначе.
 he.chatgpt.check|ChatGPT הגיע למגבלה שלו ללא חשבון. אני מניח לו לחצי שעה וממשיך לבד.|ChatGPT הגיע למגבלה שלו ללא חשבון. אני מניח לו לחצי שעה וממשיך לבד.
+he.fact.memory|הכי הרבה זיכרון תופסת התוכנה {0}.|הכי הרבה זיכרון תופסת התוכנה {0}.
+he.fact.processor|הכי הרבה מעבד צורכת התוכנה {0}.|הכי הרבה מעבד צורכת התוכנה {0}.
+he.fact.next|אחריה: {0}.|אחריה: {0}.
+he.fact.disk|מקום פנוי: {0}.|מקום פנוי: {0}.
+he.fact.disk_one|{0} {1} GB מתוך {2} GB|{0} {1} GB מתוך {2} GB
+he.fact.battery|הסוללה טעונה ב-{0}%.|הסוללה טעונה ב-{0}%.
+he.fact.battery_charging|הסוללה טעונה ב-{0}% והמטען מחובר.|הסוללה טעונה ב-{0}% והמטען מחובר.
+he.fact.no_battery|במחשב הזה אין סוללה.|במחשב הזה אין סוללה.
 he.google.check|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.
 expert.open|Open {0}|Открыть {0}
 he.expert.open|לפתוח את {0}|לפתוח את {0}

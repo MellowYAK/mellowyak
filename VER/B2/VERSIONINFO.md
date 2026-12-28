@@ -4626,3 +4626,11 @@ Date: 2026-12-28. Source before: alpha.622 (ff3f43c). Files: worker.py.
 - A window that Windows protects, such as Task Manager, no longer turns a question into an answer about closing. The model is told why and gets the facts in another way.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.624 Facts of the computer from Windows itself
+
+Date: 2026-12-28. Source before: alpha.623 (fd440d8). Files: runtime_yak.py, worker.py, words.json, languages.txt.
+
+- Plain questions about the computer (which program uses the most memory or processor, free space, battery) are answered by Windows itself in English, Russian and Hebrew, without an expert and without a model.
+
+STATUS: built. The result in the real Yak follows.

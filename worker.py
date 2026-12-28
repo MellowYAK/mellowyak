@@ -7750,7 +7750,7 @@ def run(req):
             # An insult or an apology alone is no task: the character answers for itself, and no model is asked.
             if isinstance(req.get("feelingAnswer"),str) and req["feelingAnswer"]:emit("answer",req["feelingAnswer"][:200]);return
             began=time.monotonic();rt._in_way.clear()
-            if rt.direct_open(req,emit,read) or rt.instant_command(req,emit,read) or rt.instant_chain(req,emit,read) or rt.instant_row(req,emit,read):
+            if rt.direct_fact(req,emit) or rt.direct_open(req,emit,read) or rt.instant_command(req,emit,read) or rt.instant_chain(req,emit,read) or rt.instant_row(req,emit,read):
                 if rt.turn_facts()["instant"] is False and rt.brain_learning():rating_ends(req,began)
                 return
             try:
