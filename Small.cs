@@ -75,7 +75,7 @@ sealed partial class Yak {
     // The bubble holds the beginning of an answer, up to the end of a sentence. The whole answer waits in the chat.
     static string Brief(string said){
         string all=System.Text.RegularExpressions.Regex.Replace(said.Trim(),@"\s+"," ");const int room=150;if(all.Length<=room)return all;
-        int end=0;foreach(System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(all,@"[.!?](?=\s)"))if(m.Index<room)end=m.Index+1;
+        int end=0;foreach(System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(all,@"(?<!\d)[.!?](?=\s)"))if(m.Index<room)end=m.Index+1;
         if(end>=40)return all.Substring(0,end);
         end=all.LastIndexOf(' ',room);return all.Substring(0,end>40?end:room)+"…";
     }

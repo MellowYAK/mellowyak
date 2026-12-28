@@ -4628,3 +4628,11 @@ Date: 2026-12-28. Source before: alpha.524 (5696d05). Files: `speech_runtime.py`
 - Whisper no longer makes up words when nobody spoke. Silence and noise are left out before recognition. When the same words come over and over, the recording is heard a second time without the list of helpful words, and what still repeats itself is dropped. Before, such text was sent to Yak as a request.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.526 A short answer ends at a sentence
+
+Date: 2026-12-28. Source before: alpha.525 (3f90575). Files: `Small.cs`.
+
+- The short answer in the bubble no longer ends at the number of a list item.
+
+STATUS: built. The result in the real Yak follows.
