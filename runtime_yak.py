@@ -1237,6 +1237,26 @@ def message_around(element,hwnd):
     except Exception:check_cancellation()
     return None
 
+def note_click_message(req,args):
+    """A click by its place in the picture: what really stands there, as Windows names it, and the message that it belongs to."""
+    req.pop("_pressed_in_message",None)
+    if not isinstance(args,dict) or args.get("operation")!="click" or "x" not in args or not only_closes_message(req.get("goal")):return
+    try:
+        from ctypes import wintypes
+        from pywinauto.uia_defines import IUIA
+        frame=(req.get("_surface_observations") or {}).get(args.get("frame"));told=normalize_visual_coordinates(args,req)
+        if not frame or told.get("coordinate_space")!="window":return
+        api=IUIA().iuia;walker=api.ControlViewWalker;point=wintypes.POINT(frame["rect"][0]+told["x"],frame["rect"][1]+told["y"]);element=api.ElementFromPoint(point)
+        for _ in range(4):
+            if not element:return
+            if element.CurrentControlType in (50000,50005):
+                message=message_around(element,frame["binding"][0])
+                if message:req["_pressed_in_message"]=(" ".join(str(element.CurrentName or args.get("aim") or "").split())[:60],message,frame["binding"])
+                return
+            element=walker.GetParentElement(element)
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("click_message_unread",type=type(exc).__name__)
+
 def only_closes_message(goal):
     """Whether the request asks for nothing but closing, refusing or accepting a message. Everything else goes on as usual."""
     import re
