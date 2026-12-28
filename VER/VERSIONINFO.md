@@ -6200,3 +6200,12 @@ Date: 2026-12-28. Source before: alpha.677 (b5f522a). Files: runtime_yak.py, Int
 - Owner: the question numbering starts again for every request: "Request N, question 1, 2, ..."; the request number is counted on the page itself.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.679 Frames also in screenshots
+
+Date: 2026-12-28. Source before: alpha.678 (a54558a). Files: Extras.cs, Interaction.cs, Companion.cs, languages.txt.
+
+- Owner: on a screenshot the frames vanish, and he wants them in it to send it to Google. The overlay was excluded from capture on purpose (display affinity), so Yak's own pictures stay clean.
+- Developer switch Frames also in screenshots (`seen-in-shots.flag`, turned on now): the frames and the War Room panel are no longer excluded from capture; the switch takes effect at the next drawing. Yak's own pictures then show them as well.
+
+STATUS: built. The result in the real Yak follows.
