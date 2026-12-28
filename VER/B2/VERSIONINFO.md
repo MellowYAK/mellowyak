@@ -3744,3 +3744,12 @@ Date: 2026-12-28. Source before: alpha.540 (18d054a). Files: speech_runtime.py, 
 - "Stop" on the card is in the language of the request, and a calculation such as 7+8 stays in one piece.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.542 The list of models on the Model page
+
+Date: 2026-12-28. Source before: alpha.541 (50681fc). Files: Look.cs, Chat.cs, worker.py.
+
+- The list of the models on this computer stands on the Model page itself, before everything for experts.
+- A failed request no longer mentions an old action of another request as if it blocked the work.
+
+STATUS: built. The result in the real Yak follows.

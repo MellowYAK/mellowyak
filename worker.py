@@ -1877,7 +1877,7 @@ def tool_turn(req,choice):
         detail=rt.tr("issue.tool",where,type(exc).__name__,rt.task_id[:10])
         if req.get("_shell_location"):detail+="\n"+req["_shell_location"]
         if req.get("_observed"):detail+="\n"+rt.tr("stream.progress")
-        if rt.unresolved():detail+="\n"+rt.tr("review.blocked")
+        if rt.unresolved(rt.task_id):detail+="\n"+rt.tr("review.blocked")
         emit("blocked",reason+"\n"+detail,reason="execution_failed")
 
 

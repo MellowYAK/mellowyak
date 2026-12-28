@@ -806,7 +806,7 @@ sealed partial class Yak {
         pages[2].Children.Add(BrainMediaRole("brain.image","brain.image_help",false));
         pages[3].Children.Add(BrainMediaRole("brain.video","brain.video_help",true));
         pages[4].Children.Add(BrainModelRole("brain.story","brain.story_help",false));
-        var localContent=new StackPanel();localContent.Children.Add(BrainHeading("brain.local"));localContent.Children.Add(installedList);installedList.IsVisibleChanged+=delegate {if(installedList.IsVisible)ListInstalled();};
+        var localContent=new StackPanel();localContent.Children.Add(BrainHeading("brain.local"));
         localContent.Children.Add(new TextBlock {Text=ManagedInstallStatus(),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(3,4,3,8)});
         Add(localContent,L("local.managed"),ShowManagedSetup);
         Add(localContent,L("local.repair"),ShowManagedSetup);

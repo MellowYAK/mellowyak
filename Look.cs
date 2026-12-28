@@ -396,6 +396,8 @@ sealed partial class Yak {
         throw new InvalidOperationException("no_answer");
     }
     void BuildConfigs(StackPanel host){
+        installedList.Margin=new Thickness(0);installedList.IsVisibleChanged+=delegate {if(installedList.IsVisible)ListInstalled();};provider.SelectionChanged+=delegate {if(installedList.IsVisible)ListInstalled();};
+        host.Children.Add(new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Margin=new Thickness(0,0,0,9),Child=installedList});
         var card=new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Margin=new Thickness(0,0,0,9),Child=configsBody};host.Children.Add(card);
         configsPick.SelectionChanged+=async delegate {
             var item=configsPick.SelectedItem as ComboBoxItem;if(configsFilling || configsBusy || item==null)return;string name=configsFor;configsBusy=true;configsPick.IsEnabled=false;
