@@ -1718,8 +1718,11 @@ def keep_only_tab(req,plan,call,emit):
     closed=[]
     for _ in range(3):
         check_cancellation();target=bind_observation_window(host.window_identity(handle),req)
-        listed=call("control_list",target=target,query="TabItem",limit=50)
-        refs=[r["ref"] for r in listed.get("items",[]) if r.get("role")=="TabItem" and stays(str(r.get("label","")).strip())]
+        rows=[];at=0
+        while at is not None and len(rows)<200:
+            listed=call("control_list",target=target,query="TabItem",limit=20,offset=at);rows+=listed.get("items",[]);after=listed.get("next_offset")
+            at=after if isinstance(after,int) and after>at else None
+        refs=[r["ref"] for r in rows if r.get("role")=="TabItem" and stays(str(r.get("label","")).strip())]
         if not wanted:refs=refs[nth:nth+1];nth=0
         if not refs:
             if closed:break
@@ -6130,6 +6133,15 @@ def bring_into_view(record,binding):
         if place:row["bounds_screen"]=[int(x) for x in place]
     except Exception:check_cancellation()
 
+def switched_without_place(record,args):
+    """A check box or a choice that has a function of its own for being switched, and that tells its state afterwards."""
+    if args.get("operation")=="new_tabs":return record[3].get("role")=="Hyperlink"
+    if record[3].get("role") not in ("CheckBox","RadioButton") or args.get("operation") not in ("toggle","select","set") or args.get("refs"):return False
+    try:
+        element=record[0].element_info.element
+        return bool(element.CurrentIsEnabled and (element.GetCurrentPattern(10015) or element.GetCurrentPattern(10010)))
+    except Exception:check_cancellation();return False
+
 def refresh_control_execution_frame(args,req):
     """Refresh execution evidence for the same authorized control, when required."""
     import __main__ as host,win32gui
@@ -6168,7 +6180,11 @@ def refresh_control_execution_frame(args,req):
     if captured_binding!=binding:raise NativeActionRejected("identity_mismatch")
     bounds=record[3].get("bounds_screen")
     l,t,r,b=info["rect"]
-    if not bounds or not (l<=bounds[0]<bounds[2]<=r and t<=bounds[1]<bounds[3]<=b):
+    placed=bool(bounds and l<=bounds[0]<bounds[2]<=r and t<=bounds[1]<bounds[3]<=b)
+    if not placed and switched_without_place(record,args):
+        # The drawn box on many pages is only a picture, and the real one lies outside of the window or has no size. It needs no place to be switched.
+        req.setdefault("_placeless",set()).add(args["ref"]);diagnostic("control_without_place",role=record[3].get("role"))
+    elif not placed:
         # Looking again cannot help when the program itself has put the control outside of its window.
         if bounds and not (bounds[0]<r and bounds[2]>l and bounds[1]<b and bounds[3]>t):diagnostic("control_outside_window")
         raise NativeExecutionError("frame_changed","input_prepare")
@@ -9739,7 +9755,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query; several names may be given at once, separated by |, such as One|Two|Plus. Pages use next_offset; omitted controls are not evidence of absence. When the person names a thing by its place, never count yourself and never pick from a list by counting: write the place, and Yak counts. Forms: #3 Button in Formatting, #last ListItem in Files, #1 Button below Price, #1 Button beside Documents. The kind is a role name in English; in names a bar or list, or its role such as ToolBar; below and beside take the visible name of the other thing. query takes the same forms.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. A thing named by its order or position is given as its place, for example #3 Button in Formatting, as described for control_list; never count yourself. operation is exactly one of these words: invoke, fill, replace, append, select, close, close_others, toggle, expand, collapse, up, down, to_start, to_end, set. fill writes into an empty field, replace writes in place of what is there, append writes after it; these three always need the words to be written in text, and an editable control. A display that only shows something, such as that of a calculator, cannot be written into: press the buttons of the window instead, with invoke and their names in refs. When the person wants all tabs closed but one or some, in whatever words, use close_others once: ref, and refs for more, are the tabs that STAY; the host closes every other tab of that window. up and down move a list or page by one page; to_end and to_start go to its very end or start in one call and prove it, so use them instead of scrolling many times. scrolled in the result says how far down it is and with at_end whether anything is left. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. A box that already is on or off as wanted is left alone, so use set and not toggle when the wanted state is known. select with several refs marks these entries of one list together; text add keeps what was marked before. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; put the names written on the buttons in refs, not copied references, because references are easily mixed up; name a button again only if it is really to be pressed again, and Equals or Enter once at the end. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. A thing named by its order or position is given as its place, for example #3 Button in Formatting, as described for control_list; never count yourself. operation is exactly one of these words: invoke, fill, replace, append, select, close, close_others, new_tabs, toggle, expand, collapse, up, down, to_start, to_end, set. fill writes into an empty field, replace writes in place of what is there, append writes after it; these three always need the words to be written in text, and an editable control. A display that only shows something, such as that of a calculator, cannot be written into: press the buttons of the window instead, with invoke and their names in refs. When the person wants all tabs closed but one or some, in whatever words, use close_others once: ref, and refs for more, are the tabs that STAY; the host closes every other tab of that window. up and down move a list or page by one page; to_end and to_start go to its very end or start in one call and prove it, so use them instead of scrolling many times. scrolled in the result says how far down it is and with at_end whether anything is left. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. A box that already is on or off as wanted is left alone, so use set and not toggle when the wanted state is known. select with several refs marks these entries of one list together; text add keeps what was marked before. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; put the names written on the buttons in refs, not copied references, because references are easily mixed up; name a button again only if it is really to be pressed again, and Equals or Enter once at the end. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. new_tabs opens links of a web page, each in a tab of its own behind the page, and the page stays in front: ref and refs are up to 12 Hyperlinks. Use it whenever the person wants results opened separately, kept aside or to look at later. The name of a result usually holds its price and year, so take only those that fit what was asked; control_list with a query such as the name of the thing lists them, also further down the page. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -12578,7 +12594,8 @@ def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=F
     mode=desktop_mode(req)
     action=None
     kind="accessibility"
-    if not physical_preferred(req):
+    known=req.get("_uia_control_refs") or {}
+    if not physical_preferred(req) or any(ref in known and known[ref][0] is item for ref in req.get("_placeless") or ()):
         try:action,kind=direct_action(item,operation)
         except InterruptedError:raise
         except Exception:action=None
@@ -12644,6 +12661,7 @@ def control_capabilities(item,role):
     for op in {"Button":("invoke",),"SplitButton":("invoke",),"MenuItem":("invoke",),"Hyperlink":("invoke",),"CheckBox":("toggle",),"RadioButton":("select",),"TabItem":("select",),"DataItem":("select",),"TreeItem":("select",)}.get(role,()):
         if op not in supported and op not in unknown and direct_action(item,op)[0] is not None:supported.append(op)
     if role=="TabItem" and "select" in supported:supported+=["close","close_others"]
+    if role=="Hyperlink" and link_address(item):supported.append("new_tabs")
     if role=="CheckBox":
         supported=[x for x in supported if x!="select"];unknown=[x for x in unknown if x!="select"]
         if checklist_row(item):supported.append("select")
@@ -13293,7 +13311,7 @@ def set_fields(req,binding,refs,values):
                 (done if fits() else missed).append(label+(" = "+said[:60] if fits() else ": holds something else"));continue
             shown=("on" if value else "off") if role in ("CheckBox","RadioButton") else f"{value:g}" if isinstance(value,float) else value[:60]
             if same(field_state(item,role),value):done.append(label+" = "+shown);kept+=1;continue
-            if box and not quiet_mode(req):
+            if box and not quiet_mode(req) and not any((req.get("_uia_control_refs") or {}).get(r,(None,))[0] is item for r in req.get("_placeless") or ()):
                 # The person sees which field is being filled in.
                 point=((box[0]+box[2])//2,(box[1]+box[3])//2)
                 glide_early(req,lambda point=point:point,binding[0]);finish_glide(req)
@@ -15344,7 +15362,7 @@ def native_specs():
         yield item
 
 
-CONTROL_OPERATIONS=("invoke","fill","replace","append","select","close","close_others","toggle","expand","collapse","up","down","to_start","to_end","set")
+CONTROL_OPERATIONS=("invoke","fill","replace","append","select","close","close_others","new_tabs","toggle","expand","collapse","up","down","to_start","to_end","set")
 WINDOW_CORNERS=("top_left","top_right","bottom_left","bottom_right","center","left_half","right_half","top_half","bottom_half")
 
 def place_window(hwnd,a):
@@ -17049,6 +17067,48 @@ def physical_fallback_attempt(fallback,req,args,before_state,operation):
     return result
 
 @serialized_input
+def link_address(item):
+    """The web address behind a link, as the browser states it, or nothing."""
+    try:url=str(item.iface_value.CurrentValue or "").strip()
+    except Exception:check_cancellation();return ""
+    if not url.casefold().startswith(("https://","http://")) or len(url)>2000:return ""
+    try:return web_url(url)
+    except ValueError:return ""
+
+def open_in_tabs(req,binding,refs):
+    """Every listed link in a tab of its own of the same window. The page that holds them is in front again afterwards."""
+    import __main__ as host,psutil,subprocess
+    from pywinauto import Desktop
+    exe=Path(psutil.Process(binding[1][0]).exe())
+    if not is_browser(exe.name):raise NativeActionRejected("operation_unavailable")
+    plan=[];known=req.get("_uia_control_refs") or {}
+    for ref in refs[:12]:
+        record=known.get(ref)
+        if not record or record[2]!=binding or record[3]["role"]!="Hyperlink":raise NativeActionRejected("identity_mismatch")
+        url=link_address(record[0])
+        if not url:raise NativeActionRejected("operation_unavailable")
+        if url not in [u for u,_ in plan]:plan.append((url,str(record[3]["label"])[:140]))
+    window=Desktop(backend="uia").window(handle=binding[0]).wrapper_object()
+    # Tabs inside a page belong to another row than the one that is in use.
+    def tabs():
+        rows={}
+        for tab in window.descendants(control_type="TabItem"):rows.setdefault(element_rid(tab.parent().element_info.element),[]).append(tab)
+        return max(rows.values(),key=lambda row:-row[0].rectangle().top) if rows else []
+    start=tabs();here=next((t for t in start if chosen_state(t)),None);count=len(start);opened=[]
+    for url,label in plan:
+        check_cancellation();host.check_identity(binding)
+        native_invocation("window",subprocess.Popen,[str(exe),url],cwd=str(exe.parent),env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        until=time.monotonic()+6
+        while time.monotonic()<until and len(tabs())<=count+len(opened):check_cancellation();time.sleep(.1)
+        if len(tabs())<=count+len(opened):break # It went to another window or did not open. No further one is sent.
+        opened.append(label)
+    if here is not None:
+        try:here.iface_selection_item.Select()
+        except Exception:check_cancellation()
+    missing=[label for _,label in plan[len(opened):]];diagnostic("links_in_tabs",count=len(opened),missing=len(missing))
+    return dict(dispatched=True,verified=not missing,requires_inspection=bool(missing),opened_in_tabs=opened,not_opened=missing,hwnd=binding[0],
+        note="Each of these is open in a tab of its own, and the page with the results is in front again. Do not open them a second time.")
+
 def close_tabs(req,binding,refs,others=False):
     """Close the listed tabs one after another without a model call. Stop at the first one that cannot be confirmed."""
     import __main__ as host,win32gui
@@ -17225,7 +17285,7 @@ def ui_action(key,a,req):
                 token=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
                 valid[token]=(item,scope)
                 actions=({"Edit":["fill","replace","append"],"Document":["fill","replace","append"],
-                          "Button":["invoke"],"SplitButton":["invoke","expand","collapse"],"Hyperlink":["invoke"],"MenuItem":["invoke","expand","collapse"],
+                          "Button":["invoke"],"SplitButton":["invoke","expand","collapse"],"Hyperlink":["invoke","new_tabs"],"MenuItem":["invoke","expand","collapse"],
                           "TabItem":["select","close","close_others"],"ListItem":["select"],"RadioButton":["select"],
                           "CheckBox":["toggle"],"ComboBox":["expand","collapse"],"TreeItem":["expand","collapse"]}.get(role,[]))
                 if role in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner"):actions=actions+["set"]
@@ -17744,6 +17804,8 @@ def ui_action(key,a,req):
         activate_observed_control(item,binding,req,"select",allow_hidden=allow_hidden)
     elif op=="select" and role in ("ListItem","TabItem","RadioButton") and row["value"]:
         return dict(verified=True,already=True,selected=True,label=row["label"][:80],note="This was selected already, so nothing was sent. Selecting it again changes nothing. If what you need is not in the list you have, read more of it with control_list, by query with its name or by offset.")
+    elif op=="new_tabs" and role=="Hyperlink":
+        return open_in_tabs(req,binding,[ref]+[r for r in a.get("refs") or [] if r!=ref])
     elif op in ("close","close_others") and role=="TabItem":
         return close_tabs(req,binding,[ref]+[r for r in a.get("refs") or [] if r!=ref],op=="close_others")
     elif op=="set":

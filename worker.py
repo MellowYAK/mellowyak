@@ -5625,6 +5625,9 @@ def run_tools(req,choice):
                         forced=dict(target=target_token)
                         req.pop("_native_pending",None)
                         break
+                if binding and target==binding:
+                    # The page moved on since it was opened, as pages do. The window is the same one, and the input itself checks it again before anything is sent.
+                    rt.diagnostic("launch_moved_on",tool=name);continue
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
             else:binding=True
@@ -5801,6 +5804,10 @@ def run_tools(req,choice):
             # The next page and the next picture need the same button many times. It was asked for deliberately, and every press so far changed the window.
             req["_pressed_again"][repeat_fingerprint]+=1
             repeated=False
+        if (repeated and name=="yak.control_action" and call["arguments"].get("operation") in ("fill","replace","set","select","expand","collapse") and
+            req.get("_last_change") not in (None,repeat_fingerprint) and req.setdefault("_states_again",{}).get(repeat_fingerprint,0)<3):
+            # These name the wanted state. After another step the field can be empty or the list closed again, so this is no replay.
+            req["_states_again"][repeat_fingerprint]=req["_states_again"].get(repeat_fingerprint,0)+1;repeated=False;rt.diagnostic("state_asked_again",tool=name)
         if repeated and name in ("yak.surface_observe","yak.target_window_observe") and time.monotonic()-req.get("_read_at",{}).get(fingerprint,0)>20 and req.get("_reads_renewed",0)<8:
             # An older look runs out, and an action that names it is refused. A new one costs a moment, a refused action costs a whole step.
             req["_reads_renewed"]=req.get("_reads_renewed",0)+1;repeated=False
@@ -5904,7 +5911,7 @@ def run_tools(req,choice):
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
         if not repeatable and not observational and not presentation_recheck and not presentation_retry:
-            seen.add(fingerprint)
+            seen.add(fingerprint);req["_last_change"]=repeat_fingerprint
             if repeat_fingerprint!=fingerprint:seen.add(repeat_fingerprint)
         if presentation_recheck:req["_approved_window_presentation"]=presentation_pending
         if presentation_pending and not presentation_recheck:req["_window_presentation_recheck"]=presentation_pending

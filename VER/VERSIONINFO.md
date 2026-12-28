@@ -5717,3 +5717,14 @@ Date: 2026-12-28. Source before: alpha.627 (cd3de9e). Files: runtime_yak.py, exp
 - "Close the other tabs", with or without the name of the one that stays, is one quick action without a model in Hebrew, English and Russian: tab after tab with the keyboard, checked at the end. The name is found when the title writes it without the space or in other letters. The advice "close everything but X" of an expert now closes tabs when tabs were asked for, never windows of other programs.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.629 A search with filters on a website
+
+Date: 2026-12-28. Source before: alpha.628 (3139fab). Files: runtime_yak.py, worker.py.
+
+- Many websites draw their check boxes and hide the real ones, which then have no size. Yak found such a box and refused to switch it, four times in a row. A check box or a choice with a switch function of its own is now switched by it, without a place on the screen, and its state is read back.
+- After Yak had opened a website, every later press checked again whether that very address was ready. When the site had moved on to another page, the second such check ended the whole request with "could not make sure". The same window now simply goes on; the press itself still checks the window before anything is sent.
+- Writing into a field again, or opening a list again, after other steps is no longer taken for a repeated action. At most three times for the same step.
+- New: results of a page can be opened each in a tab of its own, up to 12 in one call. The page with the results stays in front, and Yak does not open them twice.
+
+STATUS: built. The result in the real Yak follows.
