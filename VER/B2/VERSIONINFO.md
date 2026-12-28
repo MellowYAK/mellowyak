@@ -4697,3 +4697,12 @@ Date: 2026-12-28. Source before: alpha.629 (15f4c87). Files: runtime_yak.py, wor
 - 10000 in a price field that shows 10,000 with its currency counts as set.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.631 Hidden check boxes pass the last check
+
+Date: 2026-12-28. Source before: alpha.630 (c4c8f62). Files: runtime_yak.py.
+
+- The check before an action knows the hidden check boxes too. In 630 they stood in the list, but this check still refused them.
+- A click by picture that misses what was meant goes to the only usable control on the screen with exactly that name. With none or several nothing is pressed, as before.
+
+STATUS: built. The result in the real Yak follows.

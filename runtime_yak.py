@@ -6355,9 +6355,10 @@ def prepare_control_operation(args,req):
         raise NativeActionRejected("element_disabled")
     el=item.element_info.element
     if el.CurrentIsPassword:raise PermissionError("Protected control")
-    if row.get("enabled") and out_of_view(el) and (place:=scroll_into_sight(item,row)):
+    drawn=drawn_box(el)
+    if row.get("enabled") and not drawn and out_of_view(el) and (place:=scroll_into_sight(item,row)):
         row=dict(row,bounds_screen=place);req["_uia_control_refs"][args["ref"]]=(item,scope,record[2],row,record[4],observed_at)
-    if not row.get("enabled") or out_of_view(el) or not el.CurrentIsEnabled:
+    if not row.get("enabled") or out_of_view(el) and not drawn or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","input_prepare")
     if quiet_mode(req) and row.get("role") in ("Edit","ComboBox") and args.get("operation")=="invoke":return # Enter goes to the field itself.
     if quiet_mode(req) and args.get("operation") in ("set","replace","fill") and args["operation"] not in row.get("actions",[]) and list_entry(item,row) is not None:return # A new name for the entry goes to its own small field.
@@ -6366,6 +6367,8 @@ def prepare_control_operation(args,req):
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
         req["_offered"]=dict(role=row.get("role"),label=str(row.get("label") or "")[:80],actions=list(row.get("actions") or []))
         raise NativeActionRejected("operation_unavailable")
+    if drawn and switched_without_place(record,args):
+        req.setdefault("_placeless",set()).add(args["ref"]);return # Its own function switches it. There is no place to be checked.
     rect=item.rectangle()
     if rect.right<=rect.left or rect.bottom<=rect.top:
         raise NativeExecutionError("frame_changed","input_prepare")
@@ -12445,6 +12448,20 @@ def check_aim(aim,point,req):
     error.input_not_started=True
     raise error
 
+def only_named_place(aim,hwnd,req):
+    """The middle of the only usable control on the screen that has exactly the name that was meant, or None."""
+    wanted=" ".join(str(aim).split()).casefold();places=set()
+    if len(wanted)<2:return None
+    for record in list((req.get("_uia_control_refs") or {}).values()):
+        row=record[3]
+        if record[2][0]!=hwnd or " ".join(str(row.get("label") or "").split()).casefold()!=wanted or not row.get("enabled") or not (row.get("actions") or row.get("unknown_actions")):continue
+        try:
+            if record[0].element_info.element.CurrentIsOffscreen:continue
+            box=record[0].rectangle()
+        except Exception:check_cancellation();continue
+        if box.right>box.left and box.bottom>box.top:places.add(((box.left+box.right)//2,(box.top+box.bottom)//2))
+    return places.pop() if len(places)==1 else None
+
 def item_at(point):
     """The control at a place on the screen. A window that is just appearing or leaving there can make Windows refuse the question for a moment."""
     from pywinauto import Desktop
@@ -14570,7 +14587,12 @@ def physical_input(a,req):
         x,y=path[0] if path else ((cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else coordinates(a["x"],a["y"]))
         start=point(x,y)
         if op in ("click","double","double_primary","primary","secondary","right","middle","press"):
-            if a.get("aim"):check_aim(a["aim"],start,req)
+            if a.get("aim"):
+                try:check_aim(a["aim"],start,req)
+                except NativeExecutionError:
+                    better=only_named_place(a["aim"],hwnd,req) if op in ("click","primary") else None
+                    if better is None:raise
+                    diagnostic("aim_corrected",moved=True);x,y=better[0]-rect[0],better[1]-rect[1];start=point(x,y);check_aim(a["aim"],start,req)
             elif not a.get("visual_ref"):
                 # A press at a place that names nothing cannot be checked against what really answers there, and a guessed place then presses whatever happens to be under it.
                 error=NativeActionRejected("aim_required");error.input_not_started=True;raise error
