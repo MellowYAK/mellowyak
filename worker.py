@@ -7794,6 +7794,7 @@ def core_loop():
             rt.scope="legacy"
             if req.get("mode")=="chat":_last_request=line
             rt.talk_begin(req)
+            rt.choose_front(req)
             dispatch_request(req)
             rt.check_cancellation()
             clean=True

@@ -7324,6 +7324,7 @@ def said_steps(text):
     import re
     t=" ".join(str(text or "").split())
     if '"steps"' in t and re.search(r'"n"\s*:\s*[1-9]|\{\s*"steps"\s*:\s*\[\s*\]\s*\}',t):return dict(text=text)
+    if "AI Mode response is ready" in t and len(t)>40:return dict(text=text) # Google says the answer is complete.
     if len(t)<12 or not (re.search(r'["\u201c\u201d\u00ab\u00bb]',t) or said_done(t)):return {}
     if t!=_said_lately["text"]:_said_lately.update(text=t,since=time.monotonic());return {}
     return dict(text=text) if time.monotonic()-_said_lately["since"]>=1.6 else {}
@@ -8929,6 +8930,29 @@ def person_front(req):
     try:spoke=int(req.get("hwnd") or 0)
     except (TypeError,ValueError):spoke=0
     return next((r for r in rows if spoke and r["handle"]==spoke),None) or next(iter(rows),None)
+
+def choose_front(req):
+    """With more than one website open, such as a video on one screen and a shop on the other, the request goes to the one whose page fits its words best.
+    The window the person was in stays when no other fits better. Asked once at the beginning of a request."""
+    import re
+    if req.get("mode")!="chat" or req.get("_front_chosen"):return
+    req["_front_chosen"]=True
+    try:
+        rows=[r for r in everything_open(req) if not r.get("minimized") and is_browser(r["program"])][:4]
+        if len(rows)<2:return
+        front=person_front(req)
+        if not front or not is_browser(front["program"]):return
+        words={w for w in re.findall(r"[^\W\d_]{2,}|\d{2,}",str(req.get("goal") or "").casefold())}
+        if not words:return
+        scores=[]
+        for r in rows:
+            names=" ".join(n for _,n,_ in page_map(dict(req,hwnd=r["handle"]),limit=150,chars=3000)).casefold()+" "+str(r.get("title") or "").casefold()
+            scores.append((sum(1 for w in words if w in names),r["handle"]==front["handle"],r["handle"]))
+        best=max(scores)
+        diagnostic("front_chosen",windows=len(rows),moved=best[2]!=front["handle"],score=best[0])
+        if best[2]!=front["handle"] and best[0]>next(s for s in scores if s[2]==front["handle"])[0]:req["hwnd"]=best[2]
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("front_chosen_failed",type=type(exc).__name__)
 
 def page_in_front(req):
     """The website that the person looks at: (window, host). None when no browser is in front."""

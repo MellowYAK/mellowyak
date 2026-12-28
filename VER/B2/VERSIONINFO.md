@@ -5217,3 +5217,12 @@ Date: 2026-12-28. Source before: alpha.683 (6240981). Files: runtime_yak.py Inte
 - alpha.684: developer switch "Keep the expert open" (`expert-keep.flag`, on now): talk_end never closes a living expert window while the switch is on, also after no answer or a stop; the window ends when Yak ends (the guard). Paste of pictures (Ctrl+V) is on (`picture-paste.flag`, owner's word 2026-12-29).
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.685 Answer when ready, the fitting website
+
+Date: 2026-12-28. Source before: alpha.684 (1b87fa4). Files: runtime_yak.py worker.py
+
+- Owner's 684 run ("search for me BMW model 2 above 2014", YouTube full screen on one screen, Yad2 on the other): the expert talk (`expert-talk.txt`, pictures) shows Yak sent the YouTube window, and Google answered well for it ("exit full screen"), but Yak dropped the answer as "over" after 4 s: the answer had not stood still yet when Google's "response is ready" appeared. Without the expert the model went on alone and typed "ב.מ.וו" into the maker field, where nothing matched.
+- alpha.685: a free answer counts at once when Google says it is ready. choose_front: at the beginning of a chat request with more than one website open, each page is read (map of up to 150 names plus its title) and the request goes to the one whose words fit the request best; the window the person was in stays unless another fits better.
+
+STATUS: built. The result in the real Yak follows.
