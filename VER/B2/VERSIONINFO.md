@@ -3694,3 +3694,14 @@ Date: 2026-12-28. Source before: alpha.535 (2e26491). Files: runtime_yak.py.
 - Closing all tabs but one asks for the tab that stays and closes the others in one action.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.537 Several languages together
+
+Date: 2026-12-28. Source before: alpha.536 (1c019ae). Files: speech_runtime.py, Ear.cs, VoiceOptions.cs, Mouth.cs, Trail.cs, Companion.cs, worker.py, runtime_yak.py, languages.txt.
+
+- Listening to several languages together: a recording is parted at the pauses, and Hebrew, English and Russian each go to the model that knows them. English words inside a Hebrew sentence stay English. Choose it under Voice, "You speak".
+- The language of the answer can be chosen: the one that the person speaks, or always English, Russian or Hebrew. It holds for the words, the steps and the voice.
+- Each language keeps a speaker of its own.
+- The cards with the steps stand straight over the bubble, also in Hebrew.
+
+STATUS: built. The result in the real Yak follows.

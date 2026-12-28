@@ -33,6 +33,7 @@ sealed partial class Yak {
     }
     Dictionary<string,object> EarRequest(string mode,string root,bool external){
         string language=SpeechLanguage();var request=new Dictionary<string,object>{{"mode",mode},{"root",root},{"external_models",external},{"language",language},{"cuda",whisperCuda.IsChecked==true},{"words",String.Join(", ",new[]{SpokenFor("hear_words",language),openNames}.Where(x=>x.Length>0))}};
+        if(ManyLanguages && mode!="tune")request["many"]=true;
         var tuned=Tuned(language);object way;
         if(tuned!=null && tuned.TryGetValue("way",out way)){
             object device;var chosen=way as Dictionary<string,object>;

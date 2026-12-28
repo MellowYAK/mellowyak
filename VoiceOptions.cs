@@ -76,7 +76,12 @@ sealed partial class Yak {
         return false;
     }
     string OutputLanguage(){return speechLanguages[Math.Max(0,Math.Min(2,outputLanguage.SelectedIndex))];}
+    // With several languages the Hebrew model listens first: it also writes English words. Another model takes the parts in other languages.
     string SpeechLanguage(){return speechLanguages[Math.Max(0,Math.Min(2,speechLanguage.SelectedIndex))];}
+    bool ManyLanguages {get{return speechLanguage.SelectedIndex==3;}}
+    readonly ComboBox answerLanguage=new ComboBox {Margin=new Thickness(4)};
+    System.Collections.Generic.Dictionary<string,string> voiceOf=new System.Collections.Generic.Dictionary<string,string>();
+    string VoiceFor(int engine,string language){string id;return voiceOf.TryGetValue(engine+"."+language,out id)?id:language==OutputLanguage()?SpeechVoiceId():"general";}
     string SpeechVoiceId(){
         if(dubbingEngine.SelectedIndex==0 || dubbingEngine.SelectedIndex==RouterVoice)return speechVoice.SelectedItem as string ?? "";
         if(dubbingEngine.SelectedIndex==5)return new[]{"alloy","nova","echo"}[Math.Max(0,Math.Min(2,speechVoice.SelectedIndex))];
@@ -107,8 +112,8 @@ sealed partial class Yak {
     }
     void SaveVoiceOptions(){
         var device=microphone.SelectedItem as MicrophoneCapture.Device;
-        savedSpeechVoiceId=SpeechVoiceId();
-        File.WriteAllLines(VoiceOptionsPath,new[]{device==null?"":device.Name,microphoneGain.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),speechLanguage.SelectedIndex.ToString(),recognitionEngine.SelectedIndex.ToString(),dubbingEngine.SelectedIndex.ToString(),speechVoice.SelectedIndex.ToString(),asrEndpoint.Text.Trim(),ttsEndpoint.Text.Trim(),asrModel.Text.Trim(),ttsModel.Text.Trim(),localModelsFolder.Text.Trim(),outputLanguage.SelectedIndex.ToString(),SpeechVoiceId(),whisperCuda.IsChecked.ToString(),autoSendSpeech.IsChecked.ToString(),listenShortcut.SelectedIndex.ToString(),listenSound.IsChecked.ToString(),savedVoiceModel});
+        savedSpeechVoiceId=SpeechVoiceId();voiceOf[dubbingEngine.SelectedIndex+"."+OutputLanguage()]=savedSpeechVoiceId;
+        File.WriteAllLines(VoiceOptionsPath,new[]{device==null?"":device.Name,microphoneGain.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),speechLanguage.SelectedIndex.ToString(),recognitionEngine.SelectedIndex.ToString(),dubbingEngine.SelectedIndex.ToString(),speechVoice.SelectedIndex.ToString(),asrEndpoint.Text.Trim(),ttsEndpoint.Text.Trim(),asrModel.Text.Trim(),ttsModel.Text.Trim(),localModelsFolder.Text.Trim(),outputLanguage.SelectedIndex.ToString(),SpeechVoiceId(),whisperCuda.IsChecked.ToString(),autoSendSpeech.IsChecked.ToString(),listenShortcut.SelectedIndex.ToString(),listenSound.IsChecked.ToString(),savedVoiceModel,answerLanguage.SelectedIndex.ToString(),json.Serialize(voiceOf)});
         if(speechApiKey.Password.Length>0)File.WriteAllBytes(VoiceKeyPath,ProtectedData.Protect(Encoding.UTF8.GetBytes(speechApiKey.Password),Encoding.UTF8.GetBytes("HeyYak/speech-api"),DataProtectionScope.CurrentUser));
         else if(File.Exists(VoiceKeyPath))File.Delete(VoiceKeyPath);
     }
@@ -125,14 +130,17 @@ sealed partial class Yak {
         voiceOptionsPanel.Children.Add(microphone);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.gain"),Margin=new Thickness(4)});voiceOptionsPanel.Children.Add(microphoneGain);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.language"),Margin=new Thickness(4)});
-        speechLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew")};speechLanguage.SelectedIndex=0;voiceOptionsPanel.Children.Add(speechLanguage);
+        speechLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew"),L("speech.many")};speechLanguage.SelectedIndex=0;voiceOptionsPanel.Children.Add(speechLanguage);
+        var manyHelp=new TextBlock {Text=L("speech.many_help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4),Visibility=Visibility.Collapsed};voiceOptionsPanel.Children.Add(manyHelp);speechLanguage.SelectionChanged+=delegate {manyHelp.Visibility=ManyLanguages?Visibility.Visible:Visibility.Collapsed;if(earReady)WarmEar();};
+        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.answer_language"),Margin=new Thickness(4)});System.Windows.Automation.AutomationProperties.SetName(answerLanguage,L("speech.answer_language"));System.Windows.Automation.AutomationProperties.SetName(speechLanguage,L("speech.language"));
+        answerLanguage.ItemsSource=new[]{L("speech.answer_same"),L("speech.english"),L("speech.russian"),L("speech.hebrew")};answerLanguage.SelectedIndex=0;voiceOptionsPanel.Children.Add(answerLanguage);
         var inside=new StackPanel {Margin=new Thickness(6)};
         inside.Children.Add(new TextBlock {Text=L("speech.local_models_folder"),Margin=new Thickness(4)});
         var modelRow=Row();modelRow.Children.Add(localModelsFolder);localModelsFolder.MinWidth=330;
         Add(modelRow,L("speech.browse"),delegate {using(var dialog=new System.Windows.Forms.FolderBrowserDialog()){if(dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK)localModelsFolder.Text=dialog.SelectedPath;}});inside.Children.Add(modelRow);
         inside.Children.Add(new TextBlock {Text=L("speech.recognition"),Margin=new Thickness(4)});
         recognitionEngine.ItemsSource=new[]{L("speech.windows"),L("speech.whisper"),L("speech.api")};recognitionEngine.SelectedIndex=0;inside.Children.Add(recognitionEngine);inside.Children.Add(whisperCuda);
-        speechLanguage.SelectionChanged+=delegate {if(speechLanguage.SelectedIndex==2 && recognitionEngine.SelectedIndex==0)recognitionEngine.SelectedIndex=1;};
+        speechLanguage.SelectionChanged+=delegate {if(speechLanguage.SelectedIndex>=2 && recognitionEngine.SelectedIndex==0)recognitionEngine.SelectedIndex=1;};
         inside.Children.Add(new TextBlock {Text=L("voice.label"),Margin=new Thickness(4)});inside.Children.Add(voice);
         voiceOptionsPanel.Children.Add(autoSendSpeech);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.listen_shortcut"),Margin=new Thickness(4)});
@@ -141,7 +149,7 @@ sealed partial class Yak {
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.output_title"),FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),Margin=new Thickness(4,14,0,8)});
         voiceOptionsPanel.Children.Add(speak);BuildMouth();
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.output_language"),Margin=new Thickness(4)});
-        outputLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew")};outputLanguage.SelectedIndex=0;outputLanguage.SelectionChanged+=delegate {RefreshSpeechVoices();};voiceOptionsPanel.Children.Add(outputLanguage);
+        outputLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew")};outputLanguage.SelectedIndex=0;outputLanguage.SelectionChanged+=delegate {string own;if(voiceOf.TryGetValue(dubbingEngine.SelectedIndex+"."+OutputLanguage(),out own))savedSpeechVoiceId=own;RefreshSpeechVoices();};speechVoice.SelectionChanged+=delegate {if(speechVoice.IsKeyboardFocusWithin || speechVoice.IsDropDownOpen)voiceOf[dubbingEngine.SelectedIndex+"."+OutputLanguage()]=SpeechVoiceId();};voiceOptionsPanel.Children.Add(outputLanguage);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.dubbing_engine"),Margin=new Thickness(4)});
         dubbingEngine.ItemsSource=new[]{L("speech.windows"),"Chatterbox", "ESpeech", "Qwen3-TTS", "CosyVoice",L("speech.api"),"OpenRouter"};dubbingEngine.SelectedIndex=0;voiceOptionsPanel.Children.Add(dubbingEngine);voiceOptionsPanel.Children.Add(voiceRouter);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.voice"),Margin=new Thickness(4)});
@@ -160,7 +168,9 @@ sealed partial class Yak {
             var data=File.ReadAllLines(VoiceOptionsPath);double gain;int n;
             if(data.Length>0)foreach(MicrophoneCapture.Device item in microphone.Items)if(item.Name==data[0]){microphone.SelectedItem=item;break;}
             if(data.Length>1 && Double.TryParse(data[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out gain))microphoneGain.Value=Math.Max(.25,Math.Min(3,gain));
-            if(data.Length>2 && Int32.TryParse(data[2],out n))speechLanguage.SelectedIndex=Math.Max(0,Math.Min(2,n));
+            if(data.Length>2 && Int32.TryParse(data[2],out n))speechLanguage.SelectedIndex=Math.Max(0,Math.Min(3,n));
+            if(data.Length>18 && Int32.TryParse(data[18],out n))answerLanguage.SelectedIndex=Math.Max(0,Math.Min(3,n));
+            if(data.Length>19)try{voiceOf=json.Deserialize<System.Collections.Generic.Dictionary<string,string>>(data[19])??voiceOf;}catch(Exception ex){HostLog(ex.GetType().Name);}
             if(data.Length>3 && Int32.TryParse(data[3],out n))recognitionEngine.SelectedIndex=Math.Max(0,Math.Min(2,n));
             if(data.Length>4 && Int32.TryParse(data[4],out n)){if(data.Length>17)savedVoiceModel=data[17];if(data.Length>12)savedSpeechVoiceId=data[12];dubbingEngine.SelectedIndex=Math.Max(0,Math.Min(RouterVoice,n));}
             if(data.Length>5 && Int32.TryParse(data[5],out n))speechVoice.SelectedIndex=Math.Max(0,Math.Min(speechVoice.Items.Count-1,n));
@@ -170,7 +180,7 @@ sealed partial class Yak {
             if(data.Length>13)whisperCuda.IsChecked=data[13]=="True";
             if(data.Length>12)savedSpeechVoiceId=data[12];
             if(data.Length>10)localModelsFolder.Text=data[10];
-            if(data.Length>11 && Int32.TryParse(data[11],out n))outputLanguage.SelectedIndex=Math.Max(0,Math.Min(2,n));else outputLanguage.SelectedIndex=speechLanguage.SelectedIndex;
+            if(data.Length>11 && Int32.TryParse(data[11],out n))outputLanguage.SelectedIndex=Math.Max(0,Math.Min(2,n));else outputLanguage.SelectedIndex=Math.Min(2,speechLanguage.SelectedIndex);
             RefreshSpeechVoices();
             if(data.Length>6)asrEndpoint.Text=data[6];if(data.Length>7)ttsEndpoint.Text=data[7];if(data.Length>8)asrModel.Text=data[8];if(data.Length>9)ttsModel.Text=data[9];
         }catch(IOException){}catch(UnauthorizedAccessException){}
@@ -194,7 +204,7 @@ sealed partial class Yak {
         finally{microphoneLevel.Value=0;if(microphoneCancel==token)microphoneCancel=null;token.Dispose();}
     }
     async Task<string> RecognizeWave(byte[] wav){
-        if(recognitionEngine.SelectedIndex==2){var endpoint=asrEndpoint.Text.Trim();var key=speechApiKey.Password;var model=asrModel.Text.Trim();var lang=SpeechLanguage();return await Task.Run(()=>ApiRecognize(wav,endpoint,key,model,lang));}
+        if(recognitionEngine.SelectedIndex==2){var endpoint=asrEndpoint.Text.Trim();var key=speechApiKey.Password;var model=asrModel.Text.Trim();var lang=ManyLanguages?"":SpeechLanguage();return await Task.Run(()=>ApiRecognize(wav,endpoint,key,model,lang));}
         if(recognitionEngine.SelectedIndex==1){
             if(!SpeechInstalled() && !File.Exists(Path.Combine(localModelsFolder.Text.Trim(),"runtime","Scripts","python.exe")))throw new InvalidOperationException("speech_not_installed");
             try{return await HearWave(wav);}catch(Exception ex){HostLog("ear_"+ex.GetType().Name);} // The old way starts everything anew, but it still hears.
@@ -224,7 +234,7 @@ sealed partial class Yak {
         using(var stream=request.GetRequestStream()){
             Action<string> write=s=>{var bytes=Encoding.UTF8.GetBytes(s);stream.Write(bytes,0,bytes.Length);};
             write("--"+boundary+"\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n"+model+"\r\n");
-            write("--"+boundary+"\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\n"+lang+"\r\n");
+            if(lang.Length>0)write("--"+boundary+"\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\n"+lang+"\r\n");
             write("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n");stream.Write(wav,0,wav.Length);write("\r\n--"+boundary+"--\r\n");
         }
         using(var response=request.GetResponse())using(var reader=new StreamReader(response.GetResponseStream())){var record=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(reader.ReadToEnd());object value;return record.TryGetValue("text",out value)?Convert.ToString(value):"";}

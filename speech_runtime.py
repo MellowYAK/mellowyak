@@ -127,6 +127,30 @@ class Ear:
         self.model=None;self.key=None;began=time.monotonic()
         self.model=WhisperModel(whisper_source(root,language,external),device=way["device"],device_index=way.get("index",0),compute_type=way["compute"],cpu_threads=way.get("threads",0),local_files_only=True)
         self.key=key;return time.monotonic()-began
+    def second(self,root,external,way):
+        """The model for all languages, beside the Hebrew one. It is small, and it tells which language a piece of speech is in."""
+        key=(self.key,"many")
+        if getattr(self,"many_key",None)==key:return
+        from faster_whisper import WhisperModel
+        self.many=None;self.many=WhisperModel(whisper_source(root,"en",external),device=way["device"],device_index=way.get("index",0),compute_type="int8_float16" if way["device"]=="cuda" else "int8",local_files_only=True);self.many_key=key
+    def hear_many(self,audio,beam=1,words=""):
+        """Hebrew, English and Russian in one recording. It is parted at the pauses; each part goes to the model that knows its language."""
+        from faster_whisper import decode_audio
+        from faster_whisper.vad import VadOptions,get_speech_timestamps
+        sound=audio if hasattr(audio,"shape") else decode_audio(audio);spans=[]
+        for part in get_speech_timestamps(sound,VadOptions(min_silence_duration_ms=250,speech_pad_ms=120)):
+            piece=sound[part["start"]:part["end"]];chances=dict(self.many.detect_language(piece)[2]);language=max(("he","en","ru"),key=lambda l:chances.get(l,0))
+            # Less than a second says little about its language.
+            if spans and len(piece)<16000 and chances.get(language,0)<.8:language=spans[-1][0]
+            if spans and spans[-1][0]==language:spans[-1][2]=part["end"]
+            else:spans.append([language,part["start"],part["end"]])
+        said=[];main=self.model
+        try:
+            for language,start,end in spans:
+                self.model=main if language=="he" else self.many
+                said.append(self.hear(sound[start:end],language,beam if language=="he" else max(beam,3),words if language=="he" else ""))
+        finally:self.model=main
+        return " ".join(s for s in said if s)
     def hear(self,audio,language,beam=1,words=""):
         options=dict(PLAIN,beam_size=beam)
         if words:options["hotwords"]=words
@@ -242,8 +266,11 @@ def serve():
                 if way["device"]=="cpu" or isinstance(exc,RuntimeError) and str(exc)=="whisper_model_missing":raise
                 # The card is full or away at the moment. Slower is better than not at all.
                 away=time.monotonic()+60;way=dict(device="cpu",compute="int8");loaded=ear.load(root,language,external,way)
+            many=bool(request.get("many")) and language=="he"
+            if many:ear.second(root,external,way)
             if request["mode"]=="ready":say(dict(ready=True,load=round(loaded,2),device=way["device"],index=way.get("index",0)));continue
-            began=time.monotonic();text=ear.hear(request["audio"],language,way.get("beam",1),request.get("words","") if way.get("words") else "")
+            began=time.monotonic();helpful=request.get("words","") if way.get("words") else ""
+            text=ear.hear_many(request["audio"],way.get("beam",1),helpful) if many else ear.hear(request["audio"],language,way.get("beam",1),helpful)
             if request.get("wanted"):say(dict(text=text,errors=round(word_errors(request["wanted"],text),3)));continue
             say(dict(text=text,seconds=round(time.monotonic()-began,3),load=round(loaded,2),device=way["device"]))
         except Exception as exc:say(dict(error=str(exc)[:200] if isinstance(exc,RuntimeError) else type(exc).__name__))

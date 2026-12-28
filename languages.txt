@@ -165,6 +165,10 @@ he.live.waiting|חושב מה הצעד הבא|חושב מה הצעד הבא
 he.live.seconds|{0} שנ׳|{0} שנ׳
 he.live.minutes|{0} דק׳ {1} שנ׳|{0} דק׳ {1} שנ׳
 he.load.title|טוען את המודל לזיכרון|טוען את המודל לזיכרון
+he.speech.many|כמה שפות יחד|כמה שפות יחד
+he.speech.many_help|עברית, אנגלית ורוסית, גם בזו אחר זו. הפסקה קצרה במעבר בין שפות עוזרת. מילים באנגלית בתוך משפט בעברית לא צריכות הפסקה.|עברית, אנגלית ורוסית, גם בזו אחר זו. הפסקה קצרה במעבר בין שפות עוזרת. מילים באנגלית בתוך משפט בעברית לא צריכות הפסקה.
+he.speech.answer_language|Yak עונה בשפה|Yak עונה בשפה
+he.speech.answer_same|השפה שבה אני מדבר|השפה שבה אני מדבר
 he.speech.transcribing|מתמלל…|מתמלל…
 he.ui.listening|מקשיב…|מקשיב…
 he.step.place|בתוך {0}|בתוך {0}
@@ -1002,6 +1006,10 @@ speech.output_title|How Yak speaks|Как Yak говорит
 speech.microphone|Microphone|Микрофон
 speech.gain|How loud the microphone hears you|Чувствительность микрофона
 speech.language|You speak|Вы говорите
+speech.many|Several languages together|Несколько языков вместе
+speech.many_help|Hebrew, English and Russian, also one after the other. A short pause where the language changes helps. English words inside a Hebrew sentence need no pause.|Иврит, английский и русский, также подряд. Помогает короткая пауза при смене языка. Английские слова внутри фразы на иврите паузы не требуют.
+speech.answer_language|Yak answers in|Yak отвечает на языке
+speech.answer_same|The language I speak|Язык, на котором я говорю
 speech.english|English|Английский
 speech.russian|Russian|Русский
 speech.hebrew|Hebrew|Иврит
@@ -1300,7 +1308,7 @@ animation.mouth|Show curious mouth|Показать любопытный рот
 animation.sleep|Preview sleep|Показать сон
 animation.readout|Pose: {0} · gaze: {1}, {2} · asleep: {3} · mouth: {4}|Поза: {0} · взгляд: {1}, {2} · сон: {3} · рот: {4}
 speech.local_models_folder|Local Whisper models and runtime folder|Папка локальных моделей и среды Whisper
-speech.output_language|Yak speaks|Yak говорит
+speech.output_language|Choose the voice for this language|Выбрать голос для языка
 speech.whisper_cuda|Use NVIDIA CUDA for local Whisper|Использовать NVIDIA CUDA для локального Whisper
 personality.eye_speed|Eye tracking speed|Скорость движения глаз
 personality.body_speed|Body turning speed|Скорость поворота тела

@@ -73,6 +73,7 @@ sealed partial class Yak {
     }
     void TrailDraw(){
         int step=trailHint?-1:trailSteps.Length,letters=-1;if(trailWriting && !trailHint)TrailPlace(out step,out letters);trailDrawn=step*2+(letters<0?0:1);trailWords=null;
+        var outer=new Grid {FlowDirection=FlowDirection.LeftToRight};
         trailBody=new StackPanel {Margin=new Thickness(12,8,12,6),Width=304,FlowDirection=tongue=="he"?FlowDirection.RightToLeft:FlowDirection.LeftToRight};
         bool all=trailAt>trailSteps.Length;string title=trailWriting?step<0?T("plan.preparing"):T("plan.building"):all?T("plan.all_done"):String.Format(T("plan.at"),trailAt,trailSteps.Length);
         trailBody.Children.Add(TrailCard(all?L("glyph.check"):"",title,Ink("Page"),Ink("Text"),all && !trailWriting?Ink("goodText"):Ink("Flag"),true));
@@ -90,7 +91,8 @@ sealed partial class Yak {
             if(to<trailSteps.Length)trailBody.Children.Add(TrailCard("+",String.Format(T("plan.more"),trailSteps.Length-to),Ink("Page"),Ink("Soft"),Ink("Line"),false));
         }
         System.Windows.Automation.AutomationProperties.SetName(trailBody,title+(all || trailWriting?"":": "+trailSteps[trailAt-1]));
-        trail.Child=trailBody;TrailAim();
+        // Windows puts a popup that is written from the right on the other side of its point, so the frame around it is not.
+        outer.Children.Add(trailBody);trail.Child=outer;TrailAim();
     }
     // Green with a check: done. A thick pink frame: now. Plain white: still to come. The words are always dark on a light ground.
     FrameworkElement TrailStep(int i){

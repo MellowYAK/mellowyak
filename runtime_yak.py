@@ -265,10 +265,11 @@ PLAN_FIELDS=dict(
     plan_step=dict(type="integer",description="The number of the planned step that this action belongs to, from 1."))
 PLAN_TOOLS={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.window_close","yak.control_action","yak.surface_input","yak.surface_observe","yak.app_find","yak.list_windows"}
 
-def answer_language(goal,before=""):
+def answer_language(goal,before="",chosen=""):
     """Yak's own fixed answers follow the writing of the request where a text for it exists. The interface keeps its chosen language."""
     global _answer_language
     plan_state.clear()
+    if chosen in ("he","ru","en"):_answer_language=chosen;return
     _answer_language=main_language(goal)
     if not _answer_language and any(c.isalpha() for c in str(goal or "")) is False and before in ("he","ru","en"):_answer_language=before
 
