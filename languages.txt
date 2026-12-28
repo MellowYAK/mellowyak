@@ -3714,3 +3714,15 @@ he.war.skipped_resting|המומחה לא נשאל: גוגל וצ'אט GPT נחי
 he.war.skipped_site|המומחה לא נשאל: זה לא אתר באינטרנט|המומחה לא נשאל: זה לא אתר באינטרנט
 war.asking|Asking the expert, with the whole page: {0} numbered elements and a picture…|Спрашиваю эксперта, со всей страницей: {0} пронумерованных элементов и снимок…
 he.war.asking|שואל את המומחה, עם כל הדף: {0} רכיבים ממוספרים ותמונה…|שואל את המומחה, עם כל הדף: {0} רכיבים ממוספרים ותמונה…
+war.own|Yak's own plan:|Собственный план Yak:
+war.waiting|Waiting for the expert's steps for this page…|Жду шаги эксперта для этой страницы…
+war.pause_switch|Stop after planning: show the plan and go on only when I say so|Остановка после планирования: показать план и продолжать только по моей команде
+war.pause_help|Before the first press of a request Yak shows the numbered plan, the expert's and his own, and waits until you say to go on. So you see whether a mistake lies in the plan or in carrying it out. On until you turn it off.|Перед первым нажатием Yak показывает пронумерованный план, эксперта и свой, и ждёт, пока вы скажете продолжать. Так видно, ошибка в плане или в выполнении. Включено, пока вы не выключите.
+war.pause_title|This is the plan. Go on?|Вот план. Продолжать?
+war.pause_next|First action now: {0}|Первое действие сейчас: {0}
+he.war.own|התוכנית של יאק עצמו:|התוכנית של יאק עצמו:
+he.war.waiting|מחכה לצעדים של המומחה לדף הזה…|מחכה לצעדים של המומחה לדף הזה…
+he.war.pause_switch|עצירה אחרי תכנון: להראות את התוכנית ולהמשיך רק כשאני אומר|עצירה אחרי תכנון: להראות את התוכנית ולהמשיך רק כשאני אומר
+he.war.pause_help|לפני הלחיצה הראשונה בבקשה יאק מראה את התוכנית הממוספרת, של המומחה ושלו, ומחכה שתגיד להמשיך. כך רואים אם הטעות בתכנון או בביצוע. דלוק עד שמכבים.|לפני הלחיצה הראשונה בבקשה יאק מראה את התוכנית הממוספרת, של המומחה ושלו, ומחכה שתגיד להמשיך. כך רואים אם הטעות בתכנון או בביצוע. דלוק עד שמכבים.
+he.war.pause_title|זאת התוכנית. להמשיך?|זאת התוכנית. להמשיך?
+he.war.pause_next|הפעולה הראשונה עכשיו: {0}|הפעולה הראשונה עכשיו: {0}

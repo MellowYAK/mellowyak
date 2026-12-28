@@ -12885,13 +12885,15 @@ def control_press_point(item,rect,binding,req,prepare=False):
         except Exception:check_cancellation()
     return None
 
-def war_room(req,steps=None,row=None):
+def war_room(req,steps=None,row=None,own=None):
     """The War Room view: what the expert said, step by step with its number on the page, how Yak turned it into a name on the page, and what was really pressed, by id or blindly by place."""
     import threading
     emit=(req.get("_surface_review") or [None])[0]
     if not emit or not war_room_wanted():return
     view=req.setdefault("_war_room",dict(expert=[],done=[]))
     if steps is not None:req["_war_room_told"]=False # The steps are told in the chat once, from the main thread.
+    if own is not None:
+        view["own"]=own[:12];req["_war_room_told"]=False
     if row:
         view["done"]=(view["done"]+[row])[-12:]
         name=str(row.get("name") or "").casefold();row["by"]=0
@@ -12909,13 +12911,51 @@ def war_room_show(req):
         emit("plan",json.dumps(view,ensure_ascii=False))
         if req.get("_war_room_told") is False:
             req["_war_room_told"]=True
-            for i,s in enumerate(view["expert"],1):emit("toolStep",tr("war.step",i,s.get("said",""),s.get("does","")) if s.get("does") else s.get("said",""))
+            for i,s in enumerate(view["expert"],1):
+                if not s.get("told"):s["told"]=True;emit("toolStep",tr("war.step",i,s.get("said",""),s.get("does","")) if s.get("does") else s.get("said",""))
+            if view.get("own") and not view.get("own_told"):
+                view["own_told"]=True;emit("toolStep",tr("war.own")+" "+"  ".join("%d. %s"%(i,s) for i,s in enumerate(view["own"],1)))
         for line in req.pop("_war_room_lines",[]):emit("toolStep",line)
     except Exception as exc:diagnostic("war_room_failed",type=type(exc).__name__)
 
 def war_room_wanted():
     """The person wants to see how the expert's steps were understood and carried out."""
     return not (Path(os.environ.get("LOCALAPPDATA",""))/"HeyYak"/"show-plan-off.flag").exists()
+
+def plan_pause_wanted():
+    """Developer switch: after planning Yak shows the plan and waits until the person says to go on, so that a wrong plan and a wrong press can be told apart."""
+    return not (Path(os.environ.get("LOCALAPPDATA",""))/"HeyYak"/"plan-pause-off.flag").exists()
+
+def plan_before_acting(req,name,args,emit,read):
+    """Before the first press of a request: the expert that is asking about the page is waited for, so that its steps lead and not a guess;
+    the plan, the expert's and Yak's own, is shown numbered; with the developer switch on, Yak waits until the person says to go on."""
+    import uuid
+    own=[" ".join(str(p).split())[:80] for p in (args.get("plan") or []) if isinstance(p,str) and p.strip()] if isinstance(args.get("plan"),list) else []
+    if not own and plan_state.get("steps"):own=list(plan_state["steps"])
+    if own and not (req.get("_war_room") or {}).get("own"):war_room(req,own=own)
+    box=req.get("_expert_beside") or {}
+    if box.get("map") and "found" not in box and "failed" not in box and not req.get("_expert_waited") and name not in ("yak.app_open","yak.app_open_url","yak.window_focus","yak.window_present"):
+        req["_expert_waited"]=True;until=time.monotonic()+30;emit("toolStep",tr("war.waiting"))
+        while time.monotonic()<until and "found" not in box and "failed" not in box:check_cancellation();time.sleep(.2)
+        diagnostic("expert_waited",arrived="found" in box,seconds=round(30-(until-time.monotonic()),1))
+        expert_beside_arrived(req) and None
+        if req.get("_war_room_told") is False:war_room_show(req)
+    view=req.get("_war_room") or {}
+    steps=[s for s in view.get("expert") or [] if s.get("does")]
+    # Once for Yak's own plan and once more when the steps of the expert came, so that both can be looked at.
+    paused=req.setdefault("_plan_paused",set());kind="expert" if steps else "own"
+    if not plan_pause_wanted() or not (steps or view.get("own")) or kind in paused or kind=="own" and paused:return
+    paused.add(kind)
+    lines=[tr("war.pause_title")]
+    if steps:lines+=[tr("war.expert")]+["%d. %s  \u2192  %s"%(i,s["said"],s["does"]) for i,s in enumerate(steps,1)]
+    if view.get("own"):lines+=[tr("war.own")]+["%d. %s"%(i,s) for i,s in enumerate(view["own"],1)]
+    record=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if args.get("ref") else None
+    first=" ".join(x for x in (str(args.get("operation") or name.replace("yak.","")),str((record[3] if record else {}).get("label") or args.get("url") or args.get("name") or "")[:60]," ".join(str(t) for t in (args.get("then") or [])[:6]),str(args.get("value") or args.get("text") or "")[:40]) if x)
+    lines+=["",tr("war.pause_next",first)]
+    token=uuid.uuid4().hex;emit("commandReview","\n".join(lines),token);waiting=time.monotonic()
+    answer=read();diagnostic("plan_pause",approved=answer=={"approve":token},duration_ms=int((time.monotonic()-waiting)*1000))
+    if answer!={"approve":token}:raise ValueError("Approval")
+    emit("approvalAck","")
 
 def war_room_tool(req,name,args):
     """Every press of the model goes into the War Room view: by id with the name and the place, or blindly by a place on the picture, in red."""
@@ -25286,6 +25326,9 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
     facts=turn_facts();facts["used"]=True;facts["acted"]=facts["acted"] or not is_observation(name)
     trace("tool_call",{"name":name,"arguments":args,"schema":item,"remote":call is not None})
     if method=="call" and not is_observation(name):
+        try:plan_before_acting(req,name,args,emit,read)
+        except (InterruptedError,ValueError):raise
+        except Exception as exc:diagnostic("plan_before_failed",type=type(exc).__name__)
         try:war_room_tool(req,name,args)
         except Exception as exc:diagnostic("war_room_failed",type=type(exc).__name__)
     risk=tool_risk(name,call is not None)

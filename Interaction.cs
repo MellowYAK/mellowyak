@@ -214,7 +214,7 @@ sealed partial class Yak {
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly CheckBox visualAssist=Option("visual.assist");
     readonly CheckBox readyModel=Option("load.ready");
-    readonly CheckBox askGoogle=Option("google.switch"),googleFirst=Option("google.first"),googleSees=Option("google.sees"),closePopups=Option("popups.switch"),showSeen=Option("seen.switch"),showPlan=Option("war.switch");
+    readonly CheckBox askGoogle=Option("google.switch"),googleFirst=Option("google.first"),googleSees=Option("google.sees"),closePopups=Option("popups.switch"),showSeen=Option("seen.switch"),showPlan=Option("war.switch"),planPause=Option("war.pause_switch");
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
     readonly CheckBox desktopInput=Option("mode.control");
     readonly CheckBox developerMode=new Tick {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
@@ -413,6 +413,9 @@ sealed partial class Yak {
         showSeen.IsChecked=!System.IO.File.Exists(seenOff);showSeen.ToolTip=L("seen.help");
         showSeen.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(showSeen.IsChecked==true){System.IO.File.Delete(seenOff);StartSeenWatch();}else{System.IO.File.WriteAllText(seenOff,"1");StopSeenWatch();}}catch(Exception){showSeen.IsChecked=!System.IO.File.Exists(seenOff);status.Text=L("ui.cannot_save_preferences");}};
         Dispatcher.BeginInvoke(new Action(StartSeenWatch),System.Windows.Threading.DispatcherPriority.ApplicationIdle); // On from the start, until the person turns it off.
+        var pauseOff=System.IO.Path.Combine(home,"plan-pause-off.flag");
+        planPause.IsChecked=!System.IO.File.Exists(pauseOff);planPause.ToolTip=L("war.pause_help");
+        planPause.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(planPause.IsChecked==true)System.IO.File.Delete(pauseOff);else System.IO.File.WriteAllText(pauseOff,"1");}catch(Exception){planPause.IsChecked=!System.IO.File.Exists(pauseOff);status.Text=L("ui.cannot_save_preferences");}};
         var planOff=System.IO.Path.Combine(home,"show-plan-off.flag");
         showPlan.IsChecked=!System.IO.File.Exists(planOff);showPlan.ToolTip=L("war.help");
         showPlan.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(showPlan.IsChecked==true)System.IO.File.Delete(planOff);else{System.IO.File.WriteAllText(planOff,"1");if(planCanvas!=null)planCanvas.Children.Clear();}}catch(Exception){showPlan.IsChecked=!System.IO.File.Exists(planOff);status.Text=L("ui.cannot_save_preferences");}};

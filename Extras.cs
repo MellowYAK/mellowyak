@@ -169,6 +169,8 @@ sealed partial class Yak {
                     System.Windows.Controls.Canvas.SetLeft(badge,a.X-ox-11);System.Windows.Controls.Canvas.SetTop(badge,a.Y-oy-11);planCanvas.Children.Add(badge);
                 }
             }
+            var own=view.ContainsKey("own")?view["own"] as object[]:null;
+            if(own!=null && own.Length>0){line(L("war.own"),System.Windows.Media.Brushes.Orange,true);int k=0;foreach(object o in own){k++;line(k+". "+Convert.ToString(o),System.Windows.Media.Brushes.White,false);}}
             line(L("war.done"),pink,true);
             foreach(object one in done??new object[0]){
                 var d=one as Dictionary<string,object>;if(d==null)continue;bool blind=Convert.ToString(d["how"])=="blind";

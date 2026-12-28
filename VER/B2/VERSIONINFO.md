@@ -5050,3 +5050,14 @@ Date: 2026-12-28. Source before: alpha.666 (a8ee5a1). Files: runtime_yak.py.
 - Without expert steps the model picked year checkbox 2027 for 2016 (orange "by himself" in the War Room): with the steps of the expert this is what the next run checks.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.668 Numbered plan always shown, wait for the expert, stop after planning
+
+Date: 2026-12-28. Source before: alpha.667 (55be12d). Files: runtime_yak.py, Extras.cs, Interaction.cs, Companion.cs, languages.txt.
+
+- Owner: the expert only for carrying out the step on the page, not for everything; even without an expert the person sees the numbered plan (what 1 does, what 2 does); a developer switch makes Yak stop after planning until the person says to go on, so a wrong plan and a wrong press can be told apart.
+- `plan_before_acting` runs before the first press of a request (mcp_request, before War Room recording): Yak's own plan (the plan field of the model's first action, or the steps Yak read from the request) goes numbered into the War Room panel (orange section) and into the chat; when the page expert is being asked, the first press on the page waits for its steps up to 30 s (navigation does not wait), so the expert's steps lead instead of a guess (the 666 run picked 2027 for 2016 while the expert was still being asked).
+- Developer switch Stop after planning (`plan-pause-off.flag`, on until turned off, in Watch how Yak works): the plan is shown in the usual approval card, the expert's steps and Yak's own, numbered, with the first action; Yak goes on only on approval. It stops once for Yak's own plan and once more when the expert's steps came.
+- Checked with a stand-in: panel, chat line, approval card with both plans and the first action, approval goes on.
+
+STATUS: built. The result in the real Yak follows.
