@@ -5061,3 +5061,15 @@ Date: 2026-12-28. Source before: alpha.560 (ac07954). Files: runtime_yak.py.
 - The tables of the memory are looked at once for each process and not at every opening: 4 instead of 78 milliseconds in a new empty memory. Requests had spent 0.17 seconds with it on average, sometimes 1.6 to 3 seconds.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.561, 2026-12-28
+
+- PARTLY on 561, "learn from your mistakes" in Hebrew: the own question was reached, 18.8 seconds, no error of the memory. Three of eight reviews were answered, one in each round; the one with the address was not reached. Repaired in 562.
+
+### Alpha.562 Every review is answered
+
+Date: 2026-12-28. Source before: alpha.561 (15ec5a3). Files: worker.py, runtime_yak.py.
+
+- "Learn from your mistakes": the reviews are asked for until each one has its answer. The model on this computer answers one at a time, so three rounds were too few. Reviews with words of the person come before those with a mark only.
+
+STATUS: built. The result in the real Yak follows.

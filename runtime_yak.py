@@ -4098,7 +4098,8 @@ def reviews_to_learn(req):
     if not memory_enabled(req) or not any(re.search(p,str(req.get("goal") or ""),re.I) for p in spoken("learn_from_reviews")):return None
     with db() as c:rated=c.execute("SELECT turn,rating,program FROM task_results WHERE rating IS NOT NULL ORDER BY rating,stamp DESC LIMIT 60").fetchall()
     out=[];req["_reviews_open"]={};req["_rules_kept"]=[]
-    for turn,rating,program in rated:
+    with db() as c:written={t for t, in c.execute("SELECT DISTINCT turn FROM task_feedback WHERE note!=''")}
+    for turn,rating,program in sorted(rated,key=lambda r:(r[1],r[0] not in written)): # Words of the person teach more than a mark alone.
         file=training_folder(bool(rating))/(turn+".json")
         if not file.exists():
             try:keep_for_training(turn,bool(rating))
