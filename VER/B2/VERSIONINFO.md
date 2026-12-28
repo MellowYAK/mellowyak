@@ -5120,5 +5120,6 @@ Date: 2026-12-28. Source before: alpha.673 (b14a849). Files: runtime_yak.py.
 
 - Owner: a conversation with the expert in the same session, step by step: press the year, "what now?", the expert says type or choose 2016, "what now?", press search.
 - The rounds already go on in the same expert conversation (the expert's browser window stays for the request). Now the expert is told to stop its steps right after a press that opens something whose entries it cannot see yet (such as the list of years); Yak runs the steps, sends the page as it is then with what was done and asks "What now?"; up to six rounds; {"steps":[]} ends it.
+- Owner run "open the Yad2 home page": the expert was asked about the page before Yak opened the site, and its step (press the Yad2 home link) was already done; the plan pause asked for it. Now the address is kept with the question; when the page changed since, the old steps are not run, and the expert is asked at once with the page now ("what now?"); {"steps":[]} ends the request.
 
 STATUS: built. The result in the real Yak follows.
