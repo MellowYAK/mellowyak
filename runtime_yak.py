@@ -1054,7 +1054,56 @@ def everything_open(req):
         return len(out)<20
     try:win32gui.EnumWindows(one,None)
     except Exception:pass # The list was full.
+    heard=heard_program(req.get("goal"),out)
+    if heard:
+        for row in out:
+            if row["program"]==heard[0]:row["person_may_mean_this_by"]=heard[1]
     return out
+
+def sound_of(word):
+    """The consonants of a word, alike for Hebrew, Russian and Latin letters. Speech recognition writes a foreign name as it sounds."""
+    import re
+    sounds=spoken("sounds");word=re.sub("c(?=[eiy])","s",str(word).casefold()).replace("x","ks").replace("c","k").replace("ph","f");out=""
+    for c in word:
+        k=next((k for k,letters in sounds.items() if c in letters),"")
+        if k and out[-1:]!=k:out+=k
+    return out
+
+def heard_program(goal,rows):
+    """The open program whose name sounds like words of the request, with those words. None when nothing is clearly alike."""
+    import re,difflib
+    words=[w for w in re.findall(r"[^\W_]+",str(goal or "")[:400]) if not re.fullmatch(spoken("heard_program_not"),w.casefold())]
+    phrases=[p for i in range(len(words)) for p in (words[i:i+1],words[i:i+2])]
+    if not phrases:return None
+    best={}
+    for row in rows:
+        last=re.split(r" [-\u2013\u2014] ",row["title"])[-1];stem=row["program"].rsplit(".",1)[0]
+        for name in {last,re.sub("(?i)(app|desktop|64|32)$","",stem)}:
+            wanted=sound_of(name)
+            if len(wanted)<3 or len(name)>24:continue
+            for phrase in phrases:
+                said=" ".join(phrase);forms=[said]
+                if len(said)>4 and said[0] in spoken("named_open_window"):forms.append(said[1:])
+                for form in forms:
+                    have=sound_of(form)
+                    if len(have)<3:continue
+                    size=difflib.SequenceMatcher(None,wanted,have,False).ratio()
+                    if size>=.86 and (size==1 or len(wanted)>=4) and size>best.get(row["program"],(0,""))[0]:best[row["program"]]=(size,said)
+    order=sorted(best.items(),key=lambda b:-b[1][0])
+    if not order or len(order)>1 and order[0][1][0]-order[1][1][0]<.08:return None
+    return order[0][0],order[0][1][1]
+
+def heard_other_guard(req,pid):
+    """Closing cannot be taken back. When the words of the person sound like another open program, this one is not closed at the first call."""
+    import psutil
+    if (req or {}).get("_heard_other_told"):return
+    try:
+        program=psutil.Process(pid).name();rows=everything_open(req);heard=heard_program(req.get("goal"),rows)
+        named=named_open_window(req)
+    except psutil.Error:return
+    if not heard or heard[0].casefold()==program.casefold() or any(r["handle"]==named and r["pid"]==pid for r in rows):return
+    req["_heard_other_told"]=True;diagnostic("heard_other_guard",program=heard[0])
+    raise NativeActionRejected("other_program_not_asked")
 
 def largest_on_page(handle,seconds=1.2):
     """What takes the most room in the visible part of an open website: how a person sees at once what the main thing on it is."""
@@ -20700,6 +20749,7 @@ def standard_menu_texts(hwnd):
 def unasked_window_guard(req,pid,title=None,hwnd=0):
     """The window that the person named is closed. Another window of the same program, with a name of its own, stays open unless this is asked for again."""
     import win32gui,win32process
+    heard_other_guard(req,pid)
     goal=" ".join(str((req or {}).get("goal") or "").split()).casefold()
     names=[" ".join(t.split()).casefold() for h,(p,t) in ((req or {}).get("_closed_titles") or {}).items() if p==pid and not win32gui.IsWindow(h)]
     if title is not None and not win32gui.GetWindow(hwnd,4):

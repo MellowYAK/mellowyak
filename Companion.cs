@@ -849,7 +849,7 @@ sealed partial class Yak : Window {
         var token=new System.Threading.CancellationTokenSource();microphoneCancel=token;
         string words=null;bool failed=false;
         try {
-            State(Mood.Listen,L("ui.listening"));
+            State(Mood.Listen,L("ui.listening"));HeardOpen();HearNames();
             WarmEar();var along=new AlongTheWay();int hush=HushAfter();
             // Read here: the recording runs on another thread, and that one may not touch the controls of the window.
             Action<byte[],bool> heardSoFar=null;if(recognitionEngine.SelectedIndex==1)heardSoFar=(part,rest)=>Dispatcher.BeginInvoke(new Action(()=>HearAlong(along,part,rest,id)));
@@ -862,10 +862,10 @@ sealed partial class Yak : Window {
             words=null;if(along.Covers)try{words=await along.Last;}catch(Exception){}
             if(words==null)words=await RecognizeWave(wav);
             if(id!=voiceId)return;
-            HostLog(String.IsNullOrWhiteSpace(words)?"audio_empty":"audio_success");
+            HostLog(String.IsNullOrWhiteSpace(words)?"audio_empty":"audio_success");HeardSays(words??"",true);earUsed=DateTime.UtcNow;
         } catch(Exception ex) {
             if(id!=voiceId) return;
-            HostLog("audio_setup_failed");HostLog("audio_"+ex.GetType().Name);failed=true;
+            HostLog("audio_setup_failed");HostLog("audio_"+ex.GetType().Name);failed=true;heard.IsOpen=false;
         }finally{shortcutRecording=false;openingMic=false;microphoneLevel.Value=0;if(microphoneCancel==token)microphoneCancel=null;token.Dispose();}
         if(id!=voiceId)return;
         if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));

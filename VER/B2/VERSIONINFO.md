@@ -3594,3 +3594,18 @@ Date: 2026-12-28. Source before: alpha.525 (3f90575). Files: `Small.cs`.
 - The short answer in the bubble no longer ends at the number of a list item.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.527 Live bubble of the person, listening always ready
+
+Date: 2026-12-28. Source before: alpha.526 (2578cad). Files: Small.cs, Ear.cs, Characters.cs, Companion.cs, Microphone.cs, VoiceOptions.cs, speech_runtime.py, runtime_yak.py, worker.py, words.json, languages.txt.
+
+- While the person speaks, their own bubble stands beside Yak and shows live what he hears; the bars in it follow the voice.
+- The words stay there next to Yak's answer, like a conversation, and never cover the stop button.
+- The words appear twice as often while speaking.
+- Speech recognition stays loaded all the time on the graphics card that the language model does not use, and comes back by itself when it was lost. A switch in the voice settings turns this off.
+- A graphics card without room is no longer tried again with every word.
+- The recognition is told the names of the open programs, so that it writes them right.
+- A program name that was written as it sounds is matched with the open programs by its consonants, and the match is shown to the model.
+- Yak does not close a program when the words of the person sound like another open one. Before, "close Copilot", heard as two other words, closed Chrome.
+
+STATUS: built. The result in the real Yak follows.

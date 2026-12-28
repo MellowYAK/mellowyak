@@ -32,7 +32,7 @@ sealed partial class Yak {
         return root.Length>0 && File.Exists(python);
     }
     Dictionary<string,object> EarRequest(string mode,string root,bool external){
-        string language=SpeechLanguage();var request=new Dictionary<string,object>{{"mode",mode},{"root",root},{"external_models",external},{"language",language},{"cuda",whisperCuda.IsChecked==true},{"words",SpokenFor("hear_words",language)}};
+        string language=SpeechLanguage();var request=new Dictionary<string,object>{{"mode",mode},{"root",root},{"external_models",external},{"language",language},{"cuda",whisperCuda.IsChecked==true},{"words",String.Join(", ",new[]{SpokenFor("hear_words",language),openNames}.Where(x=>x.Length>0))}};
         var tuned=Tuned(language);object way;
         if(tuned!=null && tuned.TryGetValue("way",out way)){
             object device;var chosen=way as Dictionary<string,object>;
@@ -75,9 +75,41 @@ sealed partial class Yak {
         }finally{earTurn.Release();}
     }
     // The model comes into memory when Yak opens, so that the first sentence does not wait for it either.
+    // The names of the open programs are the words that a person most likely says next, so the recognition is told them.
+    volatile string openNames="";
+    void HearNames(){
+        Task.Run(delegate {
+            var names=new List<string>();
+            foreach(var one in Process.GetProcesses())using(one)try{
+                if(one.MainWindowHandle==IntPtr.Zero)continue;
+                string name=System.Text.RegularExpressions.Regex.Split(one.MainWindowTitle," [-–—] ").Last().Trim('\u200e','\u200f','\u202a','\u202b','\u202c',' ');
+                if(name.Length>2 && name.Length<25 && name!=L("app.name") && !names.Contains(name))names.Add(name);
+            }catch(Exception){}
+            openNames=String.Join(", ",names.Take(10));
+        });
+    }
+    bool earWarming;DateTime earUsed=DateTime.UtcNow,earChecked;readonly CheckBox keepEar=Option("hearing.keep");
+    string KeepEarOff {get{return Path.Combine(home,"hearing-keep-off.flag");}}
     async void WarmEar(){
-        if(recognitionEngine.SelectedIndex!=1 || earReady || showingSetup)return;
-        try{var answer=await AskEar("ready",null,null,120000);HostLog("ear_ready");}catch(Exception ex){HostLog("ear_"+ex.GetType().Name);}
+        if(recognitionEngine.SelectedIndex!=1 || earReady || earWarming || showingSetup)return;
+        earWarming=true;earUsed=DateTime.UtcNow;
+        try{var answer=await AskEar("ready",null,null,120000);object device;HostLog("ear_ready"+(answer.TryGetValue("device",out device)?"_"+device+(answer.ContainsKey("index")?answer["index"]:""):""));}catch(Exception ex){HostLog("ear_"+ex.GetType().Name);}finally{earWarming=false;}
+    }
+    // The recognition stays in memory as long as Yak is open, and comes back by itself when it was lost. Who needs the memory of the card turns that off; it then goes after five quiet minutes.
+    void EarTick(){
+        if((DateTime.UtcNow-earChecked).TotalSeconds<15 || microphoneCancel!=null || openingMic || earWarming || earTurn.CurrentCount==0)return;
+        earChecked=DateTime.UtcNow;var now=earProcess;bool gone=now==null;try{gone=gone || now.HasExited;}catch(InvalidOperationException){gone=true;}
+        if(gone)earReady=false;
+        if(keepEar.IsChecked==true){if(gone && (DateTime.UtcNow-earUsed).TotalSeconds>30){HostLog("ear_again");WarmEar();}}
+        else if(!gone && (DateTime.UtcNow-earUsed).TotalMinutes>5){EndEar();HostLog("ear_rests");}
+    }
+    void BuildKeepEar(){
+        keepEar.IsChecked=!File.Exists(KeepEarOff);
+        keepEar.Click+=delegate {
+            try{Directory.CreateDirectory(home);if(keepEar.IsChecked==true)File.Delete(KeepEarOff);else File.WriteAllText(KeepEarOff,"1");}catch(Exception){keepEar.IsChecked=!File.Exists(KeepEarOff);status.Text=L("ui.cannot_save_preferences");}
+            if(keepEar.IsChecked==true)WarmEar();
+        };
+        voiceOptionsPanel.Children.Add(keepEar);
     }
     async Task<string> HearWave(byte[] wav){
         var path=Path.Combine(home,"speech-input-"+Guid.NewGuid().ToString("N")+".wav");
@@ -92,7 +124,7 @@ sealed partial class Yak {
         along.Covers=false;along.Busy=true;var mine=HearWave(wav);along.Last=mine;
         try{
             string words=await mine;if(id!=voiceId || mood!=Mood.Listen || words.Length==0)return;
-            status.Text=words;AutoDirection(status);if(small){smallSaid=words;RefreshSmall();}
+            status.Text=words;AutoDirection(status);HeardSays(words,false);
         }catch(Exception){}finally{if(along.Last==mine)along.Busy=false;}
     }
     // ---- finding the fastest settings that still understand this person ----

@@ -83,7 +83,7 @@ static class MicrophoneCapture {
                     }
                     if(finished!=null && finished())break;
                     var now=DateTime.UtcNow;double still=(now-lastVoice).TotalMilliseconds;
-                    if(along!=null && heard && (lastVoice>toldVoice && ((now-told).TotalMilliseconds>=900 || still>=300) || still>=300 && !rested)){
+                    if(along!=null && heard && (lastVoice>toldVoice && ((now-told).TotalMilliseconds>=450 || still>=300) || still>=300 && !rested)){
                         told=now;toldVoice=lastVoice;rested=still>=300;along(Wave(samples.ToArray()),rested);
                     }
                     if(stopAfterSilence && heard && still>=hush)break;

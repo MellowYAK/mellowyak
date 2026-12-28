@@ -185,6 +185,11 @@ def language_cards():
             number=re.fullmatch(r"CUDA(\d+)",str(name));taken|={int(number[1])} if number else set()
     return taken
 
+def quiet_card():
+    """The graphics card for listening: not the one of the language model, and the one with the most room."""
+    kept=language_cards();cards=sorted(enumerate(free_memory()),key=lambda c:(c[0] in kept,-c[1]))
+    return cards[0][0] if cards else 0
+
 def tune(ear,request,root,external,say):
     """Measure every way this computer can recognise speech with one recording whose words are known. The fastest among the most accurate wins."""
     from faster_whisper import decode_audio
@@ -221,18 +226,23 @@ def tune(ear,request,root,external,say):
 
 def serve():
     """One request in each line, one answer in each line, until Yak closes the pipe."""
-    ear=Ear();say=lambda value:print(json.dumps(value,ensure_ascii=False),flush=True)
+    ear=Ear();home=None;away=0.0;say=lambda value:print(json.dumps(value,ensure_ascii=False),flush=True)
     for line in sys.stdin:
         try:
             request=json.loads(line);root=Path(request["root"]).resolve();external=bool(request.get("external_models"));language=request["language"]
             if request["mode"]=="tune":say(tune(ear,request,root,external,say));continue
             way=request.get("way") or dict(device="cuda" if request.get("cuda") else "cpu",compute="float16" if request.get("cuda") else "int8")
+            if way["device"]=="cuda" and "index" not in way:
+                if home is None:ear.kept=ear.kept or libraries(root);home=quiet_card()
+                way=dict(way,index=home)
+            # A card that had no room a moment ago is not tried again with every word.
+            if way["device"]=="cuda" and time.monotonic()<away:way=dict(device="cpu",compute="int8")
             try:loaded=ear.load(root,language,external,way)
             except Exception as exc:
                 if way["device"]=="cpu" or isinstance(exc,RuntimeError) and str(exc)=="whisper_model_missing":raise
                 # The card is full or away at the moment. Slower is better than not at all.
-                way=dict(device="cpu",compute="int8");loaded=ear.load(root,language,external,way)
-            if request["mode"]=="ready":say(dict(ready=True,load=round(loaded,2)));continue
+                away=time.monotonic()+60;way=dict(device="cpu",compute="int8");loaded=ear.load(root,language,external,way)
+            if request["mode"]=="ready":say(dict(ready=True,load=round(loaded,2),device=way["device"],index=way.get("index",0)));continue
             began=time.monotonic();text=ear.hear(request["audio"],language,way.get("beam",1),request.get("words","") if way.get("words") else "")
             say(dict(text=text,seconds=round(time.monotonic()-began,3),load=round(loaded,2),device=way["device"]))
         except Exception as exc:say(dict(error=str(exc)[:200] if isinstance(exc,RuntimeError) else type(exc).__name__))

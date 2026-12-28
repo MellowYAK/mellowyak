@@ -116,6 +116,7 @@ sealed partial class Yak {
         var test=Add(voiceOptionsPanel,L("speech.test_microphone"),TestMicrophone);test.HorizontalAlignment=HorizontalAlignment.Left;test.FontSize=15;test.Padding=new Thickness(18,9,18,9);
         tuneButton=Add(voiceOptionsPanel,L("hearing.button"),TuneEar);tuneButton.HorizontalAlignment=HorizontalAlignment.Left;tuneButton.FontSize=15;tuneButton.Padding=new Thickness(18,9,18,9);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("hearing.help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});
+        BuildKeepEar();
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.level"),Margin=new Thickness(4)});voiceOptionsPanel.Children.Add(microphoneLevel);
         voiceOptionsPanel.Children.Add(microphoneReport);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.microphone"),Margin=new Thickness(4)});
@@ -172,7 +173,7 @@ sealed partial class Yak {
             RefreshSpeechVoices();
             if(data.Length>6)asrEndpoint.Text=data[6];if(data.Length>7)ttsEndpoint.Text=data[7];if(data.Length>8)asrModel.Text=data[8];if(data.Length>9)ttsModel.Text=data[9];
         }catch(IOException){}catch(UnauthorizedAccessException){}
-        Loaded+=delegate {WarmEar();};Closed+=delegate {EndEar();};
+        Loaded+=delegate {if(keepEar.IsChecked==true)WarmEar();};Closed+=delegate {EndEar();};
         listenShortcutTimer.Interval=TimeSpan.FromMilliseconds(15);listenShortcutTimer.Tick+=delegate {PollListenShortcut();};listenShortcutTimer.Start();Closed+=delegate {listenShortcutTimer.Stop();};
         try{if(File.Exists(VoiceKeyPath))speechApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(VoiceKeyPath),Encoding.UTF8.GetBytes("HeyYak/speech-api"),DataProtectionScope.CurrentUser));}catch(Exception){}
     }

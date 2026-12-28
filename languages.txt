@@ -143,6 +143,7 @@ window.presented|The application window is visible and in the foreground.|Окн
 window.not_presented|I could not confirm that the application window is visible in the foreground.|Не удалось подтвердить, что окно приложения видно на переднем плане.
 he.word.slower|לאט יותר|לאט יותר
 he.word.faster|מהר יותר|מהר יותר
+he.hearing.keep|להשאיר את זיהוי הדיבור טעון כל הזמן (המשפט הראשון מובן מיד; תופס כ-2 ג׳יגה בכרטיס המסך כל עוד יאק פתוח)|להשאיר את זיהוי הדיבור טעון כל הזמן (המשפט הראשון מובן מיד; תופס כ-2 ג׳יגה בכרטיס המסך כל עוד יאק פתוח)
 he.hearing.button|לכוון את השמיעה בשבילי|לכוון את השמיעה בשבילי
 he.hearing.help|קוראים בקול משפט אחד. יאק בודק את כל הדרכים שיש במחשב הזה לזהות דיבור, ושומר את המהירה ביותר שמבינה אותך. הוא מכוון גם את עוצמת המיקרופון וכמה זמן לחכות בהפסקות. אם לא קוראים, יאק אומר את המשפט בעצמו. זה לוקח בערך דקה.|קוראים בקול משפט אחד. יאק בודק את כל הדרכים שיש במחשב הזה לזהות דיבור, ושומר את המהירה ביותר שמבינה אותך. הוא מכוון גם את עוצמת המיקרופון וכמה זמן לחכות בהפסקות. אם לא קוראים, יאק אומר את המשפט בעצמו. זה לוקח בערך דקה.
 he.hearing.read|לקרוא עכשיו בקול: {0}|לקרוא עכשיו בקול: {0}
@@ -805,6 +806,7 @@ speech.recognition|Recognition engine|Движок распознавания
 speech.windows|Windows speech|Речь Windows
 speech.whisper|Local Whisper|Локальный Whisper
 speech.test_microphone|Try the microphone|Проверить микрофон
+hearing.keep|Keep speech recognition loaded all the time (the first sentence is understood at once; it uses about 2 GB of the graphics card while Yak is open)|Всегда держать распознавание речи загруженным (первая фраза понимается сразу; пока Yak открыт, занято около 2 ГБ видеокарты)
 hearing.button|Tune the listening for me|Настроить слух под меня
 hearing.help|You read one sentence aloud. Yak then tries every way this computer can recognise speech and keeps the fastest one that understands you. It also sets the microphone level and how long it waits when you pause. If you do not read, Yak speaks the sentence itself. This takes about a minute.|Вы читаете вслух одно предложение. Як пробует все способы распознавания на этом компьютере и оставляет самый быстрый из тех, что вас понимают. Он также настраивает громкость микрофона и время ожидания в паузах. Если вы не читаете, Як произносит предложение сам. Это занимает около минуты.
 hearing.read|Please read aloud now: {0}|Прочитайте вслух: {0}

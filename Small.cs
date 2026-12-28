@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Forms=System.Windows.Forms;
 
 // While Yak works or scrolls, his window folds away and a bubble tells what he does, so that the page stays free. Writing, talking and stopping stay in reach the whole time.
 sealed partial class Yak {
@@ -28,10 +29,10 @@ sealed partial class Yak {
             // A worker that ended cannot say that its scrolling ended too.
             if(child==null && (warmCore==null || warmCore.HasExited))glideOn.Reset();
             bool now=Gliding;if(now!=wasGliding && stop!=null){wasGliding=now;if(!now)smallSaid="";stop.IsEnabled=now || child!=null || speech!=null || openingMic || managedStarting || terminalActive;}
-            if(now)glidedAt=DateTime.UtcNow;FeelTick();
+            if(now)glidedAt=DateTime.UtcNow;FeelTick();HeardTick();EarTick();
             if(now || small || child!=null)RefreshSmall();
         };
-        BuildFeelings();glideWatch.Start();Closed+=delegate {glideWatch.Stop();};
+        BuildFeelings();glideWatch.Start();Closed+=delegate {glideWatch.Stop();heard.IsOpen=false;};microphoneLevel.ValueChanged+=delegate {HeardLevel(microphoneLevel.Value);};
     }
     // From the moment of the request the chat folds away and everything is told in the bubble over Yak: what he does, where, and what he is busy with.
     void RefreshSmall(){
@@ -86,6 +87,55 @@ sealed partial class Yak {
         if(child==null){byVoice=true;fullAsked=false;smallAnswer=smallSaid="";rateNow=null;ShowTools(false);card.Visibility=Visibility.Collapsed;}
         if(!IsVisible){bool takes=ShowActivated;ShowActivated=false;Show();ShowActivated=takes;}
         HostLog("listen_aside");Listen();
+    }
+    // ---- the bubble of the person: what Yak hears, while it is being said ----
+    readonly System.Windows.Controls.Primitives.Popup heard=new System.Windows.Controls.Primitives.Popup {AllowsTransparency=true,Placement=System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint};
+    TextBlock heardText;StackPanel heardBody;System.Windows.Shapes.Path heardTail;readonly List<ScaleTransform> heardBars=new List<ScaleTransform>();DateTime heardAt;int heardTimes;
+    void HeardOpen(){
+        if(card.IsVisible || !IsVisible)return;
+        heardBars.Clear();heardTimes=0;heardAt=DateTime.UtcNow;
+        var bars=new Canvas {Width=34,Height=24,Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+        double[] tall={10,17,24,17,10};
+        for(int i=0;i<tall.Length;i++){
+            var grow=new ScaleTransform(1,.25,0,12);heardBars.Add(grow);
+            bars.Children.Add(new System.Windows.Shapes.Line {X1=3+i*7,X2=3+i*7,Y1=12-tall[i]/2,Y2=12+tall[i]/2,Stroke=Ink("Flag"),StrokeThickness=3.4,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,RenderTransform=grow});
+        }
+        var name=new TextBlock {Text=L("chat.you"),FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=Ink("Night"),Opacity=.7,VerticalAlignment=VerticalAlignment.Center};
+        var top=new StackPanel {Orientation=Orientation.Horizontal,Children={name,bars}};
+        heardText=new TextBlock {FontSize=17,Foreground=Ink("Night"),TextWrapping=TextWrapping.Wrap,MaxWidth=270,Margin=new Thickness(0,3,0,0),Visibility=Visibility.Collapsed};
+        var box=new Border {Background=Ink("OnNight"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(1.6),CornerRadius=new CornerRadius(22),Padding=new Thickness(16,8,16,10),Child=new StackPanel {Children={top,heardText}}};
+        heardTail=new System.Windows.Shapes.Path {Data=Geometry.Parse("M0,0 L4,14 20,0"),Fill=Ink("OnNight"),Stroke=Ink("Flag"),StrokeThickness=1.6,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(26,-1.8,0,0)};
+        heardBody=new StackPanel {Children={box,heardTail},Margin=new Thickness(12,8,12,4),Cursor=System.Windows.Input.Cursors.Hand,Effect=new System.Windows.Media.Effects.DropShadowEffect {BlurRadius=12,ShadowDepth=2,Opacity=.35}};
+        heardBody.MouseLeftButtonUp+=delegate {Open();};System.Windows.Automation.AutomationProperties.SetName(heardBody,L("chat.you"));
+        heard.Child=heardBody;HeardAim();heard.IsOpen=true;
+    }
+    // Beside Yak, under his bubble, and never over the buttons that stop him.
+    void HeardAim(){
+        if(heardBody==null || PresentationSource.FromVisual(animationStage)==null)return;
+        heardBody.Measure(new Size(360,400));var units=Units();var corner=stagePoint(0,0);var screen=Area(Forms.Screen.FromPoint(new System.Drawing.Point((int)corner.X,(int)corner.Y)));
+        double wide=heardBody.DesiredSize.Width,high=heardBody.DesiredSize.Height,left=units.Transform(badge.IsVisible?badge.PointToScreen(new Point(0,0)):corner).X-wide;
+        if(left<screen.Left)left=Math.Min(screen.Right-wide,units.Transform(stagePoint(animationStage.ActualWidth,0)).X);
+        heard.HorizontalOffset=left;heard.VerticalOffset=Math.Max(screen.Top,Math.Min(screen.Bottom-high,units.Transform(corner).Y+4));
+    }
+    void HeardSays(string words,bool last){
+        if(!heard.IsOpen)return;
+        words=System.Text.RegularExpressions.Regex.Replace(words.Trim(),@"\s+"," ");heardAt=DateTime.UtcNow;
+        if(last)HostLog("heard_live_"+heardTimes);else heardTimes++;
+        if(words.Length==0){if(last)heard.IsOpen=false;return;}
+        // While the person speaks the newest words matter most; a long request loses its beginning here, never in the chat.
+        const int room=170;if(words.Length>room){int cut=words.IndexOf(' ',words.Length-room);words="…"+words.Substring(cut<0?words.Length-room:cut+1);}
+        heardText.Text=words;heardText.Visibility=Visibility.Visible;AutoDirection(heardText);heardText.Opacity=last?1:.8;
+        System.Windows.Automation.AutomationProperties.SetName(heardBody,L("chat.you")+": "+words);
+        if(last)HeardLevel(0);HeardAim();
+    }
+    void HeardLevel(double level){
+        if(!heard.IsOpen)return;double size=.2+Math.Min(1,Math.Sqrt(level)*1.7)*.8;
+        for(int i=0;i<heardBars.Count;i++)heardBars[i].ScaleY=Math.Max(.2,size*(i%2==0?1:.85));
+    }
+    // The words stay beside the answer to them, like in a conversation, and go away together with it.
+    void HeardTick(){
+        if(!heard.IsOpen)return;
+        if(!IsVisible || card.IsVisible || microphoneCancel==null && !openingMic && child==null && !bubble.IsOpen && (DateTime.UtcNow-heardAt).TotalSeconds>2)heard.IsOpen=false;else HeardAim();
     }
     DateTime bubblePressed,glidedAt;
     // The words for the scrolling are known here as well, so that they work at once, also while a model thinks.

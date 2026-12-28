@@ -587,7 +587,7 @@ sealed partial class Yak {
     // ---- the glowing bubble over Yak ----
     Action aim=delegate {};
     // A bubble does not follow by itself when Yak is moved or his window grows.
-    void FollowBubble(){if(bubble.IsOpen)Dispatcher.BeginInvoke(aim,DispatcherPriority.Loaded);}
+    void FollowBubble(){if(bubble.IsOpen)Dispatcher.BeginInvoke(aim,DispatcherPriority.Loaded);if(heard.IsOpen)Dispatcher.BeginInvoke(new Action(HeardAim),DispatcherPriority.Loaded);}
     Point stagePoint(double x,double y){return animationStage.PointToScreen(new Point(x,y));}
     TextBlock bubbleTitle,bubbleText,bubbleSmall;StackPanel bubbleBody;WrapPanel bubbleAnswers;
     void ShowBubble(string title,string text){BuildBubble(title,text,"",false);}
