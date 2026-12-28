@@ -141,6 +141,25 @@ provider.local_only|This control requires a local engine.|Эта функция 
 mode.silent|Silent · no pointer input|Тихий режим · без мыши
 window.presented|The application window is visible and in the foreground.|Окно приложения видно и находится на переднем плане.
 window.not_presented|I could not confirm that the application window is visible in the foreground.|Не удалось подтвердить, что окно приложения видно на переднем плане.
+he.small.steer|אפשר לומר: יותר מהר, יותר לאט או עצור|אפשר לומר: יותר מהר, יותר לאט או עצור
+he.small.tell_why|לחיצה כאן כדי לספר לי מה לא היה טוב|לחיצה כאן כדי לספר לי מה לא היה טוב
+he.fun.laptop_take|רגע, מוציא את המחשב שלי|רגע, מוציא את המחשב שלי
+he.fun.laptop|רגע, בודק אצלי במחשב|רגע, בודק אצלי במחשב
+he.fun.knock_laptop|נו, מחשב, תתעורר!|נו, מחשב, תתעורר!
+he.fun.magnifier|קורא מקרוב|קורא מקרוב
+he.fun.fix_glasses|רגע, המשקפיים החליקו|רגע, המשקפיים החליקו
+he.fun.laptop_side|הנה הוא, המחשב שלי|הנה הוא, המחשב שלי
+he.fun.laptop_bag|הוא בתיק שלי, רגע|הוא בתיק שלי, רגע
+he.fun.laptop_type|מקליד, עוד רגע|מקליד, עוד רגע
+he.fun.laptop_awake|הנה, התעורר|הנה, התעורר
+he.fun.laptop_stuck|המכסה קצת תקוע|המכסה קצת תקוע
+he.fun.think|תנו לי לחשוב|תנו לי לחשוב
+he.fun.book|אציץ גם בספר שלי|אציץ גם בספר שלי
+he.fun.head|אממ, איך זה היה|אממ, איך זה היה
+he.fun.magnifier_pocket|מוציא את הזכוכית המגדלת|מוציא את הזכוכית המגדלת
+he.fun.magnifier_other|ומה יש כאן|ומה יש כאן
+he.fun.lost|רגע, איפה הזכוכית המגדלת שלי?|רגע, איפה הזכוכית המגדלת שלי?
+he.fun.found|מצאתי!|מצאתי!
 he.small.open|לפתוח את השיחה המלאה|לפתוח את השיחה המלאה
 he.small.scrolling|אני גולל|אני גולל
 he.small.replaced|עצרתי ועובר לבקשה החדשה.|עצרתי ועובר לבקשה החדשה.
@@ -168,6 +187,25 @@ he.agent.observed_assessment|זה מה שרואים עכשיו, ייתכן של�
 small.open|Open the whole conversation|Открыть весь разговор
 small.scrolling|I am scrolling|Листаю
 small.replaced|I stopped and turn to the new request.|Остановился и перехожу к новой просьбе.
+small.steer|Say: faster, slower or stop|Скажите: быстрее, медленнее или стоп
+small.tell_why|Click here to tell me what went wrong|Нажмите здесь и расскажите, что не так
+fun.laptop_take|Let me get my computer out|Сейчас достану свой компьютер
+fun.laptop_side|Here it is, my computer|Вот он, мой компьютер
+fun.laptop_bag|It is in my bag, one moment|Он в сумке, секунду
+fun.laptop_type|Typing, almost there|Печатаю, почти готово
+fun.laptop_awake|There, now it is awake|Ну вот, проснулся
+fun.laptop_stuck|The lid sticks a little|Крышка немного заедает
+fun.think|Let me think|Дайте подумать
+fun.book|I will look in my book too|Загляну ещё и в книгу
+fun.head|Hmm, how was it again|Хм, как же это было
+fun.magnifier_pocket|Taking out my magnifying glass|Достаю лупу
+fun.magnifier_other|And here, what is this|А здесь что такое
+fun.lost|Wait, where is my magnifying glass?|Подождите, где моя лупа?
+fun.found|Found it!|Нашёл!
+fun.laptop|One moment, checking on my own computer|Секунду, смотрю на своём компьютере
+fun.knock_laptop|Come on, computer, wake up!|Ну же, компьютер, проснись!
+fun.magnifier|Reading it closely|Читаю внимательно
+fun.fix_glasses|Wait, my glasses slipped|Подождите, очки сползли
 instant.glide|I am scrolling. You can say faster, slower or stop.|Листаю. Можно сказать: быстрее, медленнее или стоп.
 instant.glide_faster|Scrolling faster.|Листаю быстрее.
 instant.glide_slower|Scrolling slower.|Листаю медленнее.

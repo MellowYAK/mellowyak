@@ -74,8 +74,9 @@ class Yak:
         """The button that sends, by its short or its long name."""
         return self.button("ui.send") or self.button("compose.send")
     def idle(self):
-        # With nothing written the chat offers to talk in the place where it offers to send.
-        button=self.sender() or self.button("word.talk");return bool(button and button.is_enabled())
+        # Stop can be pressed only while Yak works. Writing and talking are offered the whole time.
+        if self.look() is None:return False
+        button=self.button("ui.stop");return not (button and button.is_enabled())
     def empty(self):
         field=self.field();return field is not None and not field.iface_value.CurrentValue.strip()
     def stop(self):
@@ -86,6 +87,7 @@ class Yak:
     def send(self,text,new,limit,leave=()):
         """leave: windows of the person. As soon as one of them comes to the front the request is stopped, long before anything could be written there."""
         import win32gui
+        if self.field() is None:self.open() # After a task only the character and his bubble are left.
         if new:
             # A new chat is offered by the chat itself or in its menu.
             fresh=self.button("chat.new")

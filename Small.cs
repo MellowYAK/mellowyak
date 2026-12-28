@@ -9,7 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-// While Yak works or scrolls, his window is small, so that the page under it stays free. Writing, talking and stopping stay in reach the whole time.
+// While Yak works or scrolls, his window folds away and a bubble tells what he does, so that the page stays free. Writing, talking and stopping stay in reach the whole time.
 sealed partial class Yak {
     static readonly string GlideName="Local\\HeyYakGlide-"+Guid.NewGuid().ToString("N");
     readonly EventWaitHandle glideOn=new EventWaitHandle(false,EventResetMode.ManualReset,GlideName+"-on");
@@ -17,19 +17,13 @@ sealed partial class Yak {
     readonly EventWaitHandle glideSlower=new EventWaitHandle(false,EventResetMode.AutoReset,GlideName+"-slower");
     readonly EventWaitHandle glideHalt=new EventWaitHandle(false,EventResetMode.AutoReset,GlideName+"-halt");
     readonly DispatcherTimer glideWatch=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(250)};
-    readonly TextBlock smallNow=Words("",17,InkMain,true),smallMore=Words("",15,InkSoft);
-    Button smallCard;StackPanel headBox;
-    bool small,fullAsked,wasGliding,chatRunning;string smallAnswer="",smallSaid="";
+    Button compactTalk;Action<bool> rateNow;
+    bool small,fullAsked,wasGliding,chatRunning,cardWas,acted;string smallAnswer="",smallSaid="";
     bool Gliding {get{return glideOn.WaitOne(0);}}
     // A new message can come while Yak works: it steers the scrolling or replaces the task.
     bool Steerable {get{return child!=null && chatRunning && !cooperativeStopping && !openingMic && speech==null && mood!=Mood.Ask && reviewToken==null;}}
 
-    void BuildSmall(StackPanel top){
-        headBox=top;var words=new StackPanel();smallMore.MaxHeight=88;smallMore.TextTrimming=TextTrimming.CharacterEllipsis;smallMore.Margin=new Thickness(0,4,0,0);
-        Say(smallNow);words.Children.Add(smallNow);words.Children.Add(smallMore);
-        smallCard=new ShownButton {Visibility=Visibility.Collapsed,HorizontalContentAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(16,14,16,4)};Dress(smallCard,Role.Quiet);smallCard.Background=Ink("Page");smallCard.FontWeight=FontWeights.Normal;
-        smallCard.Padding=new Thickness(18,12,18,14);smallCard.Content=words;smallCard.ToolTip=L("small.open");
-        smallCard.Click+=delegate {fullAsked=true;RefreshSmall();};DockPanel.SetDock(smallCard,Dock.Top);shellView.Children.Add(smallCard);
+    void BuildSmall(){
         glideWatch.Tick+=delegate {
             // A worker that ended cannot say that its scrolling ended too.
             if(child==null && (warmCore==null || warmCore.HasExited))glideOn.Reset();
@@ -38,20 +32,44 @@ sealed partial class Yak {
         };
         glideWatch.Start();Closed+=delegate {glideWatch.Stop();};
     }
+    // From the moment of the request the chat folds away and everything is told in the bubble over Yak: what he does, where, and what he is busy with.
     void RefreshSmall(){
-        if(smallCard==null)return;
-        bool on=(child!=null && chatRunning && desktopPresentation || Gliding) && mood!=Mood.Ask && reviewToken==null && !fullAsked && sheetName.Length==0 && toolPage.Visibility!=Visibility.Visible;
+        if(compactTalk==null)return;
+        bool on=(child!=null && chatRunning || Gliding) && mood!=Mood.Ask && reviewToken==null && !fullAsked && preview.IsChecked==true && IsVisible && sheetName.Length==0 && toolPage.Visibility!=Visibility.Visible;
         if(on){
+            if(!small){cardWas=card.IsVisible;card.Visibility=Visibility.Collapsed;}
+            acted|=desktopPresentation || Gliding || steps.Count>0;
             string now=microphoneCancel!=null?L("ui.listening"):child!=null && live!=null?liveTitle.Text:L("small.scrolling");
-            string more=smallSaid.Length>0?smallSaid:child!=null && live!=null?liveWhere.Text:smallAnswer;
-            if(smallNow.Text!=now)smallNow.Text=now;if(more.Length>420)more=more.Substring(0,420)+"…";if(smallMore.Text!=more)smallMore.Text=more;
-            smallMore.Visibility=more.Length>0?Visibility.Visible:Visibility.Collapsed;
-            System.Windows.Automation.AutomationProperties.SetName(smallCard,now+". "+more+" "+L("small.open"));
+            string more=smallSaid.Length>0?smallSaid:child!=null && live!=null?liveWhere.Text:L("small.steer");
+            string fun=child!=null && busySays.Length>0 && (mood==Mood.Think || mood==Mood.Work)?L(busySays):"";
+            double spent=(DateTime.UtcNow-taskStart).TotalSeconds;if(child!=null && spent>=5)fun+=(fun.Length>0?" · ":"")+Seconds(spent);
+            if(!small || !bubble.IsOpen)BuildBubble(now,more,fun,true);else if(BubbleWords(now,more,fun)){bubbleBody.UpdateLayout();aim();}
         }
+        compactTalk.Visibility=small && on && Steerable && microphoneCancel==null?Visibility.Visible:Visibility.Collapsed;badgeText.Visibility=on?Visibility.Collapsed:Visibility.Visible;
         if(on==small)return;
-        small=on;smallCard.Visibility=on?Visibility.Visible:Visibility.Collapsed;headBox.Visibility=pages.Visibility=on?Visibility.Collapsed:Visibility.Visible;
-        Anchor();if(!on)feed.ScrollToEnd();
+        small=on;
+        if(!on){
+            bubble.IsOpen=false;
+            // An answer in words alone belongs to the conversation. After an action the page stays free and the bubble tells how it ended.
+            if(fullAsked || mood==Mood.Ask || reviewToken!=null || child==null && cardWas && !acted)card.Visibility=Visibility.Visible;
+            else if(child==null && IsVisible)EndBubble();
+        }
+        Anchor();if(card.IsVisible)feed.ScrollToEnd();
     }
+    void EndBubble(){
+        string said=smallAnswer.Length>0?smallAnswer:status.Text;if(said.Length==0)return;
+        BuildBubble(L(mood==Mood.Sigh?"end.failed":mood==Mood.Halt?"end.stopped":"app.name"),said,"",false);
+        if(rateNow==null)return;
+        var rate=rateNow;dismiss.Interval=TimeSpan.FromSeconds(30);bubbleSmall.Text=L("rate.question");bubbleSmall.Visibility=Visibility.Visible;AutoDirection(bubbleSmall);bubbleAnswers.Visibility=Visibility.Visible;
+        foreach(bool good in new[]{true,false}){
+            bool worked=good;var b=Press(bubbleAnswers,good?"rate.worked":"rate.failed",Role.Soft,delegate {
+                rate(worked);bubbleAnswers.Visibility=Visibility.Collapsed;bubbleSmall.Text=L(worked?"rate.saving":"small.tell_why");dismiss.Stop();dismiss.Interval=TimeSpan.FromSeconds(worked?3:12);dismiss.Start();
+            });
+            ((TextBlock)b.Content).Text=L(good?"rate.yes":"rate.no");b.MinWidth=72;b.MinHeight=38;b.Margin=new Thickness(0,0,10,0);b.PreviewMouseLeftButtonUp+=delegate {bubblePressed=DateTime.UtcNow;};
+        }
+        bubbleBody.UpdateLayout();aim();dismiss.Stop();dismiss.Start();
+    }
+    DateTime bubblePressed;
     // The words for the scrolling are known here as well, so that they work at once, also while a model thinks.
     static string SteerWord(string text){
         string said=text.Trim().TrimEnd('.','!','?',',').Trim().ToLowerInvariant();

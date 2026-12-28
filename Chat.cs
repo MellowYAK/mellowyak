@@ -201,7 +201,7 @@ sealed partial class Yak {
     }
     /// <summary>After a task that did something, the person can say whether it worked. The verdict strengthens or weakens the remembered way.</summary>
     void AskIfWorked(TextBlock line){
-        string turn=ratingTurn,made=madeThing;ratingTurn=madeThing="";
+        string turn=ratingTurn,made=madeThing;ratingTurn=madeThing="";rateNow=null;
         var stack=HolderOf(line);
         if(made!="" && stack!=null){
             AskAboutDrawing(stack,made,async delegate(bool worked){if(turn=="" || setupProcess!=null)return;try{await SetupJob(PythonPath(),new {strings=labels,apiKey="",mode="taskFeedback",turn=turn,worked=worked},new TextBlock());}catch(Exception){}});return;
@@ -224,7 +224,7 @@ sealed partial class Yak {
         ask=delegate {
             foreach(bool good in new[]{true,false}){bool worked=good;var b=Press(row,good?"rate.worked":"rate.failed",Role.Soft,delegate {give(worked);});((TextBlock)b.Content).Text=L(good?"rate.yes":"rate.no");b.MinWidth=72;}
         };
-        show("rate.question");ask();
+        show("rate.question");ask();rateNow=give;
     }
     /// <summary>What exactly worked or not, about how much of the chat, in own words and with pictures. Everything here is optional.</summary>
     void RateDetails(WrapPanel row,string turn,bool worked){
@@ -363,7 +363,7 @@ sealed partial class Yak {
         }
         RememberGoal(currentGoal);currentGoal="";
         Detach();
-        if(preview.IsChecked==true && !card.IsVisible && IsVisible){
+        if(preview.IsChecked==true && !small && !card.IsVisible && IsVisible){
             ShowBubble(L("app.name"),answer);
         }
     }

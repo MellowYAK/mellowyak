@@ -623,7 +623,7 @@ sealed partial class Yak : Window {
             // Keep the conversation visible while the worker operates. The worker lets
             // its own input pass through this window for the moment of each action.
             Topmost=true;
-            card.Visibility=Visibility.Visible;
+            if(!small)card.Visibility=Visibility.Visible;
         }
         if(next==Mood.Ask) card.Visibility=Visibility.Visible;
         if(detailsButton!=null)footer.IsEnabled=child==null;
@@ -664,6 +664,7 @@ sealed partial class Yak : Window {
         var strip=Row(); badge.Child=strip; strip.Children.Add(badgeText);
         badgeText.Cursor=System.Windows.Input.Cursors.Hand;
         badgeText.MouseLeftButtonUp+=delegate {Open();if(failureText.Length>0 && child==null)ShowFailure();};
+        compactTalk=Add(strip,L("word.talk"),Listen);Labelling(compactTalk,"glyph.mic","word.talk","word.talk");Dress(compactTalk,Role.Primary);compactTalk.MinHeight=36;compactTalk.Visibility=Visibility.Collapsed;
         compactStop=Add(strip,L("ui.stop"),Stop);compactStop.ClickMode=ClickMode.Press;
         Dress(compactStop,Role.Danger);compactStop.MinHeight=36;
         stop.IsEnabledChanged+=delegate {UpdateBadge(false);};
@@ -682,7 +683,7 @@ sealed partial class Yak : Window {
         compactStop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
     }
     void Open() {
-        MarkActive();resting=false; bubble.IsOpen=false; unread=null; Show(); card.Visibility=Visibility.Visible; Draw(); Activate();
+        MarkActive();resting=false; bubble.IsOpen=false; unread=null; if(child!=null || Gliding)fullAsked=true; Show(); card.Visibility=Visibility.Visible; RefreshSmall(); Draw(); Activate();
         if(windows.Items.Count==0 && child==null) RefreshTargets();
         input.Focus();
     }
@@ -742,7 +743,7 @@ sealed partial class Yak : Window {
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shellView.Children.Add(top);
         var head=new DockPanel {Height=72,Margin=new Thickness(14,2,8,0)};top.Children.Add(head);
         var signs=Row();signs.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(signs,Dock.Right);head.Children.Add(signs);
-        BuildHead(top,head);BuildSmall(top);
+        BuildHead(top,head);BuildSmall();
         toolsButton=Add(signs,String.Empty,delegate {ShowTools(toolPage.Visibility!=Visibility.Visible);});NamedSign(toolsButton,"glyph.back","sign.back","desktop.chat");
         historyButton=Add(signs,String.Empty,Archive);NamedSign(historyButton,"glyph.history","sign.history","ui.history");
         gear=Add(signs,String.Empty,delegate {if(settingsWindow!=null)settingsWindow.Close();else ShowSettings();});Sign(gear,"glyph.settings","ui.settings");gear.Visibility=Visibility.Collapsed;
@@ -863,7 +864,7 @@ sealed partial class Yak : Window {
         if(id!=voiceId)return;
         if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
         else if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
-        else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true)Execute("chat");}
+        else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true)Execute("chat");else if(!card.IsVisible)Open();}
     }
     bool SendLook(){
         if(child!=null || warmCore==null || externalWindow==0 || visualContext.IsChecked!=true || visualAssist.IsChecked!=true)return false;
@@ -944,7 +945,7 @@ sealed partial class Yak : Window {
         if(cooperativeStopping)return;
         cancelPending=false;timeoutPending=false;
         if(desktopPresentation){
-            desktopPresentation=false;Topmost=true;card.Visibility=Visibility.Visible;
+            desktopPresentation=false;Topmost=true;if(!small)card.Visibility=Visibility.Visible;
         }
         AcceptPointer();
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
@@ -973,6 +974,7 @@ sealed partial class Yak : Window {
             ReleasePlan();input.Clear();criterion.Clear();windows.SelectedIndex=-1;
             message+=Environment.NewLine+L("plan.inspect");
         }
+        if(next==Mood.Halt || next==Mood.Sigh)smallAnswer=DisplayMessage(message);
         approved=false; State(next,message);
     }
     async Task Write(Process p,object data) {
@@ -1055,7 +1057,7 @@ sealed partial class Yak : Window {
         if(!BeginStep())return;
         StopWake();
         string submittedGoal=input.Text;
-        sceneChat=chatRunning=mode=="chat";fullAsked=false;smallAnswer=smallSaid="";pendingScene="";newScenePending=false;
+        sceneChat=chatRunning=mode=="chat";fullAsked=acted=false;rateNow=null;ForgetScene();smallAnswer=smallSaid="";pendingScene="";newScenePending=false;
         sceneRequest=sceneChat?submittedGoal:"";
         sceneProduced=false;
         if(mode=="chat" || mode=="media"){ForgetFailure();BeginChat();input.Clear();}

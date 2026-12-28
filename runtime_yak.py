@@ -1626,6 +1626,11 @@ def instant_command(source,emit,read):
             if fits[0]!=handle:
                 handle=fits[0];source=dict(source,externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1])
                 if not quiet_mode(req) and not win32gui.IsIconic(handle):present_user_window(handle,host.window_identity(handle))
+        if kind=="glide" and not plan.get("app"):
+            better=window_to_scroll(handle,plan["direction"],source.get("host"))
+            if better and better!=handle:
+                handle=better;source=dict(source,externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1])
+                if win32gui.IsIconic(handle):present_user_window(handle,host.window_identity(handle))
         if not (handle and win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle) and not win32gui.IsIconic(handle)):return False
         pid=win32process.GetWindowThreadProcessId(handle)[1]
         if pid!=source.get("externalPid"):return False
@@ -10749,10 +10754,40 @@ def glide_place(hwnd,wait=1.5):
         for i in range(min(found.Length,40)):
             try:
                 element=found.GetElement(i);box=element.CurrentBoundingRectangle;size=(box.right-box.left)*(box.bottom-box.top)
-                if element.GetCurrentPropertyValue(30058) is True and (best is None or size>best[0]):best=(size,element,box.bottom-box.top)
+                if element.GetCurrentPropertyValue(30058) is True and box.bottom-box.top>=100 and (best is None or size>best[0]):best=(size,element,box.bottom-box.top)
             except Exception:continue
         if best or time.monotonic()>until:return best
         time.sleep(.1)
+
+def window_to_scroll(handle,direction,host_pid=None):
+    """The window that a plain "scroll" can mean: the one in use when it can still move that way, otherwise the nearest one below it that can.
+    A chat that stands at its end, or a small message, is not what the person wants to see move. A minimized browser counts last."""
+    import win32gui,win32process
+    def able(hwnd,wait):
+        try:
+            best=glide_place(hwnd,wait)
+            if not best:return False
+            now,view=best[1].GetCurrentPropertyValue(30055),best[1].GetCurrentPropertyValue(30057)
+            return 0<=now and 0<view<100 and (now<99.5 if direction>0 else now>.5)
+        except Exception:check_cancellation();return False
+    if handle and win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle) and not win32gui.IsIconic(handle) and able(handle,.8):return handle
+    shown,folded=[],[]
+    def each(hwnd,_):
+        try:
+            if hwnd==handle or not win32gui.GetWindowText(hwnd) or not win32gui.IsWindowVisible(hwnd) or win32gui.GetWindowLong(hwnd,-20)&0x80:return True
+            pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+            if pid==host_pid:return True
+            if win32gui.IsIconic(hwnd):
+                if is_browser(program_key(hwnd,pid)[0]):folded.append(hwnd)
+            elif window_visible_on_desktop(hwnd):shown.append(hwnd)
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(each,None);until=time.monotonic()+4
+    for hwnd in shown[:8]:
+        check_cancellation()
+        if time.monotonic()>until:break
+        if able(hwnd,.3):diagnostic("other_window_scrolls");return hwnd
+    return folded[0] if folded else None
 
 def glide_state():
     """The scrolling that goes on now, or None."""
@@ -10776,7 +10811,7 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
             best=glide_place(handle)
             if not best:return
             pattern=UIAWrapper(UIAElementInfo(best[1])).iface_scroll;began=last=checked=time.monotonic()
-            first=now=pattern.CurrentVerticalScrollPercent;view=pattern.CurrentVerticalViewSize;pid=win32process.GetWindowThreadProcessId(handle)[1];away=resting=0
+            first=now=pattern.CurrentVerticalScrollPercent;view=pattern.CurrentVerticalViewSize;pid=win32process.GetWindowThreadProcessId(handle)[1];away=resting=seen=0;covered=False
             key=ctypes.windll.user32.GetAsyncKeyState
             if now<0 or not 0<view<100:return
             kernel=ctypes.windll.kernel32;kernel.OpenEventW.restype=ctypes.c_void_p;kernel.WaitForSingleObject.argtypes=[ctypes.c_void_p,ctypes.c_uint32];kernel.SetEvent.argtypes=kernel.ResetEvent.argtypes=kernel.CloseHandle.argtypes=[ctypes.c_void_p]
@@ -10792,9 +10827,15 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
                 if said("slower"):state["speed"]=max(0,state["speed"]-1)
                 moment=time.monotonic();gone=min(.2,moment-last);last=moment
                 if moment-began>1200 or not win32gui.IsWindow(handle) or win32gui.IsIconic(handle):break
-                front=win32gui.GetForegroundWindow();owner=win32process.GetWindowThreadProcessId(front)[1] if front else 0
-                away=away+gone if state["moved"].is_set() and owner not in (pid,host_pid,0) else 0
-                # Escape, a click in the window, or work in another program ends it, as it does for a person who scrolls.
+                front=win32gui.GetForegroundWindow()
+                if moment-seen>.25:
+                    # As long as the page can be seen it goes on, also while the person works in a window beside it.
+                    seen=moment;left,top,right,bottom=win32gui.GetWindowRect(handle);covered=state["moved"].is_set()
+                    for part in ((.5,.5),(.25,.3),(.75,.3),(.25,.75),(.75,.75)):
+                        above=win32gui.GetAncestor(win32gui.WindowFromPoint((round(left+(right-left)*part[0]),round(top+(bottom-top)*part[1]))),2)
+                        if above==handle or above and win32process.GetWindowThreadProcessId(above)[1] in (pid,host_pid):covered=False;break
+                away=away+gone if covered else 0
+                # Escape, a click in the window, or a window that covers the page ends it.
                 if away>2 or key(27)&0x8000 or front==handle and key(1)&0x8000 and win32gui.GetAncestor(win32gui.WindowFromPoint(win32gui.GetCursorPos()),2)==handle:break
                 # A page that loads more while it is read gets longer, and the same percentage is then another place.
                 size=pattern.CurrentVerticalViewSize

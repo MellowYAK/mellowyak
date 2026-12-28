@@ -58,7 +58,7 @@ sealed partial class Yak {
     }
     // What the body does, told in places and not in angles, so that every character can do it whatever its size. The list stands in actions.json.
     public sealed class Act {
-        public double seconds {get;set;} public string left {get;set;} public string right {get;set;} public string left_shape {get;set;} public string right_shape {get;set;} public string prop {get;set;}
+        public double seconds {get;set;} public string left {get;set;} public string right {get;set;} public string left_shape {get;set;} public string right_shape {get;set;} public string prop {get;set;} public double prop_size {get;set;} public double[] prop_shift {get;set;} public bool prop_level {get;set;}
         public double[] left_swing {get;set;} public double[] right_swing {get;set;} public double prop_turn {get;set;} public double nod {get;set;} public double nod_swing {get;set;} public double nod_speed {get;set;} public double drop {get;set;} public double turn {get;set;} public double turn_swing {get;set;}
         public double brow {get;set;} public double[] look {get;set;} public string mouth {get;set;} public double hop {get;set;} public double step {get;set;} public double sway {get;set;} public string view {get;set;} public bool hidden {get;set;} public Dictionary<string,string> name {get;set;}
     }
@@ -184,7 +184,7 @@ sealed partial class Yak {
                 default:return new Point(o.X+s*all*.2,o.Y+all*.95);
             }
         }
-        void Reach(Arm a,string where,string shape,string prop,double propTurn,double[] swing,double t,double seconds,bool jump){
+        void Reach(Arm a,Act act,string where,string shape,string prop,double propTurn,double[] swing,double t,double seconds,bool jump){
             // A thing that was given to it stays in the hand, unless the movement needs that hand.
             bool carries=held!=null && a.side<0 && String.IsNullOrEmpty(prop) && Array.IndexOf(Resting,where??"down")>=0;if(carries){where="carry";shape="hold";prop="*";}
             where=where??"down";if(outfit.Length>0 && shape=="none"){shape="fist";where=where=="pocket"?"hip":where;}double all=a.upper+a.lower,touch=Array.IndexOf(Touching,where)>=0?a.palm:0;if(jump)a.more.Jump(touch);else a.more.To(touch,seconds,11);double low=a.lower+a.more.At;Point goal=Place(a,where);
@@ -198,7 +198,9 @@ sealed partial class Yak {
             a.wristTurn.Angle=second-90;a.handShift.X=end.X;a.handShift.Y=end.Y;
             shape=shape??"relaxed";if(shape!=a.shape){a.shape=shape;a.hand.Source=shape=="none"?null:Small("hands",shape)??Small("hands","relaxed");}
             prop=prop??"";if(prop!=a.prop){a.prop=prop;a.thing.Source=prop=="*"?held:Small("props",prop);}
-            double large=prop=="*"?heldSize:1.5;Join(a.thing,new ScaleTransform(large,large),new RotateTransform(prop=="*"?a.side*a.wristTurn.Angle:propTurn));
+            double large=prop=="*"?heldSize:act.prop_size>0?act.prop_size:1.5;var shift=new TranslateTransform();
+            if(prop!="*" && act.prop_shift!=null){double w=a.wristTurn.Angle*Math.PI/180,sx=-a.side*act.prop_shift[0]*all,sy=act.prop_shift[1]*all;shift.X=(sx*Math.Cos(w)+sy*Math.Sin(w))*(a.side>0?-1:1);shift.Y=-sx*Math.Sin(w)+sy*Math.Cos(w);}
+            Join(a.thing,new ScaleTransform(large,large),new RotateTransform(prop=="*" || act.prop_level?a.side*a.wristTurn.Angle+propTurn:propTurn),shift);
             SetZIndex(a.all,where=="behind" || a.far?5:hand.Y<spots["neck"].Y+all*.12?40:28);
         }
         static readonly string[] Resting={"down","pocket","hip","behind"};
@@ -215,7 +217,7 @@ sealed partial class Yak {
             // The face moves further than the head, and the hair less than the face: that is what makes a flat picture seem to turn.
             faceShift.X=2.6*turn.At;faceShift.Y=.5*drop.At;muzzleShift.X=4*turn.At;muzzleShift.Y=1.1*drop.At;mouthShift.X=muzzleShift.X-faceShift.X;mouthShift.Y=muzzleShift.Y-faceShift.Y;hairShift.X=1.5*turn.At;hairShift.Y=.2*drop.At;
             if(act.turn_swing!=0 && !p.still)x+=act.turn_swing*Math.Sin(s*2.6+.35);double far=Math.Max(1,Math.Sqrt(x*x+y*y));look.X=travelX*x/far;look.Y=travelY*y/far;browShift.Y=browUp.At;
-            Reach(arms[0],act.left,act.left_shape,null,0,act.left_swing,t,seconds,jump);Reach(arms[1],act.right,act.right_shape,act.prop,act.prop_turn,act.right_swing,t,seconds,jump);
+            Reach(arms[0],act,act.left,act.left_shape,null,0,act.left_swing,t,seconds,jump);Reach(arms[1],act,act.right,act.right_shape,act.prop,act.prop_turn,act.right_swing,t,seconds,jump);
             for(int i=0;i<2;i++){double phase=Math.Sin(t*6.5+(i==0?0:Math.PI));hips[i].Angle=stride.At*phase;knees[i].Angle=sideways?-stride.At*1.5*Math.Max(0,Math.Cos(t*6.5+(i==0?0:Math.PI))):stride.At*.9*Math.Max(0,-phase)*(i==0?-1:1);}
             foreach(var one in new[]{"smile","talk","wow","sad"})if(Has(one))parts[one].Opacity=one==mouth?1:0;
             var lids=parts["closed"];lids.Opacity=closed>.04?1:0;lids.Clip=new RectangleGeometry(new Rect(0,0,Width,lidTop+(lidBottom-lidTop)*Math.Min(1,closed)));
@@ -236,12 +238,33 @@ sealed partial class Yak {
     static readonly string[] Whims={"look_around","shift_weight","hands_behind","hands_on_hips","scratch_head","fix_glasses","stretch"};readonly Random chance=new Random();long nextWhim;
     /// <summary>Starts a movement by its name, such as brush_teeth. An unknown name changes nothing and the answer is false.</summary>
     bool Perform(string name){if(puppet==null || !Acts.ContainsKey(name))return false;doing=name;doingSince=motionTime.ElapsedMilliseconds;if(mood==Mood.Rest)elapsed.Restart();Draw();return true;}
+    // While he works he has something to do. The scenes stand in scenes.json: each is a row of movements, every one with the words he says to it. "reads" is for looking closely, "after" keeps a scene for tasks that take longer. A new scene needs no code.
+    public sealed class Scene {public string name {get;set;} public string[][] steps {get;set;} public bool reads {get;set;} public double after {get;set;}}
+    static List<Scene> scenes;Scene scene;int sceneStep;readonly Queue<string> sceneLast=new Queue<string>();string busyAct="",busySays="";long busyUntil;
+    static List<Scene> Scenes {get{
+        if(scenes==null)using(var reader=new StreamReader(typeof(Yak).Assembly.GetManifestResourceStream("scenes.json")))scenes=new JavaScriptSerializer().Deserialize<List<Scene>>(reader.ReadToEnd());
+        return scenes;
+    }}
+    void ForgetScene(){scene=null;busyAct=busySays="";busyUntil=0;}
+    string BusyAct(long now,Mood shown){
+        bool reads=steps.Count>0 && steps[steps.Count-1].look && steps[steps.Count-1].state==0;
+        bool turns=scene!=null && reads && !scene.reads;
+        if(scene!=null && !turns && now<busyUntil)return busyAct;
+        if(scene==null || turns || ++sceneStep>=scene.steps.Length){
+            double spent=(DateTime.UtcNow-taskStart).TotalSeconds;
+            var fits=Scenes.Where(x=>spent>=x.after && (!reads || x.reads) && x.steps.All(y=>Acts.ContainsKey(y[0]))).ToList();
+            var fresh=fits.Where(x=>!sceneLast.Contains(x.name)).ToList();if(fresh.Count>0)fits=fresh;
+            if(fits.Count==0)return busyAct=ActOf(shown);
+            scene=fits[chance.Next(fits.Count)];sceneStep=0;sceneLast.Enqueue(scene.name);while(sceneLast.Count>4)sceneLast.Dequeue();
+        }
+        busyAct=scene.steps[sceneStep][0];busySays=scene.steps[sceneStep][1];double lasts=Acts[busyAct].seconds;busyUntil=now+(long)((lasts>0?lasts:4)*1000);return busyAct;
+    }
     static string ActOf(Mood mood){return "mood_"+mood.ToString().ToLowerInvariant();}
     void MovePuppet(long now,Mood shown,bool asleep,bool wondering,bool follows,double beat,double closure,double energy,bool reduced){
         if(shown!=Mood.Rest || asleep || reduced || follows && curiousActive || nextWhim==0)nextWhim=now+9000+chance.Next(14000);
         else if(doing.Length==0 && now>nextWhim && idleEnergy.Value>0){string wish=Whims[chance.Next(Whims.Length)];doing=wish;doingSince=now;nextWhim=now+(long)((Acts[wish].seconds+12+chance.Next(22))*1000*50/Math.Max(15,idleEnergy.Value));}
         if(doing.Length>0 && now-doingSince>=Acts[doing].seconds*1000)doing="";
-        string name=doing.Length>0 && (shown==Mood.Rest || shown==Mood.Happy)?doing:now<greetUntil && shown==Mood.Rest?"wave":ActOf(shown);
+        string name=doing.Length>0 && (shown==Mood.Rest || shown==Mood.Happy)?doing:!reduced && (shown==Mood.Think || shown==Mood.Work) && child!=null?BusyAct(now,shown):now<greetUntil && shown==Mood.Rest?"wave":ActOf(shown);
         if(name!=shownAct){shownAct=name;shownSince=now;}
         var act=Acts[name];var seen=View(act.view??"");
         foreach(var one in views.Values.Concat(new[]{puppet}))one.Visibility=one==seen?Visibility.Visible:Visibility.Collapsed;
@@ -522,24 +545,42 @@ sealed partial class Yak {
     // A bubble does not follow by itself when Yak is moved or his window grows.
     void FollowBubble(){if(bubble.IsOpen)Dispatcher.BeginInvoke(aim,DispatcherPriority.Loaded);}
     Point stagePoint(double x,double y){return animationStage.PointToScreen(new Point(x,y));}
-    void ShowBubble(string title,string text){
+    TextBlock bubbleTitle,bubbleText,bubbleSmall;StackPanel bubbleBody;WrapPanel bubbleAnswers;
+    void ShowBubble(string title,string text){BuildBubble(title,text,"",false);}
+    /// <summary>One bubble for everything Yak says over his head. It stays while he works; otherwise it goes by itself. A click opens the conversation.</summary>
+    void BuildBubble(string title,string text,string small,bool stays){
         var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
-        var top=new TextBlock {Text=title,FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("OnNight")};var low=new TextBlock {Text=text,FontSize=16,Foreground=Ink("OnNight"),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=250,MaxHeight=108};AutoDirection(low);words.Children.Add(top);words.Children.Add(low);
+        bubbleTitle=new TextBlock {FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("OnNight"),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=300,MaxHeight=70};Say(bubbleTitle);
+        bubbleText=new TextBlock {FontSize=16,Foreground=Ink("OnNight"),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=300,MaxHeight=stays?66:190};
+        bubbleSmall=new TextBlock {FontSize=14,Foreground=Ink("OnNight"),Opacity=.78,TextWrapping=TextWrapping.Wrap,MaxWidth=300,Margin=new Thickness(0,3,0,0)};
+        bubbleAnswers=new WrapPanel {Margin=new Thickness(0,8,0,2),Visibility=Visibility.Collapsed};
+        foreach(UIElement one in new UIElement[]{bubbleTitle,bubbleText,bubbleSmall,bubbleAnswers})words.Children.Add(one);
         var sign=new Canvas {Width=46,Height=46,Margin=new Thickness(0,0,13,0),VerticalAlignment=VerticalAlignment.Center};sign.Children.Add(new Ellipse {Width=46,Height=46,Stroke=Ink("Flag"),StrokeThickness=1.8});
-        double[] bars={5,9,16,26,14,20,8,5};for(int i=0;i<bars.Length;i++)sign.Children.Add(new Line {X1=10.5+i*3.6,X2=10.5+i*3.6,Y1=23-bars[i]/2,Y2=23+bars[i]/2,Stroke=Ink("Flag"),StrokeThickness=2,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});
+        double[] bars={5,9,16,26,14,20,8,5};bool moves=stays && quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation;
+        for(int i=0;i<bars.Length;i++){
+            var bar=new Line {X1=10.5+i*3.6,X2=10.5+i*3.6,Y1=23-bars[i]/2,Y2=23+bars[i]/2,Stroke=Ink("Flag"),StrokeThickness=2,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round};sign.Children.Add(bar);
+            if(moves){var wave=new ScaleTransform(1,1,0,23);bar.RenderTransform=wave;wave.BeginAnimation(ScaleTransform.ScaleYProperty,new System.Windows.Media.Animation.DoubleAnimation(.45,1.25,TimeSpan.FromMilliseconds(420+70*(i*3%5))){AutoReverse=true,RepeatBehavior=System.Windows.Media.Animation.RepeatBehavior.Forever,EasingFunction=new System.Windows.Media.Animation.SineEase()});}
+        }
         var row=new DockPanel();DockPanel.SetDock(sign,Dock.Left);row.Children.Add(sign);row.Children.Add(words);
         var box=new Border {Background=Ink("Night"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(2.2),CornerRadius=new CornerRadius(30),Padding=new Thickness(13,10,24,11),Child=row};
         var tail=new System.Windows.Shapes.Path {Data=Geometry.Parse("M0,0 L13,17 26,0"),Fill=Ink("Night"),Stroke=Ink("Flag"),StrokeThickness=2.2,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(60,-2.6,0,0)};
         var both=new StackPanel {Children={box,tail},Margin=new Thickness(20,20,20,4),Cursor=System.Windows.Input.Cursors.Hand,Effect=new DropShadowEffect {Color=((SolidColorBrush)Ink("Flag")).Color,BlurRadius=20,ShadowDepth=0,Opacity=.85}};
-        System.Windows.Automation.AutomationProperties.SetName(both,title+". "+text);both.MouseLeftButtonUp+=delegate {Open();};
-        both.Measure(new Size(420,400));bubble.Placement=System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;bubble.Child=both;
+        both.MouseLeftButtonUp+=delegate {if((DateTime.UtcNow-bubblePressed).TotalSeconds>.5)Open();};bubbleBody=both;BubbleWords(title,text,small);
+        both.Measure(new Size(460,520));bubble.Placement=System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;bubble.Child=both;
         // Near the edge of the screen Windows moves the bubble aside. The tail then still points at Yak.
         // The place is counted from Yak himself and kept inside the screen he stands on. The tail always points at him.
         aim=delegate {
             if(!pet.IsVisible || PresentationSource.FromVisual(pet)==null)return;var real=stagePoint(80,0);var units=Units();var screen=Area(Forms.Screen.FromPoint(new System.Drawing.Point((int)real.X,(int)real.Y)));var at=units.Transform(real);
             double wide=both.DesiredSize.Width,left=Math.Max(screen.Left,Math.Min(screen.Right-wide,at.X-wide/2));bubble.HorizontalOffset=left;bubble.VerticalOffset=Math.Max(screen.Top,at.Y-both.DesiredSize.Height+2);tail.Margin=new Thickness(Math.Max(28,Math.Min(wide-94,at.X-left-33)),-2.6,0,0);
         };aim();
-        bubble.IsOpen=true;dismiss.Stop();dismiss.Start();
+        bubble.IsOpen=true;dismiss.Stop();dismiss.Interval=TimeSpan.FromSeconds(text.Length>120?20:9);if(!stays)dismiss.Start();
+    }
+    bool BubbleWords(string title,string text,string small){
+        bool changed=false;
+        foreach(var one in new[]{Tuple.Create(bubbleTitle,title),Tuple.Create(bubbleText,text),Tuple.Create(bubbleSmall,small)})if(one.Item1.Text!=one.Item2){one.Item1.Text=one.Item2;one.Item1.Visibility=one.Item2.Length>0?Visibility.Visible:Visibility.Collapsed;AutoDirection(one.Item1);changed=true;}
+        if(small.Length==0)bubbleSmall.Visibility=Visibility.Collapsed;if(text.Length==0)bubbleText.Visibility=Visibility.Collapsed;
+        if(changed)System.Windows.Automation.AutomationProperties.SetName(bubbleBody,title+". "+text+" "+L("small.open"));
+        return changed;
     }
     void Greet(){
         if(card.IsVisible || bubble.IsOpen || child!=null || speech!=null || openingMic || held || !IsVisible)return;

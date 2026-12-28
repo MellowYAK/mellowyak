@@ -1,0 +1,14 @@
+[
+{"name": "laptop_behind", "steps": [["laptop_take", "fun.laptop_take"], ["laptop_out", "fun.laptop_take"], ["laptop_half", "fun.laptop_take"], ["laptop", "fun.laptop"]]},
+{"name": "laptop_side", "steps": [["laptop_side", "fun.laptop_side"], ["laptop_out", "fun.laptop_side"], ["laptop_half", "fun.laptop_side"], ["laptop", "fun.laptop"]]},
+{"name": "laptop_bag", "steps": [["laptop_bag", "fun.laptop_bag"], ["laptop_out", "fun.laptop_bag"], ["laptop_half", "fun.laptop_bag"], ["laptop", "fun.laptop_type"]]},
+{"name": "laptop_slow", "steps": [["laptop_take", "fun.laptop_take"], ["laptop_out", "fun.laptop_take"], ["laptop_half", "fun.laptop_take"], ["knock_laptop", "fun.knock_laptop"], ["laptop", "fun.laptop_awake"]], "after": 14},
+{"name": "laptop_closes", "steps": [["laptop_bag", "fun.laptop_bag"], ["laptop_out", "fun.laptop_bag"], ["laptop_half", "fun.laptop_stuck"], ["laptop_out", "fun.laptop_stuck"], ["laptop_half", "fun.laptop_stuck"], ["laptop", "fun.laptop_type"]], "after": 10},
+{"name": "glasses", "steps": [["fix_glasses", "fun.fix_glasses"], ["mood_think", "fun.think"]]},
+{"name": "glasses_then_read", "steps": [["fix_glasses", "fun.fix_glasses"], ["magnifier_pocket", "fun.magnifier_pocket"], ["magnifier", "fun.magnifier"]], "reads": true},
+{"name": "book", "steps": [["read_book", "fun.book"], ["mood_think", "fun.think"]], "after": 8},
+{"name": "head", "steps": [["scratch_head", "fun.head"], ["mood_think", "fun.think"]], "after": 6},
+{"name": "magnifier_behind", "steps": [["magnifier_take", "fun.magnifier_pocket"], ["magnifier", "fun.magnifier"]], "reads": true},
+{"name": "magnifier_pocket", "steps": [["magnifier_pocket", "fun.magnifier_pocket"], ["magnifier", "fun.magnifier"], ["magnifier_other", "fun.magnifier_other"]], "reads": true},
+{"name": "magnifier_lost", "steps": [["search_pockets", "fun.lost"], ["scratch_head", "fun.lost"], ["magnifier_take", "fun.found"], ["magnifier", "fun.magnifier"]], "reads": true}
+]

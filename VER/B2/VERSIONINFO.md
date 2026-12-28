@@ -3390,3 +3390,13 @@ Date: 2026-12-28. Source before: alpha.504 (see git). Files: `runtime_yak.py`, `
 - Scrolling alone was measured on two pages: even, and faster and stop act at once. It no longer gives up before the page has moved.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.506 A bubble in place of the small window, and a character that is busy while the model thinks
+
+Date: 2026-12-28. Source before: alpha.505 (75a2185). Files: `Small.cs`, `Characters.cs`, `Companion.cs`, `Chat.cs`, `scenes.json` (new), `actions.json`, `characters/yak/props`, `languages.txt`, `runtime_yak.py`, `exam.py`, `build.cmd`.
+
+- From the moment a request is sent the chat folds away. The bubble over the character tells what he does, where, and what he is busy with. A click on it opens the whole conversation. Talk and Stop stay beside him. At the end the bubble holds the answer and the question "Did it work?" with Yes and No. An answer in words alone opens the conversation again.
+- While he thinks, the character plays scenes from `scenes.json`: he takes a closed laptop from behind him, from the side or out of a bag, opens it and works, knocks on it when it is slow, looks for his magnifying glass, reads with it, or straightens his glasses. The choice is by chance and the last four are not repeated. A new scene is one line in that file and needs no code. With reduced motion nothing of this moves.
+- Scrolling: in the test of 505 "scroll" in a new chat went to the front window, which stood at its end, so nothing moved and the model scrolled in short pieces. Now the nearest window that can still move that way is taken, a minimized browser last. It goes on as long as the page can be seen, also when another program is in front, and ends at the end of the page.
+
+STATUS: built. The result in the real Yak follows.
