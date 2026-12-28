@@ -4853,4 +4853,13 @@ Date: 2026-12-28. Source before: alpha.646 (3549028). Files: runtime_yak.py.
 
 - Every open window now goes to the model with its tool reference. Before, the reference was made and dropped, so the first model call of a new task only listed the windows again.
 
+STATUS: built. In the real Yak the first model call no longer listed windows. A press still waited 16 s for experts: corrected in 648.
+
+### Alpha.648 Room sounds and named buttons
+
+Date: 2026-12-28. Source before: alpha.647 (86665be). Files: Wake.cs, runtime_yak.py.
+
+- "Hey Yak" is no longer heard in other sounds of the room. The recogniser knew only the call, so any speech was taken for it with a confidence of 0.9, and Yak recorded and sent what the room said while nobody was at the computer. Other speech now has a place of its own and is dropped.
+- A request that says the name of a button of the program in front goes to work at once, without first asking Google and ChatGPT. That wait had taken up to 16 seconds.
+
 STATUS: built. The result in the real Yak follows.
