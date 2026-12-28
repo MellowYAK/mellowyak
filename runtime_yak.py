@@ -7318,7 +7318,7 @@ def check_fields(text):
         elif isinstance(row,dict) and row.get("fixed") is True and {"name","address","steps"}<=set(row):found=dict(plan=row)
     return found
 
-EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:dict(text=text) if '"steps"' in text and __import__("re").search(r'"n"\s*:\s*[1-9]',text) else {}))
+EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:dict(text=text) if '"steps"' in text and __import__("re").search(r'"n"\s*:\s*[1-9]|"steps"\s*:\s*\[\s*\]',text) else {})) # No steps at all is an answer too: the request is done.
 EXPERT_FORMS=dict(plan=("google",google_fields),pick=("pick",pick_fields),answer=("answer",answer_fields),check=("check",check_fields))
 EXPERTS.update(answer=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,answer_fields)),check=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,check_fields)))
 
@@ -8541,14 +8541,7 @@ def expert_beside(req,goal,site,names):
     asked=goal.rstrip(" .!")+" (the website "+site_name(site)+" is open in the browser in front, and the request means it)"
     page=page_map(req)
     if page:
-        head=asked;parts=[f"{i} {k}: {n}" for i,(k,n,_) in enumerate(page,1)]
-        req["_looked_parts"]=[head,*parts] # Each part is checked on its own before the question goes out.
-        asked+=". The whole page, numbered, each as kind: name: "+"; ".join(parts)
-        asked+=('. Answer only with JSON: {"steps":[{"n":0,"do":"","text":""}]}. Every step in order, all of them, so that they can be done one after another without looking: '
-            'n is the number on the page; do is press, type or choose; text is what to type, or for choose the exact entry to take in the list that the press before opened, as it is written on the site. '
-            'Set only what the person asked: "from 2020" is the from alone, and the to stays as it is; only "between 2010 and 2018" sets both. '
-            'Do not press search or apply between the filters: every filter first, and the button that applies them once at the end. '
-            'The page may still hold choices from before that the person did not ask for now (a filter that shows a count, a chosen entry with an x, a field that is filled): the first steps clear them, so that only what was asked stays. A step for a thing that is not on the map has n 0')
+        asked=page_question(req,asked,page)
         box=req["_expert_beside"]=dict(map=page)
     else:
         shown=" On the page now: "+", ".join(names[:45])
@@ -8562,6 +8555,19 @@ def expert_beside(req,goal,site,names):
         finally:pythoncom.CoUninitialize()
     threading.Thread(target=work,daemon=True).start();diagnostic("expert_beside",names=min(45,len(names)),map=len(box.get("map") or []))
     war_room(req,steps=[dict(n=0,name="",said=tr("war.asking",len(box.get("map") or [])),does="",box=None,state="ask")]) # The person sees that the expert is being asked, and with how much of the page.
+
+def page_question(req,head,page):
+    """The question to the expert about the page: the request, the whole numbered page, and how to answer."""
+    parts=[f"{i} {k}: {n}" for i,(k,n,_) in enumerate(page,1)]
+    req["_looked_parts"]=[head,*parts] # Each part is checked on its own before the question goes out.
+    asked=head+". The whole page, numbered, each as kind: name: "+"; ".join(parts)
+    asked+=('. Answer only with JSON: {"steps":[{"n":0,"do":"","text":""}]}. Every step in order, all of them, so that they can be done one after another without looking: '
+            'n is the number on the page; do is press, type or choose; text is what to type, or for choose the exact entry to take in the list that the press before opened, as it is written on the site. '
+            'Set only what the person asked: "from 2020" is the from alone, and the to stays as it is; only "between 2010 and 2018" sets both. '
+            'Do not press search or apply between the filters: every filter first, and the button that applies them once at the end. '
+            'The page may still hold choices from before that the person did not ask for now (an entry marked chosen now, a filter that shows a count, a chosen entry with an x, a field that is filled): the first steps clear them, so that only what was asked stays. '
+            'Only the map and the picture show what is chosen; a heading or the address may still tell the search before and is no choice. Never press an entry that is not on the map or in the list that a press opens. A step for a thing that is not on the map has n 0')
+    return asked
 
 def plan_eligible(goal):
     """A request that an expert may plan with the page: years and prices such as 2010 or 10,000 belong to a search and may go;
@@ -8582,7 +8588,7 @@ def page_map(req,limit=220,chars=5000):
         root=uia.ElementFromHandle(front[0]).FindFirst(4,uia.CreatePropertyCondition(30003,50030))
         if not root:return []
         cache=uia.CreateCacheRequest()
-        for p in (30001,30003,30005,30019):cache.AddProperty(p)
+        for p in (30001,30003,30005,30019,30086,30079):cache.AddProperty(p) # Also whether a box is ticked or an entry chosen.
         found=root.FindAllBuildCache(4,uia.CreatePropertyCondition(30017,True),cache)
     except Exception as exc:diagnostic("page_map_failed",type=type(exc).__name__);return []
     rows=[];seen=set();size=0
@@ -8591,13 +8597,19 @@ def page_map(req,limit=220,chars=5000):
             e=found.GetElement(i);kind=kinds.get(e.CachedControlType)
             if not kind or e.CachedIsPassword:continue
             name=" ".join(str(e.CachedName or "").split())[:60];r=e.CachedBoundingRectangle
-            if not name or private_text(name) or (kind,name) in seen:continue
+            if not name or private_text(name):continue
+            # What is chosen right now is told, so that the expert sees which filters are already set and can clear those not asked for.
+            try:chosen=e.GetCachedPropertyValue(30086)==1 or e.GetCachedPropertyValue(30079) is True
+            except Exception:chosen=False
+            if chosen:kind+=", chosen now"
+            if (kind,name) in seen:continue
             seen.add((kind,name));rows.append((r.top,r.left,kind,name,[int(r.left),int(r.top),int(r.right),int(r.bottom)]))
         except Exception:continue
     rows.sort(key=lambda x:(x[0],-x[1]));out=[]
     for _,_,kind,name,box in rows:
         size+=len(name)+len(kind)+6
-        if size>chars or len(out)>=limit:break
+        # What is chosen now is always told, also when the map is long: it is what may have to be cleared.
+        if (size>chars or len(out)>=limit) and not kind.endswith("chosen now"):continue
         out.append((kind,name,box))
     diagnostic("page_map",items=len(out),there=len(rows));return out
 
@@ -8625,7 +8637,7 @@ def page_steps_ask(req,asked,page):
             diagnostic("page_picture",numbers=drawn)
         except Exception as exc:check_cancellation();diagnostic("page_picture_failed",type=type(exc).__name__);place=None
     try:
-        out=google_ask(req,asked+(". The picture shows the part of the page that is on the screen now, with the same numbers in pink frames" if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
+        out=google_ask(req,asked+(". The picture shows the part of the page that is on the screen now, with the same numbers in frames" if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
         if place and not (out or {}).get("text"):out=google_ask(req,asked,20,"pagesteps") # Without the picture, when it could not be sent.
     finally:
         if place:place.unlink(missing_ok=True)
@@ -8690,7 +8702,21 @@ def page_steps_run(req,emit,read,beside):
         if s.get("does") and s["state"]=="wait":s["state"]="done";count-=1
     war_room_show(req)
     diagnostic("page_steps_run",steps=len(plans),done=len(done),whole=len(done)>=len(plans),duration_ms=round((time.monotonic()-began)*1000))
-    return len(done)>=len(plans)
+    whole=len(done)>=len(plans)
+    # Yak stays with the expert: after every round it sees the page as it is now and what was done, and says what is still to do, or nothing when the request is done. At most three rounds.
+    rounds=req.get("_page_steps_rounds",0)
+    if rounds>=3:return whole
+    req["_page_steps_rounds"]=rounds+1;time.sleep(.6);page=page_map(req) # A moment for the page to show the result.
+    if not page:return whole
+    did="; ".join(p[0] for p in plans[:len(done)]) or "nothing yet"
+    head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+". "
+    head+=("Every step worked. Look at the page now: if it already shows what the person asked, answer {\"steps\":[]}; otherwise give only the steps still missing" if whole else "This step did not work: "+plans[len(done)][0]+". The page as it is now follows; give the steps from here on")
+    emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
+    fields=page_steps_ask(req,page_question(req,head,page),page) or {}
+    if not (fields.get("fields") or {}).get("page_steps"):
+        diagnostic("page_steps_round",round=rounds+1,more=0);return whole
+    req["_page_steps_ran"]=False
+    return page_steps_run(req,emit,read,fields)
 
 def expert_beside_arrived(req):
     """The plan of the expert that was asked beside the model, once, as soon as it is there."""

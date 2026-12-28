@@ -3740,3 +3740,7 @@ he.seen.kind2|קישורים|קישורים
 he.seen.kind3|בחירה: תיבות סימון, פריטים|בחירה: תיבות סימון, פריטים
 he.seen.kind4|קבוצות ואזורים (מקווקו)|קבוצות ואזורים (מקווקו)
 he.seen.kind5|טקסט וכל השאר|טקסט וכל השאר
+war.asking_again|A step did not work: asking the expert again with the page as it is now…|Шаг не сработал: снова спрашиваю эксперта со страницей, как она сейчас…
+he.war.asking_again|צעד לא הצליח: שואל שוב את המומחה עם הדף כמו שהוא עכשיו…|צעד לא הצליח: שואל שוב את המומחה עם הדף כמו שהוא עכשיו…
+war.asking_now|Done. Showing the expert the page now: is anything still missing?|Готово. Показываю эксперту страницу: что-то ещё осталось?
+he.war.asking_now|בוצע. מראה למומחה את הדף עכשיו: חסר עוד משהו?|בוצע. מראה למומחה את הדף עכשיו: חסר עוד משהו?

@@ -6133,3 +6133,14 @@ Date: 2026-12-28. Source before: alpha.670 (a370156). Files: seen.py.
 - Checked: the strip comparison finds a move of 20 rows both ways in 25 ms and none for an unchanged picture.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.672 Chosen state on the map, expert asked again when a step fails
+
+Date: 2026-12-28. Source before: alpha.671 (53ed954). Files: runtime_yak.py, languages.txt.
+
+- Owner's 671 run (Mercedes, while BMW was chosen from before): the plan pause showed both plans in the card. The expert said press Peugeot: it took it from the page heading, which still told the search before, while the chosen entry was BMW with an x; the map did not say what was chosen.
+- The page map now reads whether a box is ticked or an entry selected (Toggle state, SelectionItem) and writes "chosen now" beside it; chosen entries are always in the map, also past its length. The expert is told that only the map and the picture show what is chosen, a heading or the address may tell the search before, and never to press an entry that is neither on the map nor in a list a press opens.
+- Owner's idea: when a step of the expert does not work, the expert is asked again with the page as it is now (new map and picture), what was done and which step failed, and gives the steps from there; Yak runs them; at most twice (`page_question`, `page_steps_run`).
+- Checked on the open Yad2 page: the Mercedes box read as chosen (toggle 1) before the owner went on; page_map builds 138-173 entries.
+
+STATUS: built. The result in the real Yak follows.
