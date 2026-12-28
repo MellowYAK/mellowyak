@@ -4620,3 +4620,11 @@ Date: 2026-12-28. Source before: alpha.523 (f127844). Files: `Companion.cs`.
 - Speaking to Yak failed at every attempt from alpha.515 to alpha.523: the recording thread read a control of the window, which Windows does not allow. It is read before the recording now, and the kind of such an error is written to the log.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.525 No made-up words from silence
+
+Date: 2026-12-28. Source before: alpha.524 (5696d05). Files: `speech_runtime.py`.
+
+- Whisper no longer makes up words when nobody spoke. Silence and noise are left out before recognition. When the same words come over and over, the recording is heard a second time without the list of helpful words, and what still repeats itself is dropped. Before, such text was sent to Yak as a request.
+
+STATUS: built. The result in the real Yak follows.

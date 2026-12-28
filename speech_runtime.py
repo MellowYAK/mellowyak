@@ -114,7 +114,7 @@ def whisper_source(root,language,external):
     if source is None or not (source/"model.bin").is_file():raise RuntimeError("whisper_model_missing")
     return str(source)
 
-PLAIN=dict(beam_size=1,without_timestamps=True,condition_on_previous_text=False,temperature=0.0)
+PLAIN=dict(beam_size=1,without_timestamps=True,condition_on_previous_text=False,temperature=0.0,vad_filter=True)
 
 class Ear:
     """Whisper that stays in memory. Only the first sentence after Yak opens has to wait for it."""
@@ -130,9 +130,17 @@ class Ear:
     def hear(self,audio,language,beam=1,words=""):
         options=dict(PLAIN,beam_size=beam)
         if words:options["hotwords"]=words
-        segments,_=self.model.transcribe(audio,language=language,**options)
-        # Whisper makes up words for silence. It says itself when it doubts that anybody spoke.
-        return " ".join(s.text.strip() for s in segments if not (s.no_speech_prob>.6 and s.avg_logprob<-1)).strip()
+        def listen():
+            # Whisper makes up words for silence. It says itself when it doubts that anybody spoke.
+            return [s for s in self.model.transcribe(audio,language=language,**options)[0] if not (s.no_speech_prob>.6 and s.avg_logprob<-1)]
+        heard=listen()
+        # The same words over and over were never said: noise together with the helpful words causes that. A second time without them keeps what was really said.
+        if any(looped(s) for s in heard) and options.pop("hotwords",None):heard=listen()
+        return " ".join(s.text.strip() for s in heard if not looped(s)).strip()
+
+def looped(segment):
+    """Text that packs together this well repeats itself. 2.4 is the limit that Whisper itself uses."""
+    return segment.compression_ratio>2.4
 
 def spoken_words(text):
     import re,unicodedata
