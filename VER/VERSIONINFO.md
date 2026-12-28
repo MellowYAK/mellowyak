@@ -6307,3 +6307,12 @@ Date: 2026-12-28. Source before: alpha.689 (b222216). Files: runtime_yak.py
 - alpha.690: the expert picture carries the number of the list on every element, beside Yak's own label, and the expert is asked to write each element as "label" [number]; Yak takes the number as the element itself. Bottleneck found in my 688 run: typing into a field went through a press by name, and a field is not pressable, so the button of the same name was pressed or the step failed; now Yak puts the focus into that very field, found by its place, and types there; the presses stay one row.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.691 Numbered steps done on exactly that element
+
+Date: 2026-12-28. Source before: alpha.690 (53a9a91). Files: runtime_yak.py
+
+- My own run on 690 (Honda Civic on Yad2), stopped after 7 rounds: the model list opened but Civic was never chosen. Causes: (1) the page shows our own question first, and its example ("Search" [12]) and words like press were read as steps; (2) "type X into the field Y [49]" lost its field, so the text went nowhere; (3) "check the checkbox" was not read as a step; (4) a step with a number was still pressed by name, which fails where the same name stands twice (a list entry and a listing).
+- alpha.691: the answer is read only after the echo of the question and before the ready mark; type takes the numbered field after it in the same sentence; check and tick choose; a numbered step is done on exactly that element by its place (toggle, select, invoke, expand), and a field is focused and typed into; the log keeps which steps were read.
+
+STATUS: built. The result in the real Yak follows.

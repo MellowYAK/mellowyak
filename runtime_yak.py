@@ -7319,12 +7319,25 @@ def check_fields(text):
     return found
 
 _said_lately=dict(text=None,since=0.0)
-def said_steps(text):
-    """A free answer, as a person would get it: taken once it has stood still for a moment and tells something to do, in quotation marks, or that the request is done."""
+def said_answer(text,question):
+    """Only the answer itself: the page shows our own question first, maybe cut short, and Google's ready mark can stand there from the answer before."""
+    t=" ".join(str(text or "").split());q=" ".join(str(question or "").split())
+    at=q.find(t[:30]) if len(t)>=30 else -1
+    if at>=0:t=t[len(os.path.commonprefix([t,q[at:]])):] # The echo of the question, as far as the page shows it.
+    t=t.lstrip(" .\u2026")
+    return t
+
+def said_steps(text,question=""):
+    """A free answer, as a person would get it: taken once Google marks it ready or it has stood still for a while, and it tells something to do, in quotation marks, or that the request is done."""
     import re
-    t=" ".join(str(text or "").split())
+    t=said_answer(text,question)
+    ready="AI Mode response is ready"
+    if ready in t:
+        said=t[:t.find(ready)].strip()
+        if len(said)>20 and (re.search(r'["\u201c\u201d\u00ab\u00bb\[]',said) or said_done(said) or len(said)>60):return dict(text=said)
+        t=t.replace(ready," ")
+    text=t
     if '"steps"' in t and re.search(r'"n"\s*:\s*[1-9]|\{\s*"steps"\s*:\s*\[\s*\]\s*\}',t):return dict(text=text)
-    if "AI Mode response is ready" in t and len(t)>40:return dict(text=text) # Google says the answer is complete.
     if len(t)<12 or not (re.search(r'["\u201c\u201d\u00ab\u00bb]',t) or said_done(t)):return {}
     if t!=_said_lately["text"]:_said_lately.update(text=t,since=time.monotonic());return {}
     return dict(text=text) if time.monotonic()-_said_lately["since"]>=5 else {} # Google pauses while it writes: without its ready mark only a long stillness counts.
@@ -7338,20 +7351,25 @@ def said_to_steps(text):
     """Steps out of a free answer: each word that says press, choose or type takes the first quoted text after it, the text written on the element. What stands in brackets only explains where; the same step twice, as in a closing summary, is taken once."""
     import re
     t=re.sub(r"\([^()]*\)","",re.sub("[\u201c\u201d\u00ab\u00bb\u201e]",'"'," ".join(str(text or "").split())))
-    verbs=dict(press=r"\u05dc\u05d7\u05e5|\u05dc\u05d7\u05e6\u05d9|\u05ea\u05dc\u05d7\u05e5|\u05d4\u05e7\u05e9|\bclick|\bpress|\btap|\u043d\u0430\u0436\u043c",choose=r"\u05d1\u05d7\u05e8|\u05ea\u05d1\u05d7\u05e8|\u05e1\u05de\u05df|\bselect|\bchoose|\bpick|\u0432\u044b\u0431\u0435\u0440",type=r"(?<![\u05d0-\u05ea])\u05db\u05ea\u05d5\u05d1(?=\s+(?:\u05d0\u05ea|\u05e9\u05dd|\u05d1))|\u05ea\u05db\u05ea\u05d5\u05d1|\u05d4\u05e7\u05dc\u05d3|\u05ea\u05e7\u05dc\u05d9\u05d3|\u05d4\u05d6\u05df|\btype\b|\benter\b|\u0432\u0432\u0435\u0434")
+    verbs=dict(press=r"\u05dc\u05d7\u05e5|\u05dc\u05d7\u05e6\u05d9|\u05ea\u05dc\u05d7\u05e5|\u05d4\u05e7\u05e9|\bclick|\bpress|\btap|\u043d\u0430\u0436\u043c",choose=r"\u05d1\u05d7\u05e8|\u05ea\u05d1\u05d7\u05e8|\u05e1\u05de\u05df|\bselect|\bcheck(?=\s+(?:the|on|\u0022))|\btick|\u05ea\u05e1\u05de\u05df|\bchoose|\bpick|\u0432\u044b\u0431\u0435\u0440",type=r"(?<![\u05d0-\u05ea])\u05db\u05ea\u05d5\u05d1(?=\s+(?:\u05d0\u05ea|\u05e9\u05dd|\u05d1))|\u05ea\u05db\u05ea\u05d5\u05d1|\u05d4\u05e7\u05dc\u05d3|\u05ea\u05e7\u05dc\u05d9\u05d3|\u05d4\u05d6\u05df|\btype\b|\benter\b|\u0432\u0432\u0435\u0434")
     pattern="|".join(f"(?P<{k}>{v})" for k,v in verbs.items())+r'|"(?P<q>[^"]{1,60})"(?:\s*\[(?P<qn>\d{1,4})\])?|\[(?P<bn>\d{1,4})\]'
-    steps=[];pending=None;seen=set()
+    steps=[];pending=None;seen=set();into=None
     for m in re.finditer(pattern,t,re.I):
-        if m.group("q") is None and m.group("bn") is None:pending=m.lastgroup;continue
-        if not pending:continue
+        if m.group("q") is None and m.group("bn") is None:pending=m.lastgroup;into=None;continue
+        if not pending:
+            # "Type X into the field Y [n]": the numbered element after the text is the field it goes into, in the same sentence.
+            n=int(m.group("qn") or m.group("bn") or 0)
+            if into and n and "." not in t[into[1]:m.start()].replace("...",""):into[0].update(n=n,name=(m.group("q") or "").strip());into=None
+            continue
         q=(m.group("q") or "").strip();n=int(m.group("qn") or m.group("bn") or 0);pending,do=None,pending
         if (not q and not n) or (do,q,n) in seen:continue
         seen.add((do,q,n))
         # The number in square brackets is the element itself; the quoted label goes with it. For typing the quote is the text, the number the field.
         steps.append(dict(do="press",n=n,name=q) if do in ("press","choose") else dict(do="type",n=n,text=q))
+        into=(steps[-1],m.end()) if do=="type" and not n else None
     return steps
 
-EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,said_steps)) # No steps at all is an answer too: the request is done. Our own questions never hold such a form (the answer page shows the question too).
+EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:said_steps(text,question))) # No steps at all is an answer too: the request is done. Our own questions never hold such a form (the answer page shows the question too).
 EXPERT_FORMS=dict(plan=("google",google_fields),pick=("pick",pick_fields),answer=("answer",answer_fields),check=("check",check_fields))
 EXPERTS.update(answer=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,answer_fields)),check=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,check_fields)))
 
@@ -8743,7 +8761,7 @@ def page_map(req,limit=220,chars=5000):
     front=page_in_front(req)
     if not front:return []
     from pywinauto.uia_defines import IUIA
-    uia=IUIA().iuia;kinds={50000:"button",50005:"link",50003:"list",50004:"field",50002:"checkbox",50013:"choice",50019:"tab",50011:"menu entry",50031:"button"}
+    uia=IUIA().iuia;kinds={50000:"button",50005:"link",50003:"list",50004:"field",50002:"checkbox",50013:"choice",50019:"tab",50011:"menu entry",50031:"button",50007:"list entry",50024:"tree entry",50029:"data entry"}
     try:
         root=uia.ElementFromHandle(front[0]).FindFirst(4,uia.CreatePropertyCondition(30003,50030))
         if not root:return []
@@ -8852,7 +8870,7 @@ def page_steps_ask(req,asked,page):
             if s["do"]=="type" and joined and joined[-1]["do"]=="press" and joined[-1].get("kind")=="field" and not joined[-1].get("text"):joined[-1].update(do="type",text=s["text"]);continue
             joined.append(s)
         steps=joined
-        diagnostic("page_steps_said",steps=len(steps),done=said_done(" ".join(text.split())))
+        diagnostic("page_steps_said",steps=len(steps),done=said_done(" ".join(text.split())),said=[[s["do"],s.get("n",0),s.get("kind","")] for s in steps][:12])
         if steps:war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (s["do"],s.get("name") or s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps])
     if not steps:return {}
     return dict(source=EXPERT_NAMES.get(order[0],"Expert")+" answer",fields=dict(steps=[" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x) for s in steps],page_steps=steps))
@@ -8895,9 +8913,28 @@ def page_steps_run(req,emit,read,beside):
         except InterruptedError:raise
         except Exception:check_cancellation()
         return False
+    def press_box(box):
+        # The element of exactly this place, by the way it is used: ticked, chosen, pressed or opened.
+        from pywinauto.uia_defines import IUIA
+        uia=IUIA().iuia;dll=IUIA().UIA_dll
+        try:
+            rows=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreatePropertyCondition(30017,True))
+            near=[]
+            for i in range(min(rows.Length,6000)):
+                e=rows.GetElement(i);r=e.CurrentBoundingRectangle
+                if abs(r.left-box[0])<=3 and abs(r.top-box[1])<=3 and abs(r.right-box[2])<=3 and abs(r.bottom-box[3])<=3:near.append(e)
+            for e in near:
+                for number,name,act in ((10015,"IUIAutomationTogglePattern","Toggle"),(10010,"IUIAutomationSelectionItemPattern","Select"),(10000,"IUIAutomationInvokePattern","Invoke"),(10005,"IUIAutomationExpandCollapsePattern","Expand"),(10018,"IUIAutomationLegacyIAccessiblePattern","DoDefaultAction")):
+                    try:pattern=e.GetCurrentPattern(number).QueryInterface(getattr(dll,name))
+                    except Exception:continue
+                    getattr(pattern,act)();time.sleep(.35);return True
+        except InterruptedError:raise
+        except Exception:check_cancellation()
+        return False
     for s in steps:
         if s["do"]=="type" and s.get("text") and s.get("kind")=="field" and s.get("box"):
             plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
+        elif s["do"]=="press" and s.get("n") and s.get("box") and s.get("kind")!="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"])))
         elif s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
         elif s["do"]=="choose" and (s.get("text") or s.get("name")):
             n=s.get("text") or s["name"];plans.append((tr("expert.press",n),named(n)))
@@ -8913,12 +8950,15 @@ def page_steps_run(req,emit,read,beside):
         # A row runs up to a field; the focus is put into the field here, and the row goes on from it.
         part=[]
         for p in plans+[None]:
-            if p is not None and p[1].get("kind")!="focus_box":part.append(p);continue
+            if p is not None and p[1].get("kind") not in ("focus_box","press_box"):part.append(p);continue
             if part:
                 before=len(source.get("_steps_done") or []);instant_row(source,hold,read,("",part,""),None,[])
                 if len(source.get("_steps_done") or [])-before<len(part):break
                 part=[]
             if p is None:break
+            if p[1]["kind"]=="press_box":
+                if not press_box(p[1]["box"]):diagnostic("page_box_press",found=False);break
+                source.setdefault("_steps_done",[]).append(dict(action="press",note="Yak pressed the element the expert named by its number"));continue
             if not focus_field(p[1]["box"]):diagnostic("page_field_focus",found=False);break
             source.setdefault("_steps_done",[]).append(dict(action="focus",note="Yak put the focus into the field the expert named"))
     except InterruptedError:raise
