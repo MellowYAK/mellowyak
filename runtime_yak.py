@@ -7327,7 +7327,7 @@ def said_steps(text):
     if "AI Mode response is ready" in t and len(t)>40:return dict(text=text) # Google says the answer is complete.
     if len(t)<12 or not (re.search(r'["\u201c\u201d\u00ab\u00bb]',t) or said_done(t)):return {}
     if t!=_said_lately["text"]:_said_lately.update(text=t,since=time.monotonic());return {}
-    return dict(text=text) if time.monotonic()-_said_lately["since"]>=1.6 else {}
+    return dict(text=text) if time.monotonic()-_said_lately["since"]>=5 else {} # Google pauses while it writes: without its ready mark only a long stillness counts.
 
 def said_done(t):
     """Whether a free answer says the request is done."""
@@ -7922,7 +7922,7 @@ def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
             except Exception:pass
             try:
                 with open(Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"expert-talk.txt","a",encoding="utf-8") as f:
-                    f.write(time.strftime("%Y-%m-%d %H:%M:%S")+" Q"+(" +picture" if picture else "")+": "+" ".join(str(question).split())[:600]+"\n   A: "+" ".join(str((out or {}).get("text") or out or "").split())[:3000]+"\n")
+                    f.write(time.strftime("%Y-%m-%d %H:%M:%S")+" Q"+(" +picture" if picture else "")+": "+" ".join(str(question).split())[:600]+"\n   A: "+" ".join(str((out or {}).get("text") or out or "").split())[-1500:]+"\n")
             except Exception:pass
         _beside.mark=None;goal=" ".join(str(req.get("goal") or "").split())
         if goal and not private_text(goal):
@@ -8831,8 +8831,18 @@ def page_steps_ask(req,asked,page):
             if not want:continue
             # The page may write more than the expert quotes, such as a count: "Maker (1)" for "Maker". The same text first, then one that begins with it, then one that holds it.
             names=[(i,plain(n)) for i,(k,n,b) in enumerate(page,1)]
-            hit=next((i for i,n in names if n==want),0) or next((i for i,n in names if n.startswith(want+" ") or len(want)>=4 and n.startswith(want)),0) or next((i for i,n in names if len(want)>=3 and want in n),0)
+            found=[i for i,n in names if n==want] or [i for i,n in names if n.startswith(want+" ") or len(want)>=4 and n.startswith(want)] or [i for i,n in names if len(want)>=3 and want in n]
+            # A press followed by typing means the field of that name: a button can carry the same name, such as a filter and the search box inside it.
+            then=steps[steps.index(s)+1] if steps.index(s)+1<len(steps) else {}
+            if then.get("do")=="type":found=[i for i in found if page[i-1][0]=="field"] or found
+            hit=found[0] if found else 0
             if hit:s.update(n=hit,kind=page[hit-1][0],box=page[hit-1][2],name=page[hit-1][1])
+        # "Press the field X, then type T" is one step: type T into X.
+        joined=[]
+        for s in steps:
+            if s["do"]=="type" and joined and joined[-1]["do"]=="press" and joined[-1].get("kind")=="field" and not joined[-1].get("text"):joined[-1].update(do="type",text=s["text"]);continue
+            joined.append(s)
+        steps=joined
         diagnostic("page_steps_said",steps=len(steps),done=said_done(" ".join(text.split())))
         if steps:war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (s["do"],s.get("name") or s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps])
     if not steps:return {}

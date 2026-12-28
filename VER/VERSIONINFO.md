@@ -6290,3 +6290,11 @@ Date: 2026-12-28. Source before: alpha.687 (89aeb40). Files: runtime_yak.py
 - Owner run on 687 ("search me a Honda Civic above 2017"): Google answered the screens question with Yad2, but the page text also holds the question, with both titles quoted; Yak took the first quote, YouTube. alpha.688: the screens answer is read only after the end of the question. The plan pause is off for now (`plan-pause-off.flag`, owner 2026-12-29).
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.689 Type into the field the expert names
+
+Date: 2026-12-28. Source before: alpha.688 (e21940f). Files: runtime_yak.py
+
+- My own run on 688 ("search me a Honda Civic above 2017"): the screens question picked Yad2 correctly. Google said "press the text field Maker and type Honda"; the page has a Maker filter button and a Maker search field, and Yak pressed the button (closing the list), so the typing went nowhere and the talk went round (11 questions). Some answers were also taken while Google was still writing. alpha.689: a press followed by typing takes the field of that name and becomes one step (type into it); an answer counts on Google's ready mark, otherwise only after 5 s of stillness; the talk file keeps the end of each answer (the answer itself).
+
+STATUS: built. The result in the real Yak follows.
