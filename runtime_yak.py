@@ -7383,6 +7383,10 @@ def said_to_steps(text):
         else:steps.append(dict(do="press",n=n,name=q) if do in ("press","choose") else dict(do="type",n=n,text=q))
         into=(steps[-1],m.end()) if steps[-1]["do"] in ("type","pick") and not n else None
     if enter:steps.append(dict(do="key",n=0)) # Enter comes after what is typed.
+    # A keyboard shortcut, such as press ctrl+w 3 times: done as keys, which is quicker than looking for a button, and works for the browser itself (tabs, windows).
+    for k in re.finditer(r"(?i)\b(?:press|use|hit)\s+(?:the\s+)?(?:keys?\s+|shortcut\s+)?((?:ctrl|alt|shift|win)(?:\s*\+\s*(?:ctrl|alt|shift|win))*\s*\+\s*(?:[a-z0-9]|f\d{1,2}|tab|enter|escape|delete|pageup|pagedown))(?:\s*(?:,\s*)?(\d{1,2})\s*times)?",t):
+        keys=[x.strip().lower() for x in k.group(1).split("+")]
+        for i in range(min(int(k.group(2) or 1),20)):steps.append(dict(do="shortcut",n=0,keys=keys))
     went=re.search(r"\b(?:open|go to|navigate to)\b[^\n]{0,20}?(https?://[^\s\"\u201d<>\]\)]+)",t,re.I)
     if went and not steps:steps.append(dict(do="open",n=0,url=went.group(1).rstrip(".,;"))) # The site itself, by its address: not searched for.
     return steps
@@ -9073,6 +9077,7 @@ def page_steps_run(req,emit,read,beside):
         elif s["do"]=="open" and s.get("url"):plans.append((tr("expert.press",s["url"][:60]),dict(kind="address",url=s["url"],app="default",new=False,same=False)))
         elif s["do"]=="pick" and s.get("box") and s.get("kind") in ("list","field","button"):plans.append((tr("expert.press",s["text"]),dict(kind="pick_box",box=s["box"],text=s["text"])))
         elif s["do"]=="pick":plans.append((tr("expert.press",s["text"]),named(s["text"])))
+        elif s["do"]=="shortcut":plans.append(("+".join(s["keys"]),dict(kind="keys",keys=s["keys"])))
         elif s["do"]=="scroll":plans.append((tr("expert.press","scroll"),dict(kind="scroll",ticks=s["ticks"])))
         elif s["do"]=="press" and s.get("box") and s.get("kind")=="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="focus_box",box=s["box"])))
         elif s["do"]=="press" and s.get("n") and s.get("box"):plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "",of=s.get("kind","").split(",")[0])))
@@ -9129,6 +9134,10 @@ def page_steps_run(req,emit,read,beside):
     # Yak stays with the expert: after every round it sees the page as it is now and what was done, and says what is still to do, or nothing when the request is done. At most six rounds, in the same conversation with the expert.
     rounds=req.get("_page_steps_rounds",0)
     if rounds>=15:return whole
+    # The same step again and again while the page does not change: the talk goes nowhere. It stops, and the model goes on from what was done.
+    sig=repr([p[1] for p in plans[:len(done)]]);same=req.get("_page_same") or [None,0]
+    same=[sig,same[1]+1] if same[0]==sig else [sig,1];req["_page_same"]=same
+    if same[1]>=3:diagnostic("page_steps_repeated",times=same[1]);return whole
     req["_page_steps_rounds"]=rounds+1;time.sleep(.6);page=page_map(req) # A moment for the page to show the result.
     for wait in range(12):
         # A step that opened another page: it is still loading. The talk goes on there once it shows its elements.
@@ -9152,7 +9161,7 @@ def page_steps_run(req,emit,read,beside):
         diagnostic("page_step_effect",came=came,went=went)
     did="; ".join(("typed \""+p[1]["text"]+"\"") if p[1].get("kind")=="type" else p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+"."+happened+" "
-    form=" Answer with the next step, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or choose \"value\" in [number] for a list or a drop-down (Yak sets it at once; several such in one answer are fine, such as from-year and to-year), or press Enter (after typing in a search box that has no search button), or scroll down, or open https://the-address when the person wants a different site than the one open (give its address, do not search for it); or say that it is done. When you are sure of several steps in a row, such as filling fields and then pressing search, give them all, in order, one per line. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
+    form=" Answer with the next step, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or choose \"value\" in [number] for a list or a drop-down (Yak sets it at once; several such in one answer are fine, such as from-year and to-year), or press Enter (after typing in a search box that has no search button), or press a keyboard shortcut such as press ctrl+w 3 times (for what is not on the page, such as the browser's tabs, and whenever a shortcut is quicker), or scroll down, or open https://the-address when the person wants a different site than the one open (give its address, do not search for it); or say that it is done. When you are sure of several steps in a row, such as filling fields and then pressing search, give them all, in order, one per line. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
     head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
     head+=form
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))

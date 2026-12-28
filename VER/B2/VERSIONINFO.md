@@ -5509,3 +5509,12 @@ Date: 2026-12-28. Source before: alpha.716 (f2e9d79). Files: runtime_yak.py Look
 - alpha.717: an answer may carry lines CARD: title | price | details (drawn as pink cards in a row) and CHART: title with BAR: label | number lines (drawn as a bar chart), under the words. The page reading asks the expert for them (the main items as cards, a chart where numbers compare) and keeps the lines of its answer.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.718 Shortcut steps; stop a step talk that repeats
+
+Date: 2026-12-28. Source before: alpha.717 (24db9ee). Files: runtime_yak.py
+
+- Owner's 717 run ("close all open tabs, go to Facebook Marketplace, search 3060, summarize") with Yad2 in front: after four minutes nothing was closed. Log: the expert said press link [17] again and again; the page did not change, since the browser tabs are not on the page; the talk went round about 20 times.
+- alpha.718: the expert may give a keyboard shortcut (press ctrl+w 3 times), done as keys, for what is not on the page such as the browser tabs, and whenever it is quicker; the step form says so. The same step done three times in a row ends the step talk, and the model goes on from what was done.
+
+STATUS: built. The result in the real Yak follows.
