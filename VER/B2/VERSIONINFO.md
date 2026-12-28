@@ -3552,3 +3552,11 @@ Date: 2026-12-28. Source before: alpha.520 (0aa6be8). Files: `worker.py`.
 - After a program was opened, the model often named the opening as its proof instead of the look that Yak took right after it, and was asked once more. Yak adds the proof itself now. This saves one call of the model, about 5 seconds.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.522 A confirmed opening is a proven step
+
+Date: 2026-12-28. Source before: alpha.521 (87bbe4f). Files: `worker.py`.
+
+- The separate look after opening a program said "done" and named the recorded steps as its proof. This was thrown away, because an opening that Windows had confirmed did not count as a proven step. It counts now when the window looked at is the one that was opened.
+
+STATUS: built. The result in the real Yak follows.

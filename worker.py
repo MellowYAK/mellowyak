@@ -2599,6 +2599,10 @@ def current_outcome(req,row,goal,proposed=None,readings=()):
         # What the host itself read back from a field stays proven when its window is closed. No control is left then that could be named.
         # The same holds for a file that was read back from the disk after it was saved.
         kept=any(s.get("read_back") or s.get("confirmed_by_windows") for s in req.get("_steps_done") or []) or bool(req.get("_saved_document_path"))
+        # Windows itself confirmed the opening, and the window in this picture is the very one that was opened.
+        def handle_of(target):
+            held=target.get("binding");return held.get("hwnd") if isinstance(held,dict) else held[0] if isinstance(held,(list,tuple)) and held else None
+        kept=kept or any(handle_of(t)==binding[0] for t in req.get("_launch_targets") or [])
         if source=="readback":
             if not any(e["ref"]==verdict.get("ref") for e in [*evidence,*readings]):
                 if not kept:return reject("assessment_invalid")
