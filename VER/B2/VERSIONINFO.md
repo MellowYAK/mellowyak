@@ -4935,3 +4935,12 @@ Date: 2026-12-28. Source before: alpha.655 (8b0847a). Files: runtime_yak.py.
 - The new_tabs contract tells the model to list the links once with query Hyperlink and limit 60, and to open all matching results with new_tabs in calls of up to 12, without scrolling or reading the page text.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.657 Drop-downs that refuse a written value
+
+Date: 2026-12-28. Source before: alpha.656 (22abb21). Files: runtime_yak.py.
+
+- Seen in the owner's own request on 655 (homeless.co.il, Ford Focus from 2016): setting a year drop-down of the page with set failed with "could not be set" (COMError). Chrome reports its select as writable and then refuses the written value; set_fields stopped there instead of choosing the option from the list.
+- set_fields now goes on to choose the option from the drop-down's list when a written value is refused, and choose_option still looks for the options when opening the list is refused. Global for every program and website.
+
+STATUS: built. The result in the real Yak follows.

@@ -12991,7 +12991,9 @@ def choose_option(item,binding,wanted):
     """Open the list of a ComboBox and select the one option with this name."""
     from pywinauto.uia_defines import IUIA
     uia=IUIA().iuia;box=item.element_info.element;pattern=item.iface_expand_collapse
-    native_invocation("accessibility",pattern.Expand)
+    try:native_invocation("accessibility",pattern.Expand)
+    except (InterruptedError,PermissionError):raise
+    except Exception as exc:check_cancellation();diagnostic("combo_expand_refused",type=type(exc).__name__) # The options may be there without opening.
     try:
         condition=uia.CreateAndCondition(uia.CreatePropertyCondition(30003,50007),uia.CreatePropertyCondition(30002,box.CurrentProcessId))
         until=time.monotonic()+1.5
@@ -13675,7 +13677,10 @@ def set_fields(req,binding,refs,values):
                 writer=writable_value(item);before_it=field_state(item,role);told=native_choice(item,value)
                 if told:time.sleep(.05)
                 elif writer:
-                    native_invocation("accessibility",writer.SetValue,value);time.sleep(.1)
+                    # Some browsers report a drop-down as writable and then refuse the value. Its list still works.
+                    try:native_invocation("accessibility",writer.SetValue,value);time.sleep(.1)
+                    except (InterruptedError,PermissionError):raise
+                    except Exception as exc:check_cancellation();diagnostic("combo_value_refused",type=type(exc).__name__)
                 if not same(field_state(item,role),value):
                     inner=typed_part(item);listed=[str(x).strip().casefold() for x in list_choices(item).get("options",[])] if inner else []
                     if inner and value.strip().casefold() not in listed:
