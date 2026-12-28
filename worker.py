@@ -5650,7 +5650,12 @@ def run_tools(req,choice):
             except (rt.NativeExecutionError,DesktopUnavailable):
                 rt.diagnostic("window_reference",tool=name,category="identity_mismatch",dispatch_attempted=False)
                 protected=next((w for w in rt.protected_windows() if w["window_handle"]==call["arguments"].get("handle")),None)
-                if protected:
+                if protected and name=="yak.window_focus" and not req.get("_protected_told"):
+                    # Nobody asked to close anything. The facts that such a window shows can be had in another way.
+                    req["_protected_told"]=True;req.pop("_native_pending",None)
+                    packet["protected_window"]=dict(window=protected["title"][:120],note="Windows runs this window as administrator, so Yak cannot read it, press in it or bring it forward. Do not try it again. Get the facts with another tool, for example yak.process_list for running programs and their memory, or say plainly what cannot be done.")
+                    choice=agent_json(req,follow+" protected_window says why the last call was not carried out. Continue in another way.",packet,next_valid,stream_validate=stream_next);continue
+                if protected and name=="yak.window_close":
                     emit("answer",rt.tr("agent.window_protected",protected["title"]),reason="clarification")
                     return
                 if req.get("_close_reference_checks",0)<2:

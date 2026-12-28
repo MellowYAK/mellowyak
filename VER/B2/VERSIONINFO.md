@@ -4618,3 +4618,11 @@ Date: 2026-12-28. Source before: alpha.621 (d4b97d1). Files: runtime_yak.py, exp
 - A tool that an expert names without saying on or off is chosen when it stands off, instead of being looked for again and again.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.623 A protected window is no failed closing
+
+Date: 2026-12-28. Source before: alpha.622 (ff3f43c). Files: worker.py.
+
+- A window that Windows protects, such as Task Manager, no longer turns a question into an answer about closing. The model is told why and gets the facts in another way.
+
+STATUS: built. The result in the real Yak follows.
