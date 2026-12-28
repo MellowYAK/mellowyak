@@ -7122,7 +7122,7 @@ def talk_begin(req):
         or not goal.endswith("?") and len(goal.split())<=12 and not re.search(spoken("asks_for_action"),goal,re.I) and not re.match(spoken("asks_a_question"),goal,re.I))
     for site in _talk_locks:
         row=expert_noted(site)
-        if not row or len(row)==6 and row[2]=="ready":_talks.pop(site,None);continue
+        if not row or len(row)==6 and row[2] in ("ready","left"):_talks.pop(site,None);continue
         talk=_talks.get(site);own=talk["own"] if talk and str(talk["own"].pid)==row[0] else None
         if more and len(row)==6 and row[2] in ("waits","asks") and time.time()-float(row[3])<TALK_SECONDS:
             if not own:
