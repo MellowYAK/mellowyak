@@ -1933,8 +1933,40 @@ def instant_view(hwnd,rect,req):
     except Exception:pass
     return picture,win32gui.GetForegroundWindow(),bool(win32gui.IsIconic(hwnd)),win32gui.GetWindowText(hwnd)
 
+def stays_set(req,wanted):
+    """Whether the boxes still stand as asked a moment later. Some programs refuse a choice by setting it back."""
+    until=time.monotonic()+.35;refs=req.get("_uia_control_refs") or {}
+    while True:
+        check_cancellation()
+        for ref,state in wanted.items():
+            try:
+                if refs[ref][0].iface_toggle.CurrentToggleState!=int(str(state).casefold() in ("on","true","1")):diagnostic("set_back_by_program");return False
+            except InterruptedError:raise
+            except Exception:continue # A page that was drawn anew. What was read right after the step counts.
+        if time.monotonic()>=until:return True
+        time.sleep(.07)
+
+def resting_view(handle,rect,req):
+    """The window before an action, and the parts of it that move by themselves, such as an animation. None when nothing moves, or when so much moves that nothing could be told apart."""
+    from PIL import ImageFilter
+    first=instant_view(handle,rect,req);time.sleep(.1);check_cancellation();now=instant_view(handle,rect,req)
+    if first[0].size!=now[0].size:return now,None
+    delta=visible_difference(first,now).point(lambda v:255 if v>24 else 0);count=delta.histogram()[255]
+    if not count or count>delta.size[0]*delta.size[1]*.4:return now,None
+    return now,delta.filter(ImageFilter.MaxFilter(25))
+
+def picture_changed(before,now,moving=None,limit=250):
+    """Whether the window shows something else, outside of the parts that moved already before the action."""
+    if moving is None or now[1:]!=before[1:] or now[0].size!=before[0].size:return screen_differs(before,now,limit)
+    delta=visible_difference(before,now);delta.paste(0,None,moving)
+    return sum(delta.histogram()[25:])>limit
+
 def instant_command(source,emit,read):
     """Carry out a short known command without a model. False means that nothing was sent and the model should take the request."""
+    told=source.setdefault("_instant_told",{});told.clear()
+    def tell(outcome,name=None):
+        """The outcome goes to the caller as data. The words are only for the person, in any language."""
+        told["outcome"]=outcome;emit("providerError" if outcome=="unknown" else "answer",tr("instant."+outcome,name if outcome=="pressed" else source["goal"]))
     global _last_scroll,_restart_offer
     offer,_restart_offer=agreed_restart(source,_restart_offer),None
     # "A little more" continues a scroll only when that was the previous request. People who type slowly get a minute.
@@ -1992,7 +2024,7 @@ def instant_command(source,emit,read):
             if plan["work"]=="enter":
                 sent=True;good=show_folder(used["window_handle"],work["target"])
                 mark("response");diagnostic("instant_command",kind="enter",verified=good,**times)
-                emit("answer",tr(("instant.opened_quietly" if quiet_mode(req) else "instant.opened") if good else "instant.unchanged",work["name"] if good else source["goal"]));return True
+                told["outcome"]="done" if good else "unchanged";emit("answer",tr(("instant.opened_quietly" if quiet_mode(req) else "instant.opened") if good else "instant.unchanged",work["name"] if good else source["goal"]));return True
             if plan["work"]=="rename" and visible:
                 if work["source"].suffix.casefold()!=work["target"].suffix.casefold():return False # Windows asks about this. The model answers it.
                 hwnd=used["window_handle"];target=bind_observation_window(host.window_identity(hwnd),req);req["_in_use_window"]=hwnd
@@ -2018,7 +2050,7 @@ def instant_command(source,emit,read):
                 check_cancellation();good=work["target"].exists() and not work["source"].exists()
                 if not good:time.sleep(.05)
             mark("response");diagnostic("instant_command",kind=plan["work"],verified=good,**times)
-            if not good:emit("answer",tr("instant.unchanged",source["goal"]))
+            if not good:tell("unchanged")
             else:emit("answer",tr("instant.renamed" if plan["work"]=="rename" else "instant.moved",work["name"],work["into"]))
             return True
         if kind=="file":
@@ -2049,7 +2081,7 @@ def instant_command(source,emit,read):
                 if not opened:time.sleep(.15)
             mark("response");diagnostic("instant_command",kind=kind,verified=bool(opened),**times)
             if not opened:
-                emit("answer",tr("instant.unchanged",source["goal"]));return True
+                tell("unchanged");return True
             req.pop("_window_noted",None);note_program(req,dict(result=json.dumps(dict(hwnd=opened))))
             if not quiet_mode(req) and win32gui.GetForegroundWindow()!=opened:
                 try:present_user_window(opened,host.window_identity(opened))
@@ -2059,7 +2091,7 @@ def instant_command(source,emit,read):
             sent=True;result=call("app_open_url",name="default",url=plan["url"],new_window=False);window=result.get("hwnd");mark("response")
             diagnostic("instant_command",kind="settings",verified=bool(window),**times)
             if window:note_program(req,dict(result=json.dumps(result)))
-            emit("answer",tr("instant.opened",win32gui.GetWindowText(window)[:120]) if window else tr("instant.unchanged",source["goal"]));return True
+            told["outcome"]="done" if window else "unchanged";emit("answer",tr("instant.opened",win32gui.GetWindowText(window)[:120]) if window else tr("instant.unchanged",source["goal"]));return True
         if kind=="address":
             try:authorize_app_name(plan["app"],req);web_url(plan["url"]);browser=app_path(dict(name=plan["app"]))
             except (ValueError,PermissionError):return False
@@ -2082,7 +2114,7 @@ def instant_command(source,emit,read):
                     if not shown:time.sleep(.2)
             mark("response");diagnostic("instant_command",kind=kind,verified=bool(shown),**times)
             if not shown:
-                emit("answer",tr("instant.unchanged",source["goal"]));return True
+                tell("unchanged");return True
             name=win32gui.GetWindowText(window)[:120]
             emit("answer",tr("instant.opened_quietly" if quiet_mode(req) else "instant.opened",name));return True
         if kind=="open":
@@ -2118,7 +2150,7 @@ def instant_command(source,emit,read):
                 _restart_offer=dict(at=time.monotonic(),conversation=source.get("conversation"),name=plan["name"],running=result.get("running") or [])
                 emit("answer",tr("instant.no_window",plan["name"]),reason="clarification");return True
             if not shown and plan.get("new"):
-                emit("answer",tr("instant.unchanged",source["goal"]));return True # Another try would open a second one.
+                tell("unchanged");return True # Another try would open a second one.
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
             emit("answer",tr("instant.opened",plan["name"]));return True
         if kind=="close_all":
@@ -2230,7 +2262,7 @@ def instant_command(source,emit,read):
             sent=True;result=call("window_present",target=target,operation=kind);mark("response")
             done=result.get("minimized" if kind=="minimize" else "maximized") is True
             diagnostic("instant_command",kind=kind,verified=done,program=exe,**times)
-            emit("answer",tr("instant.done" if done else "instant.unchanged",source["goal"]));return True
+            tell("done" if done else "unchanged");return True
         if kind=="glide":
             if req.get("readOnly") is True:return False
             if not quiet_mode(req) and win32gui.GetForegroundWindow()!=handle:present_user_window(handle,binding)
@@ -2246,7 +2278,7 @@ def instant_command(source,emit,read):
             diagnostic("instant_command",kind=kind,verified=moved is True,program=exe,quiet=True,**times)
             if moved is None:return False # Nothing was sent. The model may know another way.
             _last_scroll=(time.monotonic(),plan)
-            emit("answer",tr("instant.done" if moved else "instant.unchanged",source["goal"]));return True
+            tell("done" if moved else "unchanged");return True
         if kind in ("place","entry"):
             page=call("control_list",target=target,query=plan["place"] if kind=="place" else plan["name"],limit=20);mark("look");rows=page.get("items") or []
             wish="invoke" if plan["open"] and not (kind=="place" and plan["place"].split()[1]=="TabItem") else "select"
@@ -2259,7 +2291,7 @@ def instant_command(source,emit,read):
             good=result.get("stated_outcome") in ("done","already_so")
             diagnostic("instant_command",kind=kind,verified=good,program=exe,outcome=result.get("stated_outcome"),**times)
             if not good and wish=="select":return False # Choosing an entry once more does no harm, so the model may look and finish it.
-            emit("answer",tr("instant.chosen" if good else "instant.unchanged",str(rows[0].get("label") or "")[:120] if good else source["goal"]));return True
+            told["outcome"]="done" if good else "unchanged";emit("answer",tr("instant.chosen" if good else "instant.unchanged",str(rows[0].get("label") or "")[:120] if good else source["goal"]));return True
         if kind=="checks":
             if req.get("readOnly") or req.get("mode")!="chat":return False
             fields=plan["fields"]
@@ -2281,9 +2313,9 @@ def instant_command(source,emit,read):
             sent=True
             result=call("control_action",target=page.get("window_target") or target,ref=refs[0],
                         operation="set",refs=refs,values=list(fields.values()))
-            good=result.get("verified") is True and not incomplete_controls(result) and len(result.get("set",[]))==len(refs)
+            good=result.get("verified") is True and not incomplete_controls(result) and len(result.get("set",[]))==len(refs) and stays_set(req,dict(zip(refs,fields.values())))
             mark("response");diagnostic("instant_command",kind=kind,verified=good,count=len(refs),**times)
-            emit("answer" if good else "providerError",tr("instant.done" if good else "instant.unknown",source["goal"]))
+            tell("done" if good else "unknown")
             return True
         if kind=="named":
             wanted=plan["name"].casefold()
@@ -2322,17 +2354,17 @@ def instant_command(source,emit,read):
                     if now is None or not plan.get("state"):
                         if now is None and isinstance(plan.get("told"),list):plan["told"].append("no_switch")
                         return False
-                    if same[0]["role"]!="CheckBox" and now==int(plan["state"]=="on"):emit("answer",tr("instant.done",source["goal"]));return True
+                    if same[0]["role"]!="CheckBox" and now==int(plan["state"]=="on"):tell("done");return True
             if len(same)==1 and page.get("next_offset") is None:
                 if same[0]["role"]=="CheckBox" and plan.get("state") in ("on","off"):
                     # A requested state is not a blind toggle. It must survive live readback.
                     sent=True
                     result=call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation="set",text=plan["state"])
-                    good=result.get("verified") is True and not incomplete_controls(result)
+                    good=result.get("verified") is True and not incomplete_controls(result) and stays_set(req,{same[0]["ref"]:plan["state"]})
                     mark("response");diagnostic("instant_command",kind=kind,verified=good,by_state=True,**times)
-                    emit("answer" if good else "providerError",tr("instant.done" if good else "instant.unknown",source["goal"]))
+                    tell("done" if good else "unknown")
                     return True
-                rect=win32gui.GetWindowRect(handle);before=instant_view(handle,rect,req)
+                rect=win32gui.GetWindowRect(handle);before,moving=resting_view(handle,rect,req);shown=program_windows(handle)
                 if plan.get("advised"):req["_brisk"]=True
                 sent=True;result=call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent")
                 good=False
@@ -2344,12 +2376,17 @@ def instant_command(source,emit,read):
                             again=call("control_list",target=target,query=plan["name"],limit=20);row=[x for x in again.get("items",[]) if x.get("role")=="TreeItem" and str(x.get("label","")).strip().casefold()==wanted and "expand" in (x.get("actions") or [])]
                             if len(row)==1:call("control_action",target=again.get("window_target") or target,ref=row[0]["ref"],operation="expand")
                         except (NativeExecutionError,ValueError) as exc:check_cancellation();diagnostic("branch_not_opened",type=type(exc).__name__)
-                until=time.monotonic()+1.5
+                # Proof is the state that Windows tells, or a window that this program opened or closed. Another picture only shows that something moved, perhaps an advertisement.
+                good=good or result.get("verified") is True;seen=False;until=time.monotonic()+1.5
                 while not good and time.monotonic()<until:
-                    check_cancellation();good=not win32gui.IsWindow(handle) or screen_differs(before,instant_view(handle,rect,req))
-                    if not good:time.sleep(.05)
-                mark("response");diagnostic("instant_command",kind=kind,verified=good,program=exe,**times)
-                emit("answer",tr("instant.done" if good else "instant.unchanged",source["goal"]));return True
+                    check_cancellation();good=not win32gui.IsWindow(handle) or program_windows(handle)!=shown
+                    if good:break
+                    if seen:
+                        if time.monotonic()>=settle:break
+                    elif picture_changed(before,instant_view(handle,rect,req),moving):seen=True;settle=min(until,time.monotonic()+.25) # A window that opens needs a moment more.
+                    time.sleep(.05)
+                mark("response");diagnostic("instant_command",kind=kind,verified=good,changed=seen,program=exe,**times)
+                tell("done" if good else "pressed" if seen else "unchanged",str(same[0].get("label") or plan["name"]).split("\t")[0][:80]);return True
             if same or not (len(wanted)==1 and wanted in "0123456789"):return False
             kind="keys";plan=dict(kind=kind,keys=[wanted])
         try:seen=call("surface_observe",target=target)
@@ -2361,7 +2398,7 @@ def instant_command(source,emit,read):
         frame=dict(target=target,frame=seen["frame"]);rect=seen["rect"];middle=dict(x=(rect[2]-rect[0])//2,y=(rect[3]-rect[1])//2)
         # A single digit or word is too small for the comparison of pictures, so the shown texts are compared as well.
         texts=visible_labels(handle,2400,.8)
-        before=instant_view(handle,rect,req);clip=ctypes.windll.user32.GetClipboardSequenceNumber()
+        before,moving=resting_view(handle,rect,req);clip=ctypes.windll.user32.GetClipboardSequenceNumber()
         if kind=="scroll":actions=[dict(operation="scroll",ticks=max(-10,min(10,plan["ticks"]-done)) if plan["ticks"]>0 else max(-10,plan["ticks"]-done),duration_ms=0,scroll_interval_ms=10,**middle) for done in range(0,plan["ticks"],10 if plan["ticks"]>0 else -10)][:8]
         elif kind=="pointer":
             x,y=win32api.GetCursorPos()
@@ -2381,7 +2418,7 @@ def instant_command(source,emit,read):
             if not win32gui.IsWindow(handle):return True
             now=instant_view(handle,rect,req)
             if now[1:]!=before[1:]:return True
-            return screen_differs(before,now)
+            return picture_changed(before,now,moving)
         good=False;until=time.monotonic()+1.5
         while not good and time.monotonic()<until:
             check_cancellation();good=changed()
@@ -2391,7 +2428,7 @@ def instant_command(source,emit,read):
         mark("response")
         if kind=="scroll":_last_scroll=(time.monotonic(),plan)
         diagnostic("instant_command",kind=kind,verified=good,program=exe,**times)
-        emit("answer",tr("instant.done" if good else "instant.unchanged",source["goal"]))
+        tell("pressed" if good and kind=="keys" else "done" if good else "unchanged","+".join(plan["keys"]) if kind=="keys" and isinstance(plan.get("keys"),(list,tuple)) else plan.get("keys") if kind=="keys" else None)
         return True
     except Exception as exc:
         check_cancellation()
@@ -2405,7 +2442,7 @@ def instant_command(source,emit,read):
         sent=(sent and not prepared) or bool(req.get("_physical_input_started"))
         diagnostic("instant_command_failed",kind=kind,type=type(exc).__name__,category=getattr(exc,"category",None),sent=sent,duration_ms=round((time.monotonic()-began)*1000))
         if not sent:return False
-        emit("providerError",tr("instant.unknown",source["goal"]));return True
+        tell("unknown");return True
 
 def plain_writing(step):
     """The text of a step that only asks to write something given word for word: in quotes, or a number or a calculation. "Write a letter" is not one: that has to be thought up."""
@@ -2469,8 +2506,8 @@ def instant_chain(source,emit,read):
     # Only a window that was not there before, without a message in front of it.
     if not handle or handle in fronts or said[-1:]!=[("answer",tr("instant.opened",first["name"]))]:diagnostic("instant_chain",stage="opened",verified=False);return False
     plan_state.update(at=2);plan_show();said.clear()
-    done=instant_command(dict(source,goal=steps[1],externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1],_instant_plan=dict(kind="type",text=text)),quiet,read)
-    good=done and said[-1:]==[("answer",tr("instant.done",steps[1]))]
+    outcome={};done=instant_command(dict(source,_instant_told=outcome,goal=steps[1],externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1],_instant_plan=dict(kind="type",text=text)),quiet,read)
+    good=done and outcome.get("outcome")=="done"
     result=shown_number(handle,asked[1]) if done and asked else None
     if asked:good=result is not None
     diagnostic("instant_chain",stage="calculated" if asked else "written",verified=bool(good))
@@ -2522,7 +2559,7 @@ def instant_row(source,emit,read,found=None,pick=None,ran=None):
     if plans[0][1]["kind"]=="address":
         if not instant_command(dict(source,_instant_plan=dict(plans[0][1])),quiet,read):return leave("open")
         handle=(program_in_use(source) or {}).get("window_handle")
-        if not handle or said[-1:]==[("answer",tr("instant.unchanged",source["goal"]))]:return leave("open")
+        if not handle or (source.get("_instant_told") or {}).get("outcome")=="unchanged":return leave("open")
         done.append(dict(action="app_open_url",window_title_after=win32gui.GetWindowText(handle)[:120],note="Yak opened this website for the step: "+plans[0][0]));rest=plans[1:]
     elif plans[0][1].get("window") and win32gui.IsWindow(plans[0][1]["window"]):
         handle=plans[0][1]["window"]
@@ -2546,7 +2583,7 @@ def instant_row(source,emit,read,found=None,pick=None,ran=None):
     if not quiet_mode(source) and (win32gui.IsIconic(handle) or win32gui.GetForegroundWindow()!=handle):
         try:present_user_window(handle,host.window_identity(handle))
         except Exception:check_cancellation();return leave("window")
-    rest=list(rest);number=0
+    rest=list(rest);number=0;pressed=False
     while number<len(rest):
         step,plan=rest[number];told=plan["told"]=[]
         until=time.monotonic()+(8 if plans[0][1]["kind"]=="address" else 1.5 if pick else 3);pid=win32process.GetWindowThreadProcessId(handle)[1];fine=False;instead=None
@@ -2554,9 +2591,11 @@ def instant_row(source,emit,read,found=None,pick=None,ran=None):
             check_cancellation();said.clear()
             if plan["kind"]=="pick":instead=pick(handle,plan,ran);break
             # What an earlier press brings may need a moment to appear. As long as the answer is no, nothing was sent.
-            if instant_command(dict(source,goal=step,externalWindow=handle,externalPid=pid,_instant_plan=dict(plan)),quiet,read):
-                fine=said[-1:]==[("answer",tr("instant.done",step))] or plan.get("goto") and said[-1:]==[("answer",tr("instant.unchanged",step))] or plan["kind"] in ("place","entry") and said[-1:]!=[("answer",tr("instant.unchanged",step))] and said[-1:] and said[-1][0]=="answer"
-                done.append(dict(action="control_action",window_title_after=win32gui.GetWindowText(handle)[:120] if win32gui.IsWindow(handle) else "",note=("Yak did this step: " if fine else "Yak sent this step, but saw no change in the window: ")+step));break
+            outcome={}
+            if instant_command(dict(source,_instant_told=outcome,goal=step,externalWindow=handle,externalPid=pid,_instant_plan=dict(plan)),quiet,read):
+                outcome=outcome.get("outcome");pressed=pressed or outcome=="pressed"
+                fine=outcome in ("done","pressed") or bool(plan.get("goto")) and outcome=="unchanged"
+                done.append(dict(action="control_action",window_title_after=win32gui.GetWindowText(handle)[:120] if win32gui.IsWindow(handle) else "",note=("Yak pressed this; what it led to is not proven: " if outcome=="pressed" else "Yak did this step: " if fine else "Yak sent this step, but saw no change in the window: ")+step));break
             if pick and "no_switch" in told:
                 # A menu cannot stand on or off: it is opened, and the switch is looked for in it.
                 bare={k:v for k,v in plan.items() if k not in ("state","also","told")};more=plan.get("also") or []
@@ -2584,7 +2623,7 @@ def instant_row(source,emit,read,found=None,pick=None,ran=None):
     if question:
         source.update(externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1]);return leave("question")
     diagnostic("instant_row",stage="complete",steps=len(plans),done=len(done),verified=True,duration_ms=round((time.monotonic()-began)*1000))
-    plan_show(True);emit("answer",tr("instant.done",source["goal"]));return True
+    plan_show(True);emit("answer",tr("instant.row_pressed" if pressed else "instant.done",source["goal"]));return True
 
 def program_in_use(req):
     """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""

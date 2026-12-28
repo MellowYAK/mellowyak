@@ -395,6 +395,8 @@ he.page.open_now|הדף פתוח: {0}|הדף פתוח: {0}
 he.stop.done|נעצר. מה שכבר נעשה נשאר כמו שהוא.|נעצר. מה שכבר נעשה נשאר כמו שהוא.
 he.instant.result|{0} = {1}. קראתי את זה בחלון {2}.|{0} = {1}. קראתי את זה בחלון {2}.
 he.instant.done|בוצע: {0}|בוצע: {0}
+he.instant.pressed|לחצתי על {0}.|לחצתי על {0}.
+he.instant.row_pressed|לחצתי על הכול לפי הסדר: {0}|לחצתי על הכול לפי הסדר: {0}
 he.instant.tabs_closing|סוגר {0} טאבים|סוגר {0} טאבים
 he.instant.tabs_kept|סגרתי {0} טאבים. נשאר פתוח רק {1}.|סגרתי {0} טאבים. נשאר פתוח רק {1}.
 he.instant.tabs_left|סגרתי {0} טאבים, אבל אלה עדיין פתוחים: {1}|סגרתי {0} טאבים, אבל אלה עדיין פתוחים: {1}
@@ -464,6 +466,8 @@ instant.glide_slower|Scrolling slower.|Листаю медленнее.
 instant.glide_stopped|I stopped here.|Остановился здесь.
 instant.result|{0} = {1}. I read it in {2}.|{0} = {1}. Я прочитал это в {2}.
 instant.done|Done: {0}|Готово: {0}
+instant.pressed|I pressed {0}.|Нажато: {0}.
+instant.row_pressed|I pressed everything in order: {0}|Всё нажато по порядку: {0}
 instant.chosen|Chosen: {0}|Выбрано: {0}
 instant.tabs_closing|Closing {0} tabs|Закрываю вкладки: {0}
 instant.tabs_kept|I closed {0} tabs. Only {1} is still open.|Закрыто вкладок: {0}. Открыта только {1}.

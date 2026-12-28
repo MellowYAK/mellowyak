@@ -4782,3 +4782,14 @@ Date: 2026-12-28. Source before: alpha.638 (e1e5103). Files: runtime_yak.py.
 - Alpha.638 physical verification: English, Hebrew and Russian checkbox commands and a repeated request gave the correct final states without a model. Two button tests no longer triggered the overlay but did not reach the button either. Next check both hit counts on the running build. Acceptance pending.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.640 Done only with a proof
+
+Date: 2026-12-28. Source before: alpha.639 (bda462c). Files: runtime_yak.py, expert_plan.py, languages.txt.
+
+- Step P1 of the plan in the private work log. A press on a named button is told as done only with a proof: the state that Windows tells, or a window of that program that opened or closed. When only the picture changed, Yak says that he pressed it and claims nothing more. A button that did nothing beside a moving advertisement had been reported as done.
+- Parts of a window that moved already before the action no longer count as its effect, also for scrolling, writing and keys.
+- The outcome of a quick command goes to rows of steps and to the plans of the experts as data. It had been read back from translated sentences.
+- A check box that the program sets back at once is no longer told as set: the state is read again for a third of a second.
+
+STATUS: built. The result in the real Yak follows.

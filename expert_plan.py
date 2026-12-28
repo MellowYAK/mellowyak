@@ -391,7 +391,7 @@ class Runner:
         until=time.monotonic()+seconds;where={}
         if self.handle and win32gui.IsWindow(self.handle):where=dict(externalWindow=self.handle,externalPid=win32process.GetWindowThreadProcessId(self.handle)[1])
         while True:
-            rt.check_cancellation();self.said.clear();source=dict(self.source,goal=text,_instant_plan=dict(plan),**where)
+            rt.check_cancellation();self.said.clear();source=dict(self.source,goal=text,_instant_plan=dict(plan),_instant_told={},**where)
             # What an earlier step sent says nothing about this one: one that sent nothing may look again.
             source.pop("_physical_input_started",None)
             if rt.instant_command(source,self.quiet,self.read):break
@@ -399,7 +399,7 @@ class Runner:
             if time.monotonic()>=until:return False
             time.sleep(.15)
         last=self.said[-1] if self.said else ("","")
-        if last[0]!="answer" or last[1] in (rt.tr("instant.unchanged",text),rt.tr("instant.unknown",text)):raise Stop("effect",True)
+        if last[0]!="answer" or source["_instant_told"].get("outcome") in ("unchanged","unknown"):raise Stop("effect",True)
         return True
 
     def work_window(self):
