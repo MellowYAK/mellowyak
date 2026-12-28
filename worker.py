@@ -7680,7 +7680,7 @@ def run(req):
                 if rt.turn_facts()["instant"] is False and rt.brain_learning():rating_ends(req,began)
                 return
             try:
-                if rt.google_go(req,emit,read):return
+                if rt.chatgpt_window(req,emit) or rt.google_go(req,emit,read):return
                 rt.google_first(req,emit)
             except InterruptedError:raise
             except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__)

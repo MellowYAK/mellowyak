@@ -4239,3 +4239,11 @@ Date: 2026-12-28. Source before: alpha.578 (2f5e159). Files: runtime_yak.py, lan
 - When Google shows a check page or a limit, Yak leaves it alone for half an hour. Nothing is done to get around it.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.580 Ask ChatGPT in a private window
+
+Date: 2026-12-28. Source before: alpha.579 (21980bb). Files: runtime_yak.py, worker.py, languages.txt, words.json.
+
+- "Ask ChatGPT ..." opens the question there in a private window, without an account, and the window stays for the person. Yak does not collect the answer by itself: the terms of that service do not allow a program to do so.
+
+STATUS: built. The result in the real Yak follows.
