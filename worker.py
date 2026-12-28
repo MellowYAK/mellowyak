@@ -3042,6 +3042,8 @@ def direct_closure_completion(req,closure_checks,observations):
     if whole and not rt.more_than_one_step(req) and not any(w["program"].casefold()==whole[0].casefold() for w in rt.everything_open(req)):
         # All windows of this program were closed together, and Windows shows none of them any more. A program such as the file manager runs on without windows.
         return dict(text=rt.tr("agent.closed_all",whole[1]),status="complete",evidence=ids,verification=dict(observation=ids[-1],typed_proof="window_absence"))
+    # Each window of some programs is a process of its own. The end of one says nothing about the others, so the model decides.
+    if req.get("_program_left"):return None
     # A program left without windows may or may not be what the user asked for.
     # With other windows still open, the closed one may have been only a dialog of that program.
     if state.get("process_state")=="alive":return None

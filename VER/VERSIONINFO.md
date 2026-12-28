@@ -4421,3 +4421,14 @@ Date: 2026-12-28. Source before: alpha.503 (d40d4fb). Files: `Small.cs`, `Compan
 - When all windows of a program were closed together and Windows shows none of them any more, the task ends at once without asking the model again. A window that stays open names the taskbar menu as a second way.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.505 Closing all windows closes all of them
+
+Date: 2026-12-28. Source before: alpha.504 (see git). Files: `runtime_yak.py`, `worker.py`.
+
+- In the real test of 504 the owner saw that Yak said "closed" while two of three windows were open. The model had asked for all of them at once, but the window list was not known to the tools yet, so the call was replaced and its wish was lost. Then the end of one process passed for the end of the program. The windows that go with a request are now known to the tools, the wish is kept, and a task never ends by itself while the program still has windows.
+- The buttons "Did it work?" come after everything that Yak did, also when no way of doing it was learned.
+- While the model thinks, the pointer already sets out for the button of the named program on the taskbar, also when its windows are minimized. It never presses there.
+- Scrolling alone was measured on two pages: even, and faster and stop act at once. It no longer gives up before the page has moved.
+
+STATUS: built. The result in the real Yak follows.

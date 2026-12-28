@@ -1024,6 +1024,7 @@ def others_of_program(req,program,close):
         out["also_closed"]=[w["title"] for w in asked if not win32gui.IsWindow(w["handle"])];rest=left()
         diagnostic("program_windows_closed",asked=len(asked),closed=len(out["also_closed"]),left=len(rest))
         if not rest:req["_program_closed"]=(program,1+len(out["also_closed"]))
+    req["_program_left"]=len(rest)
     out["still_open_of_this_program"]=[dict(title=w["title"],handle=w["handle"],pid=w["pid"]) for w in rest]
     if close and rest:out["another_way"]="A window that stays open may ask something: read its question first. If it asks nothing, the button of this program on the taskbar has Close all windows in its menu of the right mouse button."
     return out
@@ -2186,7 +2187,8 @@ def confidence(ok,fail,elsewhere=False):
 def keep_task_result(req,kind,reason,started):
     """Keep what a finished task did, without typed text or addresses, so that the person can say whether it worked."""
     program=req.get("_method_program") or "";steps=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
-    if not memory_enabled(req) or not program or not steps:return False
+    # The person can judge everything that Yak did, also when no way of doing it was learned.
+    if not memory_enabled(req) or not (steps or req.get("_steps_done") or req.get("_closed_window_bindings") or req.get("_desktop_last_action")):return False
     with db() as c:
         c.execute("INSERT OR REPLACE INTO task_results(turn,conversation,program,title,steps,result,reason,calls,duration_ms,method,counted,stamp,rules) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (task_id,conversation_id(req),program,method_title(req) or "",json.dumps(steps),kind,str(reason or "")[:60],int((req.get("_planner") or {}).get("calls",0)),
@@ -5971,8 +5973,10 @@ def goal_context(req):
             if largest:current["largest_on_this_page"]=dict(links=largest,note="By the room they take on the screen. The main story, headline or offer of a page is the largest one, not the first in the list and not a line of short news at the top. An advertisement can be large too: judge by its words.")
         packet["program_in_use"]=with_window_target(req,current)
         req["_in_use_window"]=current["window_handle"]
-        if not current["minimized"]:glide_to_named_control(req,current["window_handle"])
+        glide_to_named_control(req,None if current["minimized"] else current["window_handle"])
+    else:glide_to_named_control(req,None)
     opened=everything_open(req)
+    for w in opened:with_window_target(req,dict(window_handle=w["handle"])) # The tools accept these windows without another list.
     if opened:packet["everything_open_now"]=dict(windows=opened,note="From the front one backwards, read this moment: do not call list_windows for it. window_close and window_focus take handle, pid and the whole title from here. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again. When a word of the person, such as mail, can mean a program in this list and also a page or a part of the window in use, decide by what they say and by what was just done together: 'the mail program' or 'on my computer' means the program; 'leave the mail' right after you both went to a mail page means that page. If both still fit equally and the step closes or changes something, ask one short question that names both. Once it is clear which one they mean by a word, keep that in learned.")
     seen=looking_at(req)
     if seen and (not current or seen["window_handle"]!=current["window_handle"]):
@@ -10765,7 +10769,7 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
     glide_stop();state=dict(handle=handle,direction=direction,speed=speed,stop=threading.Event(),moved=threading.Event(),failed=threading.Event(),end=False);_glide=state
     def run():
         import comtypes,ctypes,win32gui,win32process
-        comtypes.CoInitialize();sign={}
+        comtypes.CoInitialize();sign={};away=0
         try:
             from pywinauto.uia_element_info import UIAElementInfo
             from pywinauto.controls.uiawrapper import UIAWrapper
@@ -10789,7 +10793,7 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
                 moment=time.monotonic();gone=min(.2,moment-last);last=moment
                 if moment-began>1200 or not win32gui.IsWindow(handle) or win32gui.IsIconic(handle):break
                 front=win32gui.GetForegroundWindow();owner=win32process.GetWindowThreadProcessId(front)[1] if front else 0
-                away=away+gone if owner not in (pid,host_pid,0) else 0
+                away=away+gone if state["moved"].is_set() and owner not in (pid,host_pid,0) else 0
                 # Escape, a click in the window, or work in another program ends it, as it does for a person who scrolls.
                 if away>2 or key(27)&0x8000 or front==handle and key(1)&0x8000 and win32gui.GetAncestor(win32gui.WindowFromPoint(win32gui.GetCursorPos()),2)==handle:break
                 # A page that loads more while it is read gets longer, and the same percentage is then another place.
@@ -10815,6 +10819,7 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
             for one in sign.values():
                 if one:kernel.CloseHandle(one)
             if not state["moved"].is_set():state["failed"].set()
+            diagnostic("glide_ended",moved=state["moved"].is_set(),end=state["end"],away=round(away,1),speed=state["speed"])
             comtypes.CoUninitialize()
     state["thread"]=threading.Thread(target=run,daemon=True);state["thread"].start();until=time.monotonic()+3.5
     while time.monotonic()<until and not state["moved"].is_set() and not state["failed"].is_set():
@@ -15142,7 +15147,7 @@ def canonical_observed_window(args,req,validate_title=False):
         host.check_identity(binding)
         title=win32gui.GetWindowText(hwnd)
         if title==record["title"] and (not validate_title or "title" not in args or args["title"]==title):
-            return dict(handle=hwnd,pid=pid,title=title)
+            return dict(handle=hwnd,pid=pid,title=title,**({"all_of_program":True} if args.get("all_of_program") is True else {}))
     raise NativeActionRejected("identity_mismatch")
 
 
@@ -20191,7 +20196,7 @@ def glide_early(req,find,handle,short=0):
             menu=win32gui.FindWindow("#32768",None)
             if menu and win32gui.IsWindowVisible(menu):return
             root=win32gui.GetAncestor(win32gui.WindowFromPoint(end),2)
-            if root!=handle and win32gui.GetAncestor(root,3)!=win32gui.GetAncestor(handle,3):return
+            if win32gui.GetClassName(root)!="Shell_TrayWnd" and root!=handle and (not handle or win32gui.GetAncestor(root,3)!=win32gui.GetAncestor(handle,3)):return
             if not _physical_input_lock.acquire(blocking=False):return
             try:
                 last=start;first=time.monotonic();duration=min(.45,max(.16,distance*.0006))*100/click_settings()["speed"]
@@ -20247,6 +20252,26 @@ def glide_to_action(name,args,req):
         short=60
     glide_early(req,lambda:point,record["binding"][0],short)
 
+def taskbar_place(uia,goal):
+    """Where the taskbar shows the program that the request names, also when its windows are minimized."""
+    import re,win32gui
+    bar=win32gui.FindWindow("Shell_TrayWnd",None)
+    if not bar:return None
+    names=set()
+    for table in INSTANT_WORDS.values():
+        for alias,name in table["apps"].items():
+            alias=alias.casefold()
+            if any(f" {p}{alias} " in goal for p in ("",*spoken("named_open_window"))):names.add(name.casefold())
+    found=uia.ElementFromHandle(bar).FindAll(4,uia.CreatePropertyCondition(30003,50000));best=None
+    for i in range(min(found.Length,60)):
+        row=found.GetElement(i);ident=str(row.CurrentAutomationId or "")
+        if not ident.startswith("Appid:"):continue
+        title=" ".join(re.findall(r"\w+",str(row.CurrentName or "").split(" - ")[0].casefold()));title=title.removesuffix(" pinned")
+        if len(title)<3 or f" {title} " not in goal and not any(x and (x in title or x in ident.casefold()) for x in names) or best and len(best[0])>=len(title):continue
+        box=row.CurrentBoundingRectangle
+        if box.right>box.left and box.bottom>box.top:best=(title,((box.left+box.right)//2,(box.top+box.bottom)//2))
+    return best[1] if best else None
+
 def glide_to_named_control(req,handle):
     """While the model still thinks: when the request names a button or menu that is visible now, the pointer sets out for it."""
     import re
@@ -20263,12 +20288,12 @@ def glide_to_named_control(req,handle):
                 one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
             wanted=uia.CreateAndCondition(wanted,uia.CreatePropertyCondition(30022,False))
             best=None
-            for row in find_shown(uia,handle,wanted,cache)[:250]:
+            for row in find_shown(uia,handle,wanted,cache)[:250] if handle else ():
                 label=" ".join(re.findall(r"\w+",str(row.CachedName or "").split("\t")[0].casefold()))
                 if len(label)<3 or f" {label} " not in goal or best and len(best[0])>=len(label):continue
                 box=row.CachedBoundingRectangle
                 if box.right>box.left and box.bottom>box.top:best=(label,((box.left+box.right)//2,(box.top+box.bottom)//2))
-            return best[1] if best else None
+            return best[1] if best else taskbar_place(uia,goal)
         finally:comtypes.CoUninitialize()
     glide_early(req,find,handle)
 
