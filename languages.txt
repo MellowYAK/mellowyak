@@ -3748,3 +3748,7 @@ war.expert_show_switch|Show the expert's window: see the conversation with Googl
 war.expert_show_help|The conversation that Yak holds with the expert stands on the right half of the screen: every question, picture and answer. You can write in it yourself.|Разговор Yak с экспертом стоит на правой половине экрана: каждый вопрос, картинка и ответ. Вы можете писать в нём сами.
 he.war.expert_show_switch|להראות את חלון המומחה: לראות את השיחה עם Google ולכתוב בה|להראות את חלון המומחה: לראות את השיחה עם Google ולכתוב בה
 he.war.expert_show_help|השיחה שיאק מנהל עם המומחה עומדת בחצי הימני של המסך: כל שאלה, תמונה ותשובה. אפשר גם לכתוב בה בעצמך.|השיחה שיאק מנהל עם המומחה עומדת בחצי הימני של המסך: כל שאלה, תמונה ותשובה. אפשר גם לכתוב בה בעצמך.
+seen.shots_switch|Frames also in screenshots|Рамки видны и на снимках экрана
+seen.shots_help|The frames and the War Room panel appear in a screenshot too, so that you can send it on, for example to an expert. Pictures that Yak takes for himself then show them as well.|Рамки и панель штаба видны и на снимке экрана, чтобы его можно было отправить, например эксперту. Тогда они видны и на снимках, которые Yak делает для себя.
+he.seen.shots_switch|המסגרות גם בצילומי מסך|המסגרות גם בצילומי מסך
+he.seen.shots_help|המסגרות ולוח חדר המלחמה מופיעים גם בצילום מסך, כדי שאפשר יהיה לשלוח אותו הלאה, למשל למומחה. אז הם מופיעים גם בתמונות שיאק מצלם לעצמו.|המסגרות ולוח חדר המלחמה מופיעים גם בצילום מסך, כדי שאפשר יהיה לשלוח אותו הלאה, למשל למומחה. אז הם מופיעים גם בתמונות שיאק מצלם לעצמו.

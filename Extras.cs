@@ -79,6 +79,8 @@ sealed partial class Yak {
     // How Yak sees: a frame around every element that Yak finds, with its id, its kind and its name. It takes no clicks and is left out of the pictures that Yak takes.
     System.Windows.Window seenWindow;System.Windows.Controls.Canvas seenCanvas,liveCanvas;System.Windows.Threading.DispatcherTimer seenTimer;System.Diagnostics.Process seenWatch;
     bool SeenOn(){return !System.IO.File.Exists(System.IO.Path.Combine(home,"show-seen-off.flag"));} // On until the person turns it off.
+    bool SeenInShots(){return System.IO.File.Exists(System.IO.Path.Combine(home,"seen-in-shots.flag"));} // The person wants to capture the frames, for example to send them on.
+    IntPtr seenHandle;
     bool PlanOn(){return !System.IO.File.Exists(System.IO.Path.Combine(home,"show-plan-off.flag"));}
     void ShowSeen(string text){ShowSeen(text,false);}
     /// <summary>live: what the reader of all open windows found now. Otherwise: what Yak found while working, with the ids he uses, for 30 s.</summary>
@@ -94,13 +96,14 @@ sealed partial class Yak {
                     ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,ResizeMode=System.Windows.ResizeMode.NoResize,Content=layers};
                 var handle=new System.Windows.Interop.WindowInteropHelper(made).EnsureHandle();
                 SetWindowStyleBits(handle,-20,WindowStyleBits(handle,-20)|0x20|0x80|0x8000000);
-                if(!SetWindowDisplayAffinity(handle,0x11)){made.Close();return;}
-                seenWindow=made;
+                if(!SetWindowDisplayAffinity(handle,SeenInShots()?0u:0x11u)){made.Close();return;}
+                seenWindow=made;seenHandle=handle;
                 seenTimer=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromSeconds(30)};
                 seenTimer.Tick+=delegate {seenTimer.Stop();seenCanvas.Children.Clear();if(seenWatch==null)seenWindow.Hide();};
                 Closed+=delegate {StopSeenWatch();seenWindow.Close();};
             }
             seenWindow.Left=SystemParameters.VirtualScreenLeft;seenWindow.Top=SystemParameters.VirtualScreenTop;seenWindow.Width=SystemParameters.VirtualScreenWidth;seenWindow.Height=SystemParameters.VirtualScreenHeight;
+            SetWindowDisplayAffinity(seenHandle,SeenInShots()?0u:0x11u); // The switch takes effect at once.
             var canvas=live?liveCanvas:seenCanvas;canvas.Visibility=Visibility.Visible;
             canvas.Children.Clear();var units=Units();double ox=SystemParameters.VirtualScreenLeft,oy=SystemParameters.VirtualScreenTop;
             var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?150:220),0x4F,0xC3,0xF7)); // Calm sky blue: seen at once, easy on the eyes.

@@ -476,7 +476,7 @@ sealed partial class Yak : Window {
         Bundle(personalityGroup,"group.mouse",followCursor,turnHead,curiousFace,wakeOnClick);
         Bundle(extraGroup,"group.how",Note("group.how_help"));
         // Two views for whoever checks how Yak works, each on its own: what he sees, and how he follows the steps of the expert.
-        Bundle(skillsGroup,"war.group",showSeen,Note("seen.help"),showPlan,Note("war.help"),planPause,Note("war.pause_help"),expertShow,Note("war.expert_show_help"));
+        Bundle(skillsGroup,"war.group",showSeen,Note("seen.help"),seenShots,Note("seen.shots_help"),showPlan,Note("war.help"),planPause,Note("war.pause_help"),expertShow,Note("war.expert_show_help"));
         var testRow=Row();Add(testRow,L("group.test_open"),ShowClickLab);
         Bundle(extraGroup,"group.help",testRow,Find(extraGroup,"ready.check"),Find(extraGroup,"diag.support"),Find(extraGroup,"diag.folder"),diagnosticCapture);
         var costsGroup=new StackPanel();costsGroup.Children.Add(costsBody);foreach(var moved in new[]{Find(extraGroup,"timing.open")})if(moved!=null){extraGroup.Children.Remove(moved);costsGroup.Children.Add(moved);}

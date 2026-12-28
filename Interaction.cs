@@ -214,7 +214,7 @@ sealed partial class Yak {
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly CheckBox visualAssist=Option("visual.assist");
     readonly CheckBox readyModel=Option("load.ready");
-    readonly CheckBox askGoogle=Option("google.switch"),googleFirst=Option("google.first"),googleSees=Option("google.sees"),closePopups=Option("popups.switch"),showSeen=Option("seen.switch"),showPlan=Option("war.switch"),planPause=Option("war.pause_switch"),expertShow=Option("war.expert_show_switch");
+    readonly CheckBox askGoogle=Option("google.switch"),googleFirst=Option("google.first"),googleSees=Option("google.sees"),closePopups=Option("popups.switch"),showSeen=Option("seen.switch"),showPlan=Option("war.switch"),planPause=Option("war.pause_switch"),expertShow=Option("war.expert_show_switch"),seenShots=Option("seen.shots_switch");
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
     readonly CheckBox desktopInput=Option("mode.control");
     readonly CheckBox developerMode=new Tick {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
@@ -416,6 +416,9 @@ sealed partial class Yak {
         var pauseOff=System.IO.Path.Combine(home,"plan-pause-off.flag");
         planPause.IsChecked=!System.IO.File.Exists(pauseOff);planPause.ToolTip=L("war.pause_help");
         planPause.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(planPause.IsChecked==true)System.IO.File.Delete(pauseOff);else System.IO.File.WriteAllText(pauseOff,"1");}catch(Exception){planPause.IsChecked=!System.IO.File.Exists(pauseOff);status.Text=L("ui.cannot_save_preferences");}};
+        var shotsOn=System.IO.Path.Combine(home,"seen-in-shots.flag");
+        seenShots.IsChecked=System.IO.File.Exists(shotsOn);seenShots.ToolTip=L("seen.shots_help");
+        seenShots.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(seenShots.IsChecked==true)System.IO.File.WriteAllText(shotsOn,"1");else System.IO.File.Delete(shotsOn);}catch(Exception){seenShots.IsChecked=System.IO.File.Exists(shotsOn);status.Text=L("ui.cannot_save_preferences");}};
         var expertOn=System.IO.Path.Combine(home,"expert-show.flag");
         expertShow.IsChecked=System.IO.File.Exists(expertOn);expertShow.ToolTip=L("war.expert_show_help");
         expertShow.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(expertShow.IsChecked==true)System.IO.File.WriteAllText(expertOn,"1");else System.IO.File.Delete(expertOn);}catch(Exception){expertShow.IsChecked=System.IO.File.Exists(expertOn);status.Text=L("ui.cannot_save_preferences");}};

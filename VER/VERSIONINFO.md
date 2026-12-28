@@ -6209,3 +6209,13 @@ Date: 2026-12-28. Source before: alpha.678 (a54558a). Files: Extras.cs, Interact
 - Developer switch Frames also in screenshots (`seen-in-shots.flag`, turned on now): the frames and the War Room panel are no longer excluded from capture; the switch takes effect at the next drawing. Yak's own pictures then show them as well.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.680 Frames also in screenshots (the change itself)
+
+Date: 2026-12-28. Source before: alpha.679 (902ade1). Files: Extras.cs, Interaction.cs, Companion.cs, languages.txt.
+
+- Owner: on a screenshot the frames vanish, and he wants them in it to send it to Google. The overlay was excluded from capture on purpose (display affinity), so Yak's own pictures stay clean.
+- Developer switch Frames also in screenshots (`seen-in-shots.flag`, turned on now): the frames and the War Room panel are no longer excluded from capture; the switch takes effect at the next drawing. Yak's own pictures then show them as well.
+- 679 was built without this change (the edit script stopped on mixed line endings in Extras.cs); 680 holds it, with Extras.cs back to CRLF throughout.
+
+STATUS: built. The result in the real Yak follows.
