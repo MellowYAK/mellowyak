@@ -5151,3 +5151,13 @@ Date: 2026-12-28. Source before: alpha.676 (32ed5d6). Files: runtime_yak.py.
 - The guard is gone; the empty answer is taken only as the whole object {"steps":[]} (other forms in the same conversation have more fields), and our questions never hold it.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.678 Expert window on screen, numbering per request
+
+Date: 2026-12-28. Source before: alpha.677 (b5f522a). Files: runtime_yak.py, Interaction.cs, Companion.cs, languages.txt.
+
+- My own run on 677 ("search Yad2 for a Mazda 3 from 2018 to 2020"): the step-by-step talk worked: 7 questions in one Google conversation, Yak ran the steps himself after each answer (rounds of 1, 5, 2, ... steps; some steps were not found by name and the expert was asked again); after six rounds the model went on. The owner stopped the test to look at the expert conversation himself.
+- Developer switch Show the expert's window (`expert-show.flag`, turned on now): the expert's browser stands on the right half of the screen instead of outside it, so the person sees every question, picture and answer and can write in it. The kept window of this session was moved onto the screen.
+- Owner: the question numbering starts again for every request: "Request N, question 1, 2, ..."; the request number is counted on the page itself.
+
+STATUS: built. The result in the real Yak follows.

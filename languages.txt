@@ -3744,3 +3744,7 @@ war.asking_again|A step did not work: asking the expert again with the page as i
 he.war.asking_again|צעד לא הצליח: שואל שוב את המומחה עם הדף כמו שהוא עכשיו…|צעד לא הצליח: שואל שוב את המומחה עם הדף כמו שהוא עכשיו…
 war.asking_now|Done. Showing the expert the page now: is anything still missing?|Готово. Показываю эксперту страницу: что-то ещё осталось?
 he.war.asking_now|בוצע. מראה למומחה את הדף עכשיו: חסר עוד משהו?|בוצע. מראה למומחה את הדף עכשיו: חסר עוד משהו?
+war.expert_show_switch|Show the expert's window: see the conversation with Google and write in it|Показывать окно эксперта: видеть разговор с Google и писать в нём
+war.expert_show_help|The conversation that Yak holds with the expert stands on the right half of the screen: every question, picture and answer. You can write in it yourself.|Разговор Yak с экспертом стоит на правой половине экрана: каждый вопрос, картинка и ответ. Вы можете писать в нём сами.
+he.war.expert_show_switch|להראות את חלון המומחה: לראות את השיחה עם Google ולכתוב בה|להראות את חלון המומחה: לראות את השיחה עם Google ולכתוב בה
+he.war.expert_show_help|השיחה שיאק מנהל עם המומחה עומדת בחצי הימני של המסך: כל שאלה, תמונה ותשובה. אפשר גם לכתוב בה בעצמך.|השיחה שיאק מנהל עם המומחה עומדת בחצי הימני של המסך: כל שאלה, תמונה ותשובה. אפשר גם לכתוב בה בעצמך.
