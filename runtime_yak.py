@@ -1634,7 +1634,10 @@ def instant_command(source,emit,read):
                 handle=fits[0];source=dict(source,externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1])
                 if not quiet_mode(req) and not win32gui.IsIconic(handle):present_user_window(handle,host.window_identity(handle))
         if kind=="glide" and not plan.get("app"):
-            better=window_to_scroll(handle,plan["direction"],source.get("host"))
+            ended=[];better=window_to_scroll(handle,plan["direction"],source.get("host"),ended)
+            if not better and ended:
+                diagnostic("instant_command",kind="glide_at_end",verified=True)
+                emit("answer",tr("instant.at_end" if plan["direction"]>0 else "instant.at_start"));return True
             if better and better!=handle:
                 handle=better;source=dict(source,externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1])
                 if win32gui.IsIconic(handle):present_user_window(handle,host.window_identity(handle))
@@ -10793,16 +10796,19 @@ def glide_place(hwnd,wait=1.5):
         if best or time.monotonic()>until:return best
         time.sleep(.1)
 
-def window_to_scroll(handle,direction,host_pid=None):
+def window_to_scroll(handle,direction,host_pid=None,ended=None):
     """The window that a plain "scroll" can mean: the one in use when it can still move that way, otherwise the nearest one below it that can.
     A chat that stands at its end, or a small message, is not what the person wants to see move. A minimized browser counts last."""
     import win32gui,win32process
+    ended=[] if ended is None else ended # Windows that can move, but stand at that end already.
     def able(hwnd,wait):
         try:
             best=glide_place(hwnd,wait)
             if not best:return None
             now,view=best[1].GetCurrentPropertyValue(30055),best[1].GetCurrentPropertyValue(30056)
-            return 0<=now and 0<view<100 and (now<99.5 if direction>0 else now>.5)
+            if now<0 or not 0<view<98:return False # What is hidden is less than a line or two.
+            if (now<99.5 if direction>0 else now>.5):return True
+            ended.append(hwnd);return False
         except Exception:check_cancellation();return False
     if handle and win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle) and not win32gui.IsIconic(handle) and able(handle,.8):return handle
     shown,folded=[],[]

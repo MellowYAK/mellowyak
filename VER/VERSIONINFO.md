@@ -4502,3 +4502,12 @@ Date: 2026-12-28. Source before: alpha.510 (babffaf). Files: `Companion.cs`, `Sm
 - While a page moves, the strip beside Yak now has Slower, Faster, Stop and Talk. A steering word that was spoken is sent at once, also when speech is otherwise reviewed first.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.512 The end of a page is told
+
+Date: 2026-12-28. Source before: alpha.511 (106dbdf). Files: `runtime_yak.py`, `languages.txt`.
+
+- Result of 511 in the real Yak: "scroll" went to another program whose window is only half a percent longer than its place, while the page of the browser stood at its end. Nothing moved.
+- A window that has almost nothing hidden no longer counts as one that scrolls. When every window that could move already stands at that end, this is said at once instead of asking the model.
+
+STATUS: built. The result in the real Yak follows.

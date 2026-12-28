@@ -177,6 +177,8 @@ he.small.scroll_over|הגלילה כבר הסתיימה. אפשר לומר "תג
 he.small.open|לפתוח את השיחה המלאה|לפתוח את השיחה המלאה
 he.small.scrolling|אני גולל|אני גולל
 he.small.replaced|עצרתי ועובר לבקשה החדשה.|עצרתי ועובר לבקשה החדשה.
+he.instant.at_end|הדף כבר בסופו. אפשר לומר "תגלול למעלה" כדי לחזור.|הדף כבר בסופו. אפשר לומר "תגלול למעלה" כדי לחזור.
+he.instant.at_start|הדף כבר בתחילתו. אפשר לומר "תגלול" כדי לרדת.|הדף כבר בתחילתו. אפשר לומר "תגלול" כדי לרדת.
 he.instant.glide|אני גולל. אפשר להגיד: יותר מהר, יותר לאט, או תעצור.|אני גולל. אפשר להגיד: יותר מהר, יותר לאט, או תעצור.
 he.instant.glide_faster|גולל מהר יותר.|גולל מהר יותר.
 he.instant.glide_slower|גולל לאט יותר.|גולל לאט יותר.
@@ -235,6 +237,8 @@ fun.laptop|One moment, checking on my own computer|Секунду, смотрю 
 fun.knock_laptop|Come on, computer, wake up!|Ну же, компьютер, проснись!
 fun.magnifier|Reading it closely|Читаю внимательно
 fun.fix_glasses|Wait, my glasses slipped|Подождите, очки сползли
+instant.at_end|The page is already at its end. Say "scroll up" to go back.|Страница уже в самом конце. Скажите «прокрути вверх», чтобы вернуться.
+instant.at_start|The page is already at its beginning. Say "scroll" to go down.|Страница уже в самом начале. Скажите «прокрути», чтобы идти вниз.
 instant.glide|I am scrolling. You can say faster, slower or stop.|Листаю. Можно сказать: быстрее, медленнее или стоп.
 instant.glide_faster|Scrolling faster.|Листаю быстрее.
 instant.glide_slower|Scrolling slower.|Листаю медленнее.
