@@ -78,6 +78,8 @@ sealed partial class Yak {
                 foreach(var words in new[]{phrase}.Concat(near)){
                     var call=new GrammarBuilder {Culture=info.Culture};call.Append(words);made.LoadGrammar(new Grammar(call){Name=words});
                 }
+                // Without a place for everything else, any sound in the room is taken for the call, and sure of it. Other speech goes there and is dropped.
+                try{made.LoadGrammar(new DictationGrammar(){Name="other speech"});}catch(Exception){}
                 return made;
             }catch(Exception){if(made!=null)made.Dispose();}
         }

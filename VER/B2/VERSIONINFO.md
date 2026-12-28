@@ -4862,4 +4862,13 @@ Date: 2026-12-28. Source before: alpha.647 (86665be). Files: Wake.cs, runtime_ya
 - "Hey Yak" is no longer heard in other sounds of the room. The recogniser knew only the call, so any speech was taken for it with a confidence of 0.9, and Yak recorded and sent what the room said while nobody was at the computer. Other speech now has a place of its own and is dropped.
 - A request that says the name of a button of the program in front goes to work at once, without first asking Google and ChatGPT. That wait had taken up to 16 seconds.
 
+STATUS: built by mistake with the records only; the code change described here came in 649.
+
+### Alpha.649 Room sounds and named buttons
+
+Date: 2026-12-28. Source before: alpha.648 (411ee3c). Files: Wake.cs, runtime_yak.py.
+
+- "Hey Yak" is no longer heard in other sounds of the room. The recogniser knew only the call, so any speech was taken for it with a confidence of 0.9, and Yak recorded and sent what the room said while nobody was at the computer. Other speech now has a place of its own and is dropped.
+- A request that says the name of a button of the program in front goes to work at once, without first asking Google and ChatGPT. That wait had taken up to 16 seconds.
+
 STATUS: built. The result in the real Yak follows.

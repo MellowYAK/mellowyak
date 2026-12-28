@@ -8483,6 +8483,7 @@ def google_first(req,emit,read):
         if req.get("_steps_done"):return
         req.pop("_expert_said",None);req.pop("_web_evidence",None)
     if not experts_plan(req) or not expert_for(req,"planner"):return
+    if not experts_only(req) and names_a_button_in_front(req,goal):return # Windows names what is to be pressed. An expert would only cost time.
     goal=" ".join(re.sub(spoken("second_opinion")," ",goal,flags=re.I).split()).strip(" ,;:-")
     if no_request(goal) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
     front=next((r for r in everything_open(req) if not r.get("minimized")),None)
@@ -8517,6 +8518,19 @@ def google_first(req,emit,read):
     if 1<len(steps)<=6 and not plan_state.get("steps"):plan_state.update(asked=True,own=True,steps=[s[:120] for s in steps],at=1);plan_show()
     diagnostic("google_first",steps=len(steps),do=len(found["fields"].get("do") or []))
     return expert_row(req,emit,read)
+
+def names_a_button_in_front(req,goal):
+    """Whether the request says the name of a button of the window in front, as a whole word. Then the model sees it at once and needs no expert."""
+    import re
+    front=next((r for r in everything_open(req) if not r.get("minimized")),None)
+    if not front or is_browser(front["program"]):return False
+    try:names=press_names(front["handle"])
+    except InterruptedError:raise
+    except Exception:check_cancellation();return False
+    said={w.casefold() for w in re.findall(r"[^\W\d_]{3,}",goal)}
+    found=[n for n in names if len(n)>=3 and n.casefold() in said]
+    if found:diagnostic("button_named_in_front",count=len(found))
+    return bool(found)
 
 def page_in_front(req):
     """The website that the person looks at: (window, host). None when no browser is in front."""
