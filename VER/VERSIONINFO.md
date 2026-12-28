@@ -4895,3 +4895,19 @@ Date: 2026-12-28. Source before: alpha.548 (55dd5c4). Files: runtime_yak.py, wor
 - While somebody turns to Yak, the model on this computer already reads the screen. A request that arrived during that reading had to wait until it ended, 5.4 seconds in one test. Now the request starts at once. Actions that need no model gain the whole time; the engine still keeps what it has read for a request that needs the model.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.549, 2026-12-28
+
+- PASS on 549, "Open the calculator and calculate 18*3": "54", no model, answered 6.9 seconds after sending.
+- PASS on 549, the same with 21*3 while the model was still reading ahead: the request started 0.05 seconds after sending (5.4 before). The whole took 12.4 seconds, because two of the steps were slow at that moment; the computer had about half a gigabyte of free memory.
+- PASS on 549, the owner's own spoken request to close all calculator windows: four windows closed and counted. It took 61 seconds, 41 of them before the first step.
+
+### Alpha.550 Closing all windows of a program is one action
+
+Date: 2026-12-28. Source before: alpha.549 (b4395b1). Files: runtime_yak.py, worker.py, words.json.
+
+- "Close all windows of the calculator" is one action of Yak himself, for any program: he finds the one open program that the name means, also when the speech recognition wrote it with a small mistake or as it sounds, closes all its windows at once and says how many. The owner's own request took 61 seconds with three answers of the model on 549. Words that he does not know in the sentence, such as an exception, still go to the model.
+- Repaired: "all windows of this program" compared the name of the Windows process. All apps from the store share one process, so closing all calculators could have closed the settings or the photos as well. Now each app counts as its own program, for the model as well.
+- The log tells how much of a request the model on this computer had to read anew.
+
+STATUS: built. The result in the real Yak follows.

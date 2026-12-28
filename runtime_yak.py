@@ -856,6 +856,8 @@ def request(port, route, data=None, session=None, timeout=65, protocol="2025-06-
         obj=json.loads(res.read(8388608 if route in ("/mcp","/v1/images/generations") else 4194304))
         if model_call:
             trace("model_response",{"status":res.status,"body":obj})
+            times=obj.get("timings") if isinstance(obj,dict) else None
+            if isinstance(times,dict):diagnostic("engine_reading",new=times.get("prompt_n"),kept=times.get("cache_n"),read_ms=round(times.get("prompt_ms") or 0),wrote=times.get("predicted_n"),write_ms=round(times.get("predicted_ms") or 0))
         return obj,sid
 
 def method_words(text):
@@ -1087,11 +1089,22 @@ def more_than_one_step(req):
     said=str(req.get("goal") or "")
     return len(said.split())>14 or bool(re.search(spoken("goes_on"),said,re.I))
 
+def windows_of_program(req,key):
+    """The open windows of one program, by its program_key. Windows shows all apps from the store through one process; its name alone would mix the calculator with the settings."""
+    return [w for w in windows_by_program(req) if w["program"]==key.casefold()]
+
+def windows_by_program(req):
+    out=[]
+    for w in everything_open(req):
+        try:out.append(dict(w,program=program_key(w["handle"],w["pid"])[0]))
+        except Exception:check_cancellation();out.append(dict(w,program=w["program"].casefold()))
+    return out
+
 def others_of_program(req,program,close):
     """The other windows of the same program. When all shall close, each gets the same request as its X button, and what stays open is named."""
     import win32gui
     if not program:return {}
-    def left():return [w for w in everything_open(req) if w["program"].casefold()==program.casefold()]
+    def left():return windows_of_program(req,program)
     rest=left();out={}
     if close and rest:
         # A window that waits for the answer to a question of its own is left alone.
@@ -1143,6 +1156,14 @@ def sound_of(word):
         k=next((k for k,letters in sounds.items() if c in letters),"")
         if k and out[-1:]!=k:out+=k
     return out
+
+def program_meant(name,rows):
+    """The one open program that this whole name means, by its letters with a small mistake or by its sound. Any further word, such as an exception, means that nothing is certain."""
+    import re,difflib
+    alike={w["program"] for w in rows for n in {re.split(r" [-\u2013\u2014] ",w["title"])[-1],w["program"].rsplit(".",1)[0]} if len(n)>=5 and difflib.SequenceMatcher(None,n.casefold(),name.casefold(),False).ratio()>=.88}
+    if alike:return alike.pop() if len(alike)==1 else None
+    heard=heard_program(name,rows)
+    return heard[0] if heard and len(heard[1].split())==len(re.findall(r"[^\W_]+",name)) else None
 
 def heard_program(goal,rows):
     """The open program whose name sounds like words of the request, with those words. None when nothing is clearly alike."""
@@ -1448,6 +1469,12 @@ def instant_parse(goal):
         if bare.casefold().endswith(" "+word):bare=bare[:-len(word)].strip()
     place=instant_place(bare)
     if place:return place
+    for pattern in spoken("instant_close_all"):
+        found=re.fullmatch(pattern,bare,flags=re.I)
+        if found:
+            name=found["name"].strip(" \"'");apps={k:v for words in INSTANT_WORDS.values() for k,v in words["apps"].items()}
+            if any(name.casefold() in words["unclear"] for words in INSTANT_WORDS.values()):return None
+            return dict(kind="close_all",name=apps.get(name.casefold(),name))
     for pattern in spoken("instant_entry"):
         found=re.fullmatch(pattern,bare,flags=re.I)
         if found:return dict(kind="entry",name=found["a"].strip(" \"'"),open=found["verb"].casefold() in spoken("instant_place_opens"))
@@ -1747,6 +1774,26 @@ def instant_command(source,emit,read):
                 emit("answer",tr("instant.unchanged",source["goal"]));return True # Another try would open a second one.
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
             emit("answer",tr("instant.opened",plan["name"]));return True
+        if kind=="close_all":
+            # One look, one decision, all windows at once. The name must point to exactly one open program, written as it is or as it sounds.
+            wanted=plan["name"].casefold();rows=windows_by_program(req)
+            named={w["program"] for w in rows if w["title"].casefold()==wanted or re.search(r" [-\u2013\u2014] "+re.escape(wanted)+"$",w["title"].casefold()) or w["program"].rsplit(".",1)[0]==wanted}
+            program=named.pop() if len(named)==1 else None if named else program_meant(plan["name"],rows);mark("look")
+            group=[w for w in rows if w["program"]==program]
+            if not group:return False
+            first=next((w for w in group if not w.get("minimized")),group[0]);offset=0
+            for _ in range(8):
+                page=call("list_windows",offset=offset) if offset else call("list_windows")
+                offset=page.get("next_offset") or 0
+                if not offset or any(r.get("window_handle")==first["handle"] for r in page.get("items",[])):break
+            sent=True;result=call("window_close",handle=first["handle"],pid=first["pid"],title=win32gui.GetWindowText(first["handle"]),all_of_program=True)
+            left=windows_of_program(req,program);mark("response");good=result.get("closed") is True and not left
+            diagnostic("instant_command",kind=kind,verified=good,count=len(group),left=len(left),**times)
+            if good:emit("answer",tr("agent.closed_all",len(group)));return True
+            # What stays open perhaps asks about unsaved work. That is for the model and the person.
+            for key in ("_closed_window_bindings","_closed_titles","_close_sent"):
+                if req.get(key):source[key]=dict(req[key])
+            return False
         if kind=="close":
             wanted=plan["name"].casefold();fits=[]
             # "The window of the folder X" is the window X.
@@ -13889,7 +13936,7 @@ def system_action(key,a,req=None):
         (req or {}).setdefault("_closed_titles",{})[h]=(binding[1][0],a["title"])
         record=((req or {}).get("_exit_windows") or {}).get(h)
         retained="ineffective" in (record or {})
-        try:program=__import__("psutil").Process(binding[1][0]).name()
+        try:program=program_key(h,binding[1][0])[0]
         except Exception:program=""
         try:win32gui.PostMessage(h,16,0,0)
         except win32gui.error as exc:
