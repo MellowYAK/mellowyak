@@ -210,6 +210,7 @@ he.agent.unknown|החלון השתנה, או שלא הצלחתי לוודא שה
 he.agent.cannot_continue|לא הצלחתי לסיים. מה שהפריע: {0} בצעד האחרון לא נשלח דבר. אפשר לבקש שאנסה שוב, או לומר לי דרך אחרת.|לא הצלחתי לסיים. מה שהפריע: {0} בצעד האחרון לא נשלח דבר. אפשר לבקש שאנסה שוב, או לומר לי דרך אחרת.
 he.agent.obstacle_foreground|חלון אחר קופץ קדימה כל הזמן.|חלון אחר קופץ קדימה כל הזמן.
 he.agent.obstacle_changing|החלון משתנה כל הזמן לפני שאני מספיק לפעול.|החלון משתנה כל הזמן לפני שאני מספיק לפעול.
+he.agent.no_change|ניסיתי שלוש פעמים, אבל שום דבר בחלון לא השתנה: התוכנה לא מקבלת את הצעד הזה. עצרתי כדי לא לחזור עליו.|ניסיתי שלוש פעמים, אבל שום דבר בחלון לא השתנה: התוכנה לא מקבלת את הצעד הזה. עצרתי כדי לא לחזור עליו.
 he.agent.unverified|לא הצלחתי לוודא שזה עבד. כדאי להסתכל על החלון לפני שמבקשים שוב.|לא הצלחתי לוודא שזה עבד. כדאי להסתכל על החלון לפני שמבקשים שוב.
 he.agent.launch_ended|לא נפתח: {0}. התוכנה נסגרה מיד אחרי ההפעלה, בלי חלון.|לא נפתח: {0}. התוכנה נסגרה מיד אחרי ההפעלה, בלי חלון.
 he.agent.window_protected|{0} עדיין פתוח. התוכנה פועלת כמנהל ולא נסגרה כשביקשתי. אולי היא שואלת משהו בחלון שלה.|{0} עדיין פתוח. התוכנה פועלת כמנהל ולא נסגרה כשביקשתי. אולי היא שואלת משהו בחלון שלה.
@@ -1163,6 +1164,7 @@ agent.next|Planning the next action…|Планирую следующее де�
 agent.cannot_continue|I could not finish this. What got in the way: {0} Nothing was sent in the last step. You can ask me to try again, or tell me another way to do it.|Мне не удалось закончить. Что помешало: {0} На последнем шаге ничего не отправлено. Можно попросить меня попробовать ещё раз или предложить другой способ.
 agent.obstacle_foreground|another window keeps coming to the front.|другое окно постоянно выходит на передний план.
 agent.obstacle_changing|the window keeps changing before I can act.|окно меняется раньше, чем я успеваю действовать.
+agent.no_change|I tried three times, but nothing changed in the window: the program does not take this step. I stopped so as not to repeat it.|Я попробовал три раза, но в окне ничего не изменилось: программа не принимает этот шаг. Я остановился, чтобы не повторять его.
 agent.no_progress|Stopped: no new evidence or action limit reached. Task not confirmed complete.|Остановлено: нет новых данных или достигнут лимит. Завершение не подтверждено.
 agent.unverified|I could not make sure that this worked. Please look at the window before you ask again.|Не удалось убедиться, что всё получилось. Посмотрите на окно, прежде чем просить ещё раз.
 agent.observed_assessment|Observed result, based on the available evidence (may be uncertain).\n{0}|Наблюдаемый результат по доступным данным (возможна неопределённость).\n{0}

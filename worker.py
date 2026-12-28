@@ -6069,6 +6069,9 @@ def run_tools(req,choice):
                     return
             rt.check_cancellation()
             rt.trace("error",{"where":"tool","name":name,"type":type(exc).__name__})
+            if getattr(exc,"category","")=="no_change_after_three_inputs":
+                # Asking the model again only brings more looks and more attempts. The person hears what happened.
+                emit("answer",rt.tr("agent.no_change"),reason="execution_incomplete");return
             if (isinstance(exc,DesktopUnavailable) and str(exc)=="desktop.integrity" and
                     name in ("yak.window_close","yak.window_focus","yak.window_present","yak.application_graceful_exit")):
                 # The window was refused while it was being identified, before any request was sent.

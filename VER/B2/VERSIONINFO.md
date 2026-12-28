@@ -4879,4 +4879,12 @@ Date: 2026-12-28. Source before: alpha.649 (40a2aa2). Files: runtime_yak.py.
 
 - After three inputs in a row that left the page as it was, Yak sends no further input in the same request and says what did not take effect. In 649 a check box that its program set back at once was pressed again and again for a minute.
 
+STATUS: built and tested: presses stopped after four instead of dozens; the model still looked on for 35 s, corrected in 651.
+
+### Alpha.651 Stop after no change
+
+Date: 2026-12-28. Source before: alpha.650 (196dc6b). Files: worker.py, languages.txt.
+
+- When three inputs in a row changed nothing, the request ends at once with a plain answer. In 650 the inputs stopped, but the model went on looking for 35 seconds.
+
 STATUS: built. The result in the real Yak follows.
