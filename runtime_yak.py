@@ -6763,9 +6763,17 @@ def expert_keep(req):
         c.execute("DELETE FROM memory WHERE kind='expert' AND id NOT IN (SELECT id FROM memory WHERE kind='expert' ORDER BY updated DESC LIMIT 300)")
     diagnostic("expert_kept",repeated=bool(same))
 
+def program_browser(name,req,emit,read):
+    """Whether this name is a browser. Without an address nothing may be pressed there: the page in front is the person's own."""
+    try:return any(is_browser(Path(str(c.get("path") or "")).name) for c in json.loads(mcp(req,"call",{"name":"yak.app_find","arguments":{"name":name}},emit,read)).get("candidates") or [])
+    except InterruptedError:raise
+    except Exception:check_cancellation();return False
+
 def program_here(name,req,emit,read):
-    """Whether a program with this name can be started on this computer."""
-    try:return bool(json.loads(mcp(req,"call",{"name":"yak.app_find","arguments":{"name":name}},emit,read)).get("candidates"))
+    """Whether a program with this name can be started on this computer. A browser is only the way to a website and does not count."""
+    try:
+        found=json.loads(mcp(req,"call",{"name":"yak.app_find","arguments":{"name":name}},emit,read)).get("candidates") or []
+        return bool(found) and not any(is_browser(Path(str(c.get("path") or "")).name) for c in found)
     except InterruptedError:raise
     except Exception:check_cancellation();return False
 
@@ -6781,6 +6789,7 @@ def expert_row(req,emit,read):
             if site and program_here(s["open"],dict(req,_agent_execution=True),emit,read):site=""
             plans.append((tr("expert.open",s["open"]),dict(kind="address",url=site,app="default",new=False,same=False) if site else dict(kind="open",name=s["open"])))
             if site:req["_address_words"]=json.dumps([site])
+            elif program_browser(s["open"],dict(req,_agent_execution=True),emit,read):diagnostic("expert_row",stage="no_address");return False
         else:plans.append((tr("expert.press",s["press"]),dict(kind="named",name=s["press"],clicked=True,advised=True,state=s.get("state"))))
     plan_state.update(asked=True,own=True,steps=[t for t,_ in plans],at=1);plan_state.pop("shown",None);plan_show()
     said=[]

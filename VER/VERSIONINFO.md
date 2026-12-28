@@ -5331,3 +5331,11 @@ Date: 2026-12-28. Source before: alpha.584 (4457ccc). Files: runtime_yak.py.
 - The steps of the expert work for websites and services too: the checked address is opened, then the names on the page are pressed. A page gets up to eight seconds to show a name.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.586 The website itself, not the page in front
+
+Date: 2026-12-28. Source before: alpha.585 (7e6d92e). Files: runtime_yak.py.
+
+- When the first step of the expert is "open Chrome", the website itself is opened. Without an address nothing is pressed in the page that the person had open.
+
+STATUS: built. The result in the real Yak follows.
