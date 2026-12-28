@@ -7788,7 +7788,10 @@ def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
     site="chatgpt" if expert=="chatgpt" else "google"
     # Whatever goes out passes here, follow-ups and facts too.
     said=question.rsplit("Answer only with JSON:",1)[0] # Our own form stands at the end and speaks of codes. What is told before it is looked at.
-    if private_text(said) or policy_read().get("network_egress") not in (None,"allow"):diagnostic("expert_not_sent",expert=site);return {}
+    # A question made of many parts, such as the map of a page, was looked at part by part when it was made: joined, a word of one part and a number of another can look like a code.
+    looked=req.get("_looked_parts")
+    private=any(private_text(p) for p in looked) if looked and said.startswith(looked[0]) else private_text(said)
+    if private or policy_read().get("network_egress") not in (None,"allow"):diagnostic("expert_not_sent",expert=site,parts=bool(looked));return {}
     lock=_talk_locks[site];end=time.monotonic()+seconds
     while not lock.acquire(timeout=.1):
         check_cancellation()
@@ -8538,7 +8541,9 @@ def expert_beside(req,goal,site,names):
     asked=goal.rstrip(" .!")+" (the website "+site_name(site)+" is open in the browser in front, and the request means it)"
     page=page_map(req)
     if page:
-        asked+=". The whole page, numbered, each as kind: name: "+"; ".join(f"{i} {k}: {n}" for i,(k,n,_) in enumerate(page,1))
+        head=asked;parts=[f"{i} {k}: {n}" for i,(k,n,_) in enumerate(page,1)]
+        req["_looked_parts"]=[head,*parts] # Each part is checked on its own before the question goes out.
+        asked+=". The whole page, numbered, each as kind: name: "+"; ".join(parts)
         asked+=('. Answer only with JSON: {"steps":[{"n":0,"do":"","text":""}]}. Every step in order, all of them, so that they can be done one after another without looking: '
             'n is the number on the page; do is press, type or choose; text is what to type, or for choose the exact entry to take in the list that the press before opened, as it is written on the site. '
             'For a range, the from and the to are two steps each. A step for a thing that is not on the map has n 0')
@@ -8703,6 +8708,9 @@ def page_first(req,emit,read,choose):
     def valid(v):
         if not isinstance(v,dict) or type(v.get("number")) is not int or not 0<=v["number"]<=len(names) or type(v.get("here")) is not bool:raise ValueError("Page choice")
     chosen=choose(dict(request=goal,open_website=site,requests_before=before,on_the_page=[f"{i}. {n}" for i,n in enumerate(names,1)]),valid)
+    if not isinstance(chosen,dict):
+        # No clear answer from the model: the request is still about this page, and the model that sees it goes on, with the expert beside it.
+        diagnostic("page_first_skipped",reason="no_choice");req["_about_page"]=True;expert_beside(req,goal,site,names);return False
     req["_about_page"]=chosen["here"] or chosen["number"]>0
     diagnostic("page_first",names=len(names),found=chosen["number"]>0,here=chosen["here"],before=len(before),duration_ms=round((time.monotonic()-began)*1000))
     if not chosen["number"]:

@@ -5040,3 +5040,13 @@ Date: 2026-12-28. Source before: alpha.665 (8ef1344). Files: runtime_yak.py.
 - Together with 665 (windows with a year range in the title are no longer hidden), a request about the page in front goes to page_first and to the expert with the whole page, instead of a plan from scratch. Checked live: person_front gives the Yad2 Chrome window, page_in_front gives yad2.co.il.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.667 The page question really reaches the expert
+
+Date: 2026-12-28. Source before: alpha.666 (a8ee5a1). Files: runtime_yak.py.
+
+- Owner's 666 run (Ford 2016 on the Yad2 page): for the first time Yak saw the page, built the map (138) and the numbered picture (37), but the question never reached Google: `expert_not_sent` twice. The whole question failed `private_text`: joined, a word of one element and a number of another look like a code, although every element alone passes. Now the parts of the page question are checked one by one as they are made (`_looked_parts`), and the question goes out when every part passes.
+- page_first crashed with a TypeError when the model gave no clear choice (None): now the request stays about the page and the expert is asked beside the model.
+- Without expert steps the model picked year checkbox 2027 for 2016 (orange "by himself" in the War Room): with the steps of the expert this is what the next run checks.
+
+STATUS: built. The result in the real Yak follows.
