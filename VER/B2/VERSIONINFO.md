@@ -4592,3 +4592,11 @@ Date: 2026-12-28. Source before: alpha.618 (59642c2). Files: runtime_yak.py, wor
 - Direct ways: about 45 pages of Windows Settings are opened by the one command of Windows, in English, Russian and Hebrew, without an expert and without a model. Experts are told to give the most direct way too.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.620 The program named at the end
+
+Date: 2026-12-28. Source before: alpha.619 (44904e7). Files: runtime_yak.py, words.json.
+
+- A press whose program is named at the end ("press Cancel in Paint") is carried out at once, without asking anybody.
+
+STATUS: built. The result in the real Yak follows.

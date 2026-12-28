@@ -2393,6 +2393,11 @@ def row_plans(goal):
         found=re.fullmatch(pattern,steps[0],flags=re.I)
         if found:
             app=found["app"].strip(" \"'");steps=([found["rest"]] if found["rest"] else [])+steps[1:];break
+    if not app and len(steps)==1:
+        # The program can also be named at the end. Whether it is open is seen before anything is pressed.
+        for pattern in spoken("row_where_last"):
+            found=re.fullmatch(pattern,steps[0],flags=re.I);plan=instant_parse(found["rest"]) if found else None
+            if plan and plan["kind"]=="named" and not plan.get("app"):app=found["app"].strip(" \"'");steps=[found["rest"]];break
     for i,step in enumerate(steps):
         if plans and i==len(steps)-1 and re.match(spoken("row_question"),step,flags=re.I):return app,plans,step
         plan=next((dict(kind="named",name=m["a"].strip(" \"'"),goto=True) for p in spoken("row_goto") for m in [re.fullmatch(p,step,flags=re.I)] if m),None) or instant_parse(step)
