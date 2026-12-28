@@ -6502,3 +6502,12 @@ Date: 2026-12-28. Source before: alpha.711 (7c41d5b). Files: runtime_yak.py Look
 - alpha.712: the chat shows an answer laid out: lines starting with # are headings, - or 1. are points with a pink mark, **words** are bold, and [60%] draws a pink bar with its share. The page reading asks the expert to answer in that layout (heading, points, bold prices, a bar where a share helps, no tables).
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.713 Step talk with Google first, not the model alone
+
+Date: 2026-12-28. Source before: alpha.712 (6dc5ddc). Files: runtime_yak.py
+
+- Owner's 712 run with a local model ("search Yad2 for a Honda Civic"): very slow. Log: the step talk never ran. The planner order is sorted by past cost and ChatGPT came first; ChatGPT hit its limit and gave no steps, so the local model worked alone for minutes (a model call and a tool each 10-40 s).
+- alpha.713: the step talk asks Google first whenever Google can, since it is the expert that sees the numbered picture and answers step by step; Yak carries out the steps without the model.
+
+STATUS: built. The result in the real Yak follows.

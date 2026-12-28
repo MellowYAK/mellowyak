@@ -8827,6 +8827,8 @@ def page_steps_ask(req,asked,page):
     import re
     order=expert_for(req,"planner")
     if not order:return {}
+    # The step talk is made for the expert that sees the numbered picture and answers step by step: Google goes first here when it can, whatever was quickest elsewhere.
+    if "google" in order:order=["google",*[e for e in order if e!="google"]]
     place=None;labels=False
     if order[0]=="google":
         # The expert sees the page as well: the window, with the number of the map on every element that is on the screen. What lies below it is in the numbered list.
