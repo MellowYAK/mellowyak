@@ -113,9 +113,11 @@ sealed partial class Yak {
 
     // ---- 2: Yak works ----
     bool Folded {get{return cardFolded || cardTight;}}
+    // A calculation or a time stays in one piece and is read from the left, also between Hebrew words.
+    static string Whole(string said){return System.Text.RegularExpressions.Regex.Replace(said,@"\d+(?:[+\-*/=:.,]\d+)+",m=>"\u200E"+System.Text.RegularExpressions.Regex.Replace(m.Value,@"[+\-*/=:]","\u2060$0\u2060")+"\u200E");}
     string GoalLine(){
         string said=System.Text.RegularExpressions.Regex.Replace(currentGoal.Trim(),@"\s+"," ");if(said.Length==0)return T("card.your_request");
-        const int room=58;if(said.Length<=room)return said;int end=said.LastIndexOf(' ',room);return said.Substring(0,end>20?end:room)+"…";
+        const int room=58;if(said.Length<=room)return Whole(said);int end=said.LastIndexOf(' ',room);return Whole(said.Substring(0,end>20?end:room))+"…";
     }
     /// <summary>Up to two things that are done, and one that goes on now. All of them come from the steps that the worker reported.</summary>
     void WorkCard(string now){
@@ -132,7 +134,7 @@ sealed partial class Yak {
         cardDrawn=drawn;
         var all=new StackPanel();var row=NowRow(now,time);
         if(Folded){
-            var line=new DockPanel();var halt=CardButton("glyph.stop","",T("ui.stop"),CardStop(),CardStop(),Stop);halt.ClickMode=ClickMode.Press;halt.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(halt,Dock.Right);line.Children.Add(halt);
+            var line=new DockPanel();var halt=CardButton("glyph.stop","",T("card.stop"),CardStop(),CardStop(),Stop);halt.ClickMode=ClickMode.Press;halt.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(halt,Dock.Right);line.Children.Add(halt);
             if(!cardTight){var more=CardButton("glyph.history","",T("card.unfold"),CardSoft(),CardLine(),delegate {cardFolded=false;cardDrawn="";RefreshSmall();});more.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(more,Dock.Right);line.Children.Add(more);}
             line.Children.Add(row);all.Children.Add(line);
         }else{
@@ -142,7 +144,7 @@ sealed partial class Yak {
             all.Children.Add(row);
             if(smallSaid.Length>0 || glides)all.Children.Add(CardText(smallSaid.Length>0?smallSaid:T("small.steer"),14,CardSoft(),false));
             var foot=new WrapPanel {Margin=new Thickness(0,12,0,-6)};
-            var halt=CardButton("glyph.stop",T("ui.stop"),T("ui.stop"),CardStop(),CardStop(),Stop);halt.ClickMode=ClickMode.Press;foot.Children.Add(halt);
+            var halt=CardButton("glyph.stop",T("card.stop"),T("card.stop"),CardStop(),CardStop(),Stop);halt.ClickMode=ClickMode.Press;foot.Children.Add(halt);
             if(glides){foot.Children.Add(CardButton("",T("word.slower"),T("word.slower"),CardNow(),CardLine(),delegate {SteerBy("glide_slower");}));foot.Children.Add(CardButton("",T("word.faster"),T("word.faster"),CardNow(),CardLine(),delegate {SteerBy("glide_faster");}));}
             if(talk)foot.Children.Add(CardButton("glyph.mic",glides?"":T("card.talk"),T("card.talk"),CardNow(),CardLine(),Listen));
             foreach(FrameworkElement one in foot.Children)one.Margin=new Thickness(0,0,8,6);all.Children.Add(foot);

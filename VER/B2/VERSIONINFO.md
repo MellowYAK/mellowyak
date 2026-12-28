@@ -3735,3 +3735,12 @@ Date: 2026-12-28. Source before: alpha.539 (6b0afc8). Files: Look.cs, Chat.cs, C
 - "Open the Chrome browser" opens Chrome at once, in Hebrew, English and Russian.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.541 The voice leaves the model its room
+
+Date: 2026-12-28. Source before: alpha.540 (18d054a). Files: speech_runtime.py, Overlay.cs, languages.txt.
+
+- Repaired: the voice engine could settle on the graphics card of the local model, so that the model had no room and its engine ended at the first request. Voice and listening now keep away from the card that holds the body of the model.
+- "Stop" on the card is in the language of the request, and a calculation such as 7+8 stays in one piece.
+
+STATUS: built. The result in the real Yak follows.

@@ -194,7 +194,7 @@ def free_memory():
         return out
     except (OSError,AttributeError):return [0]*count
 
-def language_cards():
+def language_cards(body=False):
     """Graphics cards that Yak keeps for the language model that it used last. A model needs nearly all of its card."""
     import re
     try:
@@ -205,13 +205,14 @@ def language_cards():
     for row in (rows[last],):
         try:layout=row["profiles"][row["chosen"]]["layout"]
         except (KeyError,TypeError):continue
-        for name in list(layout.get("cards") or [])+[layout.get("eyes")]:
+        for name in list(layout.get("cards") or [])+([] if body else [layout.get("eyes")]):
             number=re.fullmatch(r"CUDA(\d+)",str(name));taken|={int(number[1])} if number else set()
     return taken
 
 def quiet_card():
     """The graphics card for listening: not the one of the language model, and the one with the most room."""
-    kept=language_cards();cards=sorted(enumerate(free_memory()),key=lambda c:(c[0] in kept,-c[1]))
+    # Where every card has a part of the model, its eyes need little and its body needs all: speech goes to the eyes, never to the body.
+    kept=language_cards();body=language_cards(True);cards=sorted(enumerate(free_memory()),key=lambda c:(c[0] in body,c[0] in kept,-c[1]))
     return cards[0][0] if cards else 0
 
 def tune(ear,request,root,external,say):

@@ -170,6 +170,7 @@ he.card.your_request|הבקשה שלך|הבקשה שלך
 he.card.received|קיבלתי את הבקשה|קיבלתי את הבקשה
 he.card.fold|להקטין את הכרטיס|להקטין את הכרטיס
 he.card.unfold|להציג מה נעשה|להציג מה נעשה
+he.card.stop|עצור|עצור
 he.speech.transcribing|מתמלל…|מתמלל…
 he.ui.listening|מקשיב…|מקשיב…
 he.step.place|בתוך {0}|בתוך {0}
@@ -1019,6 +1020,7 @@ card.your_request|Your request|Ваша просьба
 card.received|Got your request|Просьба получена
 card.fold|Make the card small|Свернуть карточку
 card.unfold|Show what was done|Показать, что сделано
+card.stop|Stop|Стоп
 speech.english|English|Английский
 speech.russian|Russian|Русский
 speech.hebrew|Hebrew|Иврит
