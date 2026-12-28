@@ -6607,8 +6607,17 @@ def google_address(url):
     if p.scheme!="https" or port or len(url)>300 or not re.fullmatch(r"(?:[\w-]+\.)+[^\W\d_][\w-]+",name) or name.endswith((".local",".internal",".localhost",".test")) or host_exists(name) is False:return ""
     return url
 
-def google_ask(req,question,seconds=16):
-    """One question to the AI answer of Google in a window of the person's own browser. The window is closed again when it is still only this page. A check page is never answered: it stays open for the person."""
+PRIVATE_WINDOW={"msedge.exe":"--inprivate","firefox.exe":"-private-window","opera.exe":"--private"}
+def google_rests(now=False):
+    """After a check page or a limit Google is left alone for half an hour. Nothing is done to get around it."""
+    mark=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"google-rests.txt"
+    try:
+        if now:mark.write_text("1",encoding="utf-8")
+        return time.time()-mark.stat().st_mtime<1800
+    except OSError:return False
+
+def google_ask(req,question,seconds=14):
+    """One question to the AI answer of Google in a private window of the person's own browser: no account, and nothing is kept. The window is closed again when it is still only this page. A check page is never answered: it stays open for the person."""
     import subprocess,win32gui,win32process,psutil
     from urllib.parse import quote,urlsplit
     from pywinauto.uia_defines import IUIA
@@ -6622,7 +6631,8 @@ def google_ask(req,question,seconds=16):
             return True
         win32gui.EnumWindows(one,None);return found
     before=set(windows())
-    subprocess.Popen([str(exe),"--new-window","https://www.google.com/search?udm=50&q="+quote(question)],close_fds=True)
+    private=PRIVATE_WINDOW.get(exe.name.casefold(),"--incognito")
+    subprocess.Popen([str(exe),*([private] if private.startswith("-private") else [private,"--new-window"]),"https://www.google.com/search?udm=50&q="+quote(question)],close_fds=True)
     try:
         while time.monotonic()-began<seconds and not out and not stopped:
             check_cancellation();time.sleep(.3)
@@ -6647,11 +6657,15 @@ def google_ask(req,question,seconds=16):
         diagnostic("google_answer",found=sorted(out),stopped=stopped,window=bool(window),duration_ms=round((time.monotonic()-began)*1000))
     return dict(out,stopped=stopped) if stopped else out
 
+def google_words(kind):
+    words=spoken("google_"+kind);return words.get(_answer_language,words["en"])
+
 def google_assist(req,query,emit):
     """What Google's AI says about one general question, as data in fixed fields. It never decides anything: the model or a check in this program does."""
+    if google_rests():diagnostic("google_rests");return {}
     emit("toolStep",tr("google.asking"))
     found=google_ask(req,query.rstrip(" .?!")+"? "+GOOGLE_FORM)
-    if found.pop("stopped",""):emit("toolStep",tr("google.check"));return {}
+    if found.pop("stopped",""):google_rests(True);emit("toolStep",tr("google.check"));return {}
     if not found:emit("toolStep",tr("google.none"));return {}
     told=[found.get("name",""),found.get("address",""),*[f"{i}. {s}" for i,s in enumerate(found.get("steps") or [],1)],found.get("value","")]
     emit("toolStep",tr("google.says"," · ".join(t for t in told if t)[:600]))
@@ -6665,9 +6679,9 @@ def google_first(req,emit):
     if req.get("googleAdvisor") is not True or req.get("googleFirst") is not True or req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or req.get("_web_evidence"):return
     if goal.endswith("?") or not re.search(spoken("asks_for_action"),goal,re.I) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
     front=next((r for r in everything_open(req) if not r.get("minimized")),None)
-    place=" In front is the program "+Path(front["program"]).stem+"." if front else ""
+    place=" ("+Path(front["program"]).stem+")" if front and front["program"].casefold() not in ("explorer.exe","claude.exe") else ""
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
-    found=google_assist(req,"A person says to the assistant on their Windows 11 computer: "+goal.rstrip(" .!")+"."+place+" How is this carried out with addresses, buttons, menus and keys, in 2 to 6 steps, written in the language of the person",emit)
+    found=google_assist(req,goal.rstrip(" .!")+place+". Windows 11: "+google_words("how"),emit)
     if not found:return
     req["_web_evidence"]=found;req["_web_used"]=True;steps=found["fields"].get("steps") or []
     if 1<len(steps)<=6 and not plan_state.get("steps"):plan_state.update(asked=True,own=True,steps=[s[:120] for s in steps],at=1);plan_show()
@@ -6698,7 +6712,7 @@ def google_go(req,emit,read):
     asked=not address
     if asked:
         req.setdefault("_advisor_queries",[]).append(said.casefold())
-        found=google_assist(req,"Which website does a person mean who says to a computer: "+said,emit)
+        found=google_assist(req,said+": "+google_words("which"),emit)
         address=(found.get("fields") or {}).get("address","")
         if found:req["_web_evidence"]=found
         if not address:return False

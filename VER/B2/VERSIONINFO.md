@@ -4230,3 +4230,12 @@ Date: 2026-12-28. Source before: alpha.577 (a519b83). Files: runtime_yak.py, wor
 - For "go to X" only a button, link or field called X counts as already here, not the same word in a text on the screen.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.579 The expert advisor in a private window
+
+Date: 2026-12-28. Source before: alpha.578 (2f5e159). Files: runtime_yak.py, languages.txt, words.json.
+
+- The expert advisor asks Google in a private window, without an account; nothing is kept in the browser. The question stands in the person's own language and begins with their words, which gave clear steps in 3 to 5 seconds.
+- When Google shows a check page or a limit, Yak leaves it alone for half an hour. Nothing is done to get around it.
+
+STATUS: built. The result in the real Yak follows.
