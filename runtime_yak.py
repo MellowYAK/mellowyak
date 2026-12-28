@@ -6461,7 +6461,7 @@ def prepare_control_operation(args,req):
                 raise NativeActionRejected("control_scope_changed") from exc
             if not any(w[0]==foreground for w in owners):
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
-        exposed=control_press_point(item,rect,scope)
+        exposed=control_press_point(item,rect,scope,req,prepare=True)
         point=exposed or ((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
         if not exposed and not reaches_control(el,point) and not uncover_field(item,binding,args,frame,req) and not clear_cover(el,point,scope,req):
@@ -12609,13 +12609,21 @@ def point_hits_control(element,point):
     fills=inside and max(p[2] for p in places)-min(p[0] for p in places)>=.7*(right-left) and max(p[3] for p in places)-min(p[1] for p in places)>=.7*(bottom-top)
     diagnostic("menu_entry_in_popup",listed=False,accepted=bool(fills));return bool(fills)
 
-def control_press_point(item,rect,binding):
+def control_press_point(item,rect,binding,req,prepare=False):
     """Prefer the center. If covered, require Windows to identify the exact same element at an exposed point."""
     import win32gui
     from pywinauto.uia_defines import IUIA
     el=item.element_info.element
     l,t,r,b=rect.left,rect.top,rect.right,rect.bottom
     center=((l+r)//2,(t+b)//2)
+    # A provider may answer a new hit test with the element from the previous point.
+    # Keep a validated alternative for this exact element only. It is never a click authorization.
+    saved=req.pop("_exposed_control",None)
+    if not prepare and saved and saved[:3]==(binding,(l,t,r,b),element_rid(el)):
+        point=saved[3]
+        if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)==binding[0] and still_there(item,point):
+            diagnostic("control_exposed_rechecked")
+            return point
     if point_hits_control(el,center):return center
     # An exposed portion can be used only for a single action, never a slider, split button or canvas.
     if el.CurrentControlType not in (50000,50002,50005,50013,50019):return None
@@ -12634,6 +12642,8 @@ def control_press_point(item,rect,binding):
             hit=item_at(point).element_info.element
             if not uia.CompareElements(hit,el):continue
             if item.rectangle()!=rect:return None
+            if not uia.CompareElements(item_at(point).element_info.element,el):continue
+            if prepare:req["_exposed_control"]=(binding,(l,t,r,b),element_rid(el),point)
             diagnostic("control_exposed_point",native=point==native,kind=el.CurrentControlType)
             return point
         except InterruptedError:raise
@@ -12659,7 +12669,7 @@ def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     if foreground!=binding[0] and not any(owner[0]==foreground for owner in host.window_owner_chain(binding)):
         raise InterruptedError("Foreground changed")
     rect=item.rectangle()
-    point=control_press_point(item,rect,binding) or ((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+    point=control_press_point(item,rect,binding,req) or ((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
     guard_implicit_close(binding,req,point=point)
     observed=desktop_observe(dict(x=point[0],y=point[1]),req)
     record=req["_desktop_targets"].get(observed["ref"])

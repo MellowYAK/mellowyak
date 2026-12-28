@@ -4773,3 +4773,12 @@ Date: 2026-12-28. Source before: alpha.637 (bee4110). Files: runtime_yak.py, wor
 - A physical test on the previous version recorded two unintended overlay activations and no activation of the intended button. Next check exact hit and miss counts, checkbox states and model calls on the installed program. No general accuracy or owner acceptance claim.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.639 Recheck the same exposed point before clicking
+
+Date: 2026-12-28. Source before: alpha.638 (e1e5103). Files: runtime_yak.py.
+
+- Keep an exposed point for the same control, window and bounds from preparation through dispatch. Check it again before use. A changed element or hidden point never authorizes a click.
+- Alpha.638 physical verification: English, Hebrew and Russian checkbox commands and a repeated request gave the correct final states without a model. Two button tests no longer triggered the overlay but did not reach the button either. Next check both hit counts on the running build. Acceptance pending.
+
+STATUS: built. The result in the real Yak follows.
