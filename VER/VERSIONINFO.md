@@ -4728,3 +4728,11 @@ Date: 2026-12-28. Source before: alpha.534 (2e94202). Files: Trail.cs, Character
 - An action that closed only a part, or nothing, is no longer marked as done because something else on the control changed. A heavy page gets six seconds to close.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.536 Closing the other tabs
+
+Date: 2026-12-28. Source before: alpha.535 (2e26491). Files: runtime_yak.py.
+
+- Closing all tabs but one asks for the tab that stays and closes the others in one action.
+
+STATUS: built. The result in the real Yak follows.

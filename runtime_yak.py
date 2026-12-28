@@ -1405,18 +1405,24 @@ def keep_only_tab(req,plan,call,emit):
     binding=host.window_identity(handle);req["_in_use_window"]=handle
     if not quiet_mode(req):present_user_window(handle,binding)
     closed=[]
-    for _ in range(4):
+    for _ in range(3):
         check_cancellation();target=bind_observation_window(host.window_identity(handle),req)
-        listed=call("control_list",target=target,limit=100)
-        refs=[r["ref"] for r in listed.get("items",[]) if r.get("role")=="TabItem" and plan["name"] not in str(r.get("label","")).casefold()][:30]
-        if not refs:break
-        receipt=call("control_action",target=listed.get("window_target") or target,ref=refs[0],refs=refs[1:],operation="close")
+        listed=call("control_list",target=target,query=plan["name"],limit=20)
+        refs=[r["ref"] for r in listed.get("items",[]) if r.get("role")=="TabItem" and plan["name"] in str(r.get("label","")).casefold()]
+        if not refs:
+            if closed:break
+            return False
+        try:receipt=call("control_action",target=listed.get("window_target") or target,ref=refs[0],refs=refs[1:],operation="close_others")
+        except InterruptedError:raise
+        except Exception as exc:
+            # What was really closed is read from the window below.
+            diagnostic("tabs_kept",failed=type(exc).__name__);break
         closed+=receipt.get("closed") or []
-        if receipt.get("reason"):diagnostic("tabs_kept",reason=receipt["reason"],closed=len(closed))
-        if receipt.get("reason") and not receipt.get("closed"):break
+        if not receipt.get("closed") or not receipt.get("reason"):break
+        diagnostic("tabs_kept",reason=receipt["reason"],closed=len(closed))
     left=[n for _,n in browser_tabs(host.window_identity(handle)) if plan["name"] not in n.casefold()]
     diagnostic("instant_command",kind="keep_tabs",verified=not left,closed=len(closed),left=len(left))
-    emit("answer",tr("instant.tabs_kept",len(closed),plan["shown"]) if not left else tr("instant.tabs_left",len(closed),", ".join(n[:50] for n in left[:5])));return True
+    gone=len(others)-len(left);emit("answer",tr("instant.tabs_kept",gone,plan["shown"]) if not left else tr("instant.tabs_left",max(0,gone),", ".join(n[:50] for n in left[:5])));return True
 
 def instant_parse(goal):
     """The action of a request that is a known command as a whole, or None. Anything longer goes to the model unchanged."""
@@ -1590,7 +1596,7 @@ def instant_command(source,emit,read):
     sent=False
     try:
         set_agent_guard(req)
-        if kind=="keep_tabs":sent=True;return keep_only_tab(req,plan,call,emit)
+        if kind=="keep_tabs":return keep_only_tab(req,plan,call,emit)
         if kind=="folder":
             choices=call("app_find",name="explorer").get("candidates") or [];mark("look")
             if len(choices)!=1:return False
