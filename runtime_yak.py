@@ -1672,12 +1672,35 @@ def keep_only_tab(req,plan,call,emit):
     diagnostic("instant_command",kind="keep_tabs",verified=not left,closed=len(closed),left=len(left))
     gone=len(others)-len(left);emit("answer",tr("instant.tabs_kept",gone,plan["shown"]) if not left else tr("instant.tabs_left",max(0,gone),", ".join(n[:50] for n in left[:5])));return True
 
+def plain_sum(said):
+    """A calculation written only with numbers and + - * / and brackets, worked out exactly. None for everything that could also be a date, a telephone number or a word."""
+    import re,ast
+    from fractions import Fraction
+    text=re.sub(r"\s*=?\s*\??$","",str(said)).strip()
+    if len(text)>80 or not re.fullmatch(r"[\d\s.+\-*/()\u00d7\u00f7\u2212]+",text):return None
+    plain=text.replace("\u00d7","*").replace("\u00f7","/").replace("\u2212","-");numbers=re.findall(r"\d[\d.]*",plain);signs=re.findall(r"[+*/-]",plain)
+    if len(numbers)<2 or "**" in plain or "//" in plain or re.search(r"\d\s+\d",plain) or any(re.match(r"0\d",n) or len(n)>15 or n.count(".")>1 or n[-1]=="." for n in numbers):return None
+    if signs==["/"] and " " not in plain and all(n.isdigit() and int(n)<32 for n in numbers):return None
+    if set(signs) in ({"/"},{"-"}) and (len(signs)>1 or any(len(n)>6 for n in numbers)):return None
+    def value(n):
+        if isinstance(n,ast.Constant):return Fraction(ast.get_source_segment(plain,n))
+        if isinstance(n,ast.UnaryOp):return -value(n.operand) if isinstance(n.op,ast.USub) else value(n.operand)
+        a,b=value(n.left),value(n.right)
+        return a+b if isinstance(n.op,ast.Add) else a-b if isinstance(n.op,ast.Sub) else a*b if isinstance(n.op,ast.Mult) else a/b
+    try:out=value(ast.parse(plain,mode="eval").body)
+    except (SyntaxError,ValueError,ZeroDivisionError,AttributeError,TypeError):return None
+    if out.denominator==1:return f"{text} = {out.numerator}"
+    exact=Fraction(f"{float(out):.10f}");shown=f"{float(out):.10f}".rstrip("0")
+    return f"{text} = {shown}" if exact==out else f"{text} \u2248 {shown}"
+
 def instant_parse(goal):
     """The action of a request that is a known command as a whole, or None. Anything longer goes to the model unchanged."""
     import re
     said=" ".join(re.sub("[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]","",str(goal)).split())
     said=re.sub(r"[.!]+$","",said).strip()
     if not said or len(said)>120:return None
+    total=plain_sum(said)
+    if total:return dict(kind="sum",answer=total)
     kept=tabs_to_keep(said)
     if kept:return dict(kind="keep_tabs",name=kept["name"],shown=kept["name"]) if kept["whole"] else None
     if "://" in said:
@@ -1827,6 +1850,8 @@ def instant_command(source,emit,read):
     if plan["kind"]=="again":
         if not last or time.monotonic()-last[0]>60:return False
         plan=dict(last[1])
+    if plan["kind"]=="sum":
+        diagnostic("instant_command",kind="sum",verified=True);emit("answer",plan["answer"]);return True
     if plan["kind"] in ("glide_faster","glide_slower","glide_stop"):
         state=glide_state()
         if not state:return False

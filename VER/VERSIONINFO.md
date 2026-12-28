@@ -5218,3 +5218,11 @@ Date: 2026-12-28. Source before: alpha.574 (5d33254). Files: runtime_yak.py, wor
 - After the button of a message was pressed, Yak finishes at once also when the message was a window of its own.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.576 A plain sum at once
+
+Date: 2026-12-28. Source before: alpha.575 (fe2b304). Files: runtime_yak.py.
+
+- A plain calculation such as 12+30 is worked out exactly and at once, without the language model. Dates, telephone numbers and sayings such as 24/7 still go to the model.
+
+STATUS: built. The result in the real Yak follows.
