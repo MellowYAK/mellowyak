@@ -4568,3 +4568,11 @@ Date: 2026-12-28. Source before: alpha.615 (8ba09d9). Files: expert_plan.py.
 - A wait in a plan is advice about time and no longer ends a good plan. A branch of a tree is opened when the plan goes on inside it.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.617 Not sent is known as not sent
+
+Date: 2026-12-28. Source before: alpha.616 (a1c7344). Files: runtime_yak.py, expert_plan.py.
+
+- A press that was refused while it was being prepared counts as not sent, so Yak looks again and presses, instead of giving the whole request away.
+
+STATUS: built. The result in the real Yak follows.

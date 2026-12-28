@@ -2290,7 +2290,9 @@ def instant_command(source,emit,read):
             diagnostic("instant_command_again",kind=kind,again=bool(source.get("_instant_again")))
             if source.get("_instant_again") or _in_way:return False
             time.sleep(.25);return instant_command(dict(source,_instant_plan=plan,_instant_again=True),emit,read)
-        sent=sent or bool(req.get("_physical_input_started"))
+        # Refused while it was being prepared: nothing went out. These kinds send one action only.
+        prepared=isinstance(exc,NativeExecutionError) and exc.stage=="input_prepare" and kind in ("named","entry","place")
+        sent=(sent and not prepared) or bool(req.get("_physical_input_started"))
         diagnostic("instant_command_failed",kind=kind,type=type(exc).__name__,category=getattr(exc,"category",None),sent=sent,duration_ms=round((time.monotonic()-began)*1000))
         if not sent:return False
         emit("providerError",tr("instant.unknown",source["goal"]));return True

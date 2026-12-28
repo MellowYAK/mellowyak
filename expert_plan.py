@@ -392,6 +392,8 @@ class Runner:
         if self.handle and win32gui.IsWindow(self.handle):where=dict(externalWindow=self.handle,externalPid=win32process.GetWindowThreadProcessId(self.handle)[1])
         while True:
             rt.check_cancellation();self.said.clear();source=dict(self.source,goal=text,_instant_plan=dict(plan),**where)
+            # What an earlier step sent says nothing about this one: one that sent nothing may look again.
+            source.pop("_physical_input_started",None)
             if rt.instant_command(source,self.quiet,self.read):break
             if self.refused:raise Stop("refused")
             if time.monotonic()>=until:return False
