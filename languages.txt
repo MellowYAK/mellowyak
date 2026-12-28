@@ -3417,3 +3417,15 @@ expert.press|Press {0}|Нажать «{0}»
 he.expert.press|ללחוץ על {0}|ללחוץ על {0}
 expert.done|Done, on the advice of the expert: {0}. Did it work?|Сделано по совету эксперта: {0}. Получилось?
 he.expert.done|בוצע לפי עצת המומחה: {0}. זה הצליח?|בוצע לפי עצת המומחה: {0}. זה הצליח?
+google.sees|Let Google look at the window when Yak does not get on|Показывать Google окно, когда Yak не справляется
+he.google.sees|ש־Google יראה את החלון כש־Yak לא מצליח|ש־Google יראה את החלון כש־Yak לא מצליח
+google.sees_help|Yak sends one picture of the window it is working in, without an account, and Google says what to press. The picture may show what is private in that window. Yak still presses by itself and asks where it always asks.|Yak отправляет один снимок окна, в котором работает, без учётной записи, и Google говорит, что нажать. На снимке может быть личное из этого окна. Нажимает по-прежнему сам Yak и спрашивает там же, где всегда.
+he.google.sees_help|Yak שולח תמונה אחת של החלון שבו הוא עובד, בלי חשבון, ו־Google אומר על מה ללחוץ. בתמונה יכול להופיע מידע פרטי מהחלון הזה. Yak עדיין לוחץ בעצמו ושואל איפה שהוא תמיד שואל.|Yak שולח תמונה אחת של החלון שבו הוא עובד, בלי חשבון, ו־Google אומר על מה ללחוץ. בתמונה יכול להופיע מידע פרטי מהחלון הזה. Yak עדיין לוחץ בעצמו ושואל איפה שהוא תמיד שואל.
+google.looking|Google looks at: {0}|Google смотрит: {0}
+he.google.looking|Google מסתכל על: {0}|Google מסתכל על: {0}
+google.your_picture|your picture|ваша картинка
+he.google.your_picture|התמונה שלך|התמונה שלך
+google.saw|Google sees: {0}|Google видит: {0}
+he.google.saw|Google רואה: {0}|Google רואה: {0}
+google.none_seen|Google gave no answer about the picture.|Google не ответил про картинку.
+he.google.none_seen|Google לא ענה על התמונה.|Google לא ענה על התמונה.

@@ -7047,6 +7047,12 @@ def run_tools(req,choice):
         if req.get("googleAdvisor") is True and trouble>=2 and trouble>req.get("_google_offered",0)+1 and len(req.get("_advisor_queries",[]))<3:
             req["_google_offered"]=trouble;req.pop("_search_settled",None);advice=dict(ask_google_now="Several tries did not work. Before another guess, call web_search with one generic question about how this is done in this program.")
         else:advice={}
+        if trouble>=2 and trouble>req.get("_guide_at",1):
+            req["_guide_at"]=trouble
+            try:guide=rt.expert_guide(req,emit)
+            except InterruptedError:raise
+            except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__);guide=None
+            if guide:advice["expert_saw_the_window"]=guide
         packet=dict(goal=goal,**advice,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
         remembered(packet)
@@ -7680,10 +7686,13 @@ def run(req):
                 if rt.turn_facts()["instant"] is False and rt.brain_learning():rating_ends(req,began)
                 return
             try:
-                if rt.chatgpt_window(req,emit) or rt.google_go(req,emit,read) or rt.google_first(req,emit,read):return
+                if rt.google_sees(req,emit) or rt.chatgpt_window(req,emit) or rt.google_go(req,emit,read) or rt.google_first(req,emit,read):return
             except InterruptedError:raise
             except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__)
             rt.set_agent_guard(None)
+    if req.get("mode")=="chat" and req.get("photo") and sys.platform=="win32":
+        rt.answer_language(req.get("goal"),req.get("tongue"),req.get("answerIn"))
+        if rt.google_sees(req,emit):return
     if req.get("mode")=="chat" and not req.get("photo") and not req.get("document"):
         import re
         command=re.sub(r"[.!?،,]+$","",str(req.get("goal","")).strip().casefold()).strip()

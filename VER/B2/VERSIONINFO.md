@@ -4338,3 +4338,12 @@ Date: 2026-12-28. Source before: alpha.590 (fbef590). Files: runtime_yak.py.
 - A service that is named after its site is opened at its own address, when that address exists: YouTube Studio at studio.youtube.com, Google Drive at drive.google.com.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.592 Google looks at a picture
+
+Date: 2026-12-28. Source before: alpha.591 (ba6d28a). Files: runtime_yak.py, worker.py, Companion.cs, Interaction.cs, languages.txt, words.json.
+
+- "Ask Google about this window: ..." sends one picture of the window in front, or the picture that the person added, with the question, and brings the answer. In the test it named the right button and its place in under 6 seconds.
+- A new switch, off at first: Google looks at the window when Yak does not get on after two tries. The answer is advice; Yak looks for the name itself, and everything keeps its usual approval. At most two pictures in one request.
+
+STATUS: built. The result in the real Yak follows.
