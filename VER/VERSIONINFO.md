@@ -5251,3 +5251,14 @@ Not tested:
 - The guard for a window behind the others (570) and the guard for tabs (567) in a real request; a press by picture in a grid (567), since the model in use works in pixels; the quick end after a click by picture (569); Hebrew and English sentences with foreign names in a real request.
 - A site that does not mark its message as a dialog: there the older, slower check is used.
 - The first thought of the model still takes about 20 seconds.
+
+### Alpha.577 Yak consults Google again
+
+Date: 2026-12-28. Source before: alpha.576 (82d257c). Files: runtime_yak.py, worker.py, Companion.cs, Interaction.cs, languages.txt, words.json.
+
+- Yak consults Google again. The switch "Consult Google when Yak does not know the way" is on, is kept for good, is free and works with every model; the paid web search keeps its own switch.
+- Google's AI answer is read in the person's own browser, in a window that Yak opens and closes. It is asked for a fixed form: name, address, steps, value, code. Only these fields are taken, an address must be a real public https site, and the steps are shown.
+- It is asked when the name of a site is unknown, when several tries failed, or when the person says Google; at most three times in one request, never for known things. An unknown site is opened from the answer without the language model, and is remembered.
+- A page of Google that wants to know whether a person is there is never answered; it stays open for the person.
+
+STATUS: built. The result in the real Yak follows.

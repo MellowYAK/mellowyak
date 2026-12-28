@@ -3873,9 +3873,9 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         native_tools[FINAL_RESULT]=dict(name=FINAL_RESULT,schema=FINAL_RESULT_SCHEMA,advertised=dict(FINAL_RESULT_SCHEMA,required=[*FINAL_RESULT_SCHEMA["required"],"basis","task"]),
             description="Give the person the final answer or a clarification. Use it at once for plain conversation, greetings, statements and questions that need nothing from this computer. Same fields as the final result format. Never put a search query here.")
         # One search at a time: the next one is offered only after something was tried.
-        if req.get("searchMode","auto" if req.get("intentSearch") else "off")!="off" and req.get("_search_settled")!=(req.get("_desktop_last_action") or 0):
+        if (rt.google_allowed(req) or req.get("searchMode","auto" if req.get("intentSearch") else "off")!="off") and req.get("_search_settled")!=(req.get("_desktop_last_action") or 0):
             native_tools[WEB_SEARCH]=dict(name=WEB_SEARCH,schema=dict(type="object",required=["search_query"],properties=dict(search_query=dict(type="string"))),
-                description="Search the web when the person asks to search or look something up, or when the way to do something is unknown. Use this instead of opening a search engine in a browser, unless the person wants to see the page itself. Send only a generic question with the program name, never private data. The found text is returned to you; then carry on with the request.")
+                description="Search the web when the person asks to search or look something up, or when the way to do something is unknown. Use this instead of opening a search engine in a browser, unless the person wants to see the page itself. Send only a generic question with the program name, never private data. The found text is returned to you; then carry on with the request."+(" Do not use it for what you know how to do. Use it before any guess when a name in the request is unknown to you, and when your own ways did not work." if req.get("googleAdvisor") is True else ""))
         if rt.memory_enabled(req):
             native_tools[RECALL]=dict(name=RECALL,schema=dict(type="object",properties=dict(recall=dict(type="string"),open_conversation=dict(type="string"))),
                 description="Look in earlier conversations and saved memories: recall takes a few topic words, open_conversation takes the id of a found conversation.")
@@ -7043,7 +7043,11 @@ def run_tools(req,choice):
                 if batch_group is not None:req.setdefault("_native_tool_history",[]).append(batch_group);batch_group=batch_current=None
                 pending_visual=None;choice=done
                 continue
-        packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
+        trouble=sum(1 for o in observations if o["failed"])
+        if req.get("googleAdvisor") is True and trouble>=2 and trouble>req.get("_google_offered",0)+1 and len(req.get("_advisor_queries",[]))<3:
+            req["_google_offered"]=trouble;req.pop("_search_settled",None);advice=dict(ask_google_now="Several tries did not work. Before another guess, call web_search with one generic question about how this is done in this program.")
+        else:advice={}
+        packet=dict(goal=goal,**advice,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
         remembered(packet)
         if checked:packet["check_of_your_last_click"]=checked
@@ -7675,6 +7679,10 @@ def run(req):
             if rt.instant_command(req,emit,read) or rt.instant_chain(req,emit,read) or rt.instant_row(req,emit,read):
                 if rt.turn_facts()["instant"] is False and rt.brain_learning():rating_ends(req,began)
                 return
+            try:
+                if rt.google_go(req,emit,read):return
+            except InterruptedError:raise
+            except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__)
             rt.set_agent_guard(None)
     if req.get("mode")=="chat" and not req.get("photo") and not req.get("document"):
         import re

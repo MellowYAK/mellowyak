@@ -199,6 +199,7 @@ sealed partial class Yak {
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly CheckBox visualAssist=Option("visual.assist");
     readonly CheckBox readyModel=Option("load.ready");
+    readonly CheckBox askGoogle=Option("google.switch");
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
     readonly CheckBox desktopInput=Option("mode.control");
     readonly CheckBox developerMode=new Tick {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
@@ -381,6 +382,10 @@ sealed partial class Yak {
         askResultSharing.IsChecked=System.IO.File.Exists(askSharing);
         shareResults.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(shareResults.IsChecked==true)System.IO.File.Delete(sharingOff);else System.IO.File.WriteAllText(sharingOff,"1");}catch(Exception){shareResults.IsChecked=!System.IO.File.Exists(sharingOff);status.Text=L("ui.cannot_save_preferences");}};
         askResultSharing.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(askResultSharing.IsChecked==true)System.IO.File.WriteAllText(askSharing,"1");else System.IO.File.Delete(askSharing);}catch(Exception){askResultSharing.IsChecked=System.IO.File.Exists(askSharing);status.Text=L("ui.cannot_save_preferences");}};
+        var googleOff=System.IO.Path.Combine(home,"google-advisor-off.flag");
+        askGoogle.IsChecked=!System.IO.File.Exists(googleOff);askGoogle.ToolTip=L("google.help");
+        askGoogle.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(askGoogle.IsChecked==true)System.IO.File.Delete(googleOff);else System.IO.File.WriteAllText(googleOff,"1");}catch(Exception){askGoogle.IsChecked=!System.IO.File.Exists(googleOff);status.Text=L("ui.cannot_save_preferences");}};
+        controls.Children.Add(askGoogle);
         controls.Children.Add(shareResults);controls.Children.Add(askResultSharing);controls.Children.Add(visualAssist);controls.Children.Add(readyModel);
         controls.Children.Add(new TextBlock {Text=L("bridge.route"),TextWrapping=TextWrapping.Wrap});
         controls.Children.Add(mediaServer);
