@@ -28,9 +28,10 @@ sealed partial class Yak {
             // A worker that ended cannot say that its scrolling ended too.
             if(child==null && (warmCore==null || warmCore.HasExited))glideOn.Reset();
             bool now=Gliding;if(now!=wasGliding && stop!=null){wasGliding=now;if(!now)smallSaid="";stop.IsEnabled=now || child!=null || speech!=null || openingMic || managedStarting || terminalActive;}
+            if(now)glidedAt=DateTime.UtcNow;FeelTick();
             if(now || small || child!=null)RefreshSmall();
         };
-        glideWatch.Start();Closed+=delegate {glideWatch.Stop();};
+        BuildFeelings();glideWatch.Start();Closed+=delegate {glideWatch.Stop();};
     }
     // From the moment of the request the chat folds away and everything is told in the bubble over Yak: what he does, where, and what he is busy with.
     void RefreshSmall(){
@@ -69,7 +70,7 @@ sealed partial class Yak {
         }
         bubbleBody.UpdateLayout();aim();dismiss.Stop();dismiss.Start();
     }
-    DateTime bubblePressed;
+    DateTime bubblePressed,glidedAt;
     // The words for the scrolling are known here as well, so that they work at once, also while a model thinks.
     static string SteerWord(string text){
         string said=text.Trim().TrimEnd('.','!','?',',').Trim().ToLowerInvariant();
@@ -85,6 +86,8 @@ sealed partial class Yak {
             (word=="glide_faster"?glideFaster:word=="glide_slower"?glideSlower:glideHalt).Set();
             HostLog("steer_"+word);smallSaid=L(word=="glide_stop"?"instant.glide_stopped":"instant."+word);input.Clear();RefreshSmall();return true;
         }
+        // "Faster" just after the end of the page is still about the scrolling, not a wish for later.
+        if(child==null && word.Length>0 && (DateTime.UtcNow-glidedAt).TotalMinutes<2){input.Clear();smallAnswer=L("small.scroll_over");fullAsked=false;BuildBubble(L("app.name"),smallAnswer,"",false);HostLog("steer_late");return true;}
         if(child==null)return false;
         if(!Steerable || text.Trim().Length==0)return true;
         if(word=="glide_stop"){input.Clear();Stop();return true;}

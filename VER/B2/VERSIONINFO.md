@@ -3413,3 +3413,20 @@ Date: 2026-12-28. Source before: alpha.506. Files: `Characters.cs`, `actions.jso
 - Scrolling: vertical view size is UI Automation property 30056. A browser that lies wholly behind another window tells nothing about its page, so the nearest one of these counts too and is brought forward. The log now says why a scrolling ended (`glide_ended`, `why`).
 
 STATUS: built. The result in the real Yak follows.
+
+Result of 507 in the real Yak: "scroll" brought the news page forward and moved it evenly with no model call; the chat folded and the bubble showed. Owner's report with a picture: sitting on the ground with bent legs looked bad.
+
+### Alpha.508 A table for the laptop, and a character with feelings
+
+Date: 2026-12-28. Source before: alpha.507 (c803886). Files: `Feelings.cs` (new), `Characters.cs`, `Companion.cs`, `Chat.cs`, `Small.cs`, `worker.py`, `actions.json`, `words.json`, `languages.txt`, `characters/yak/props/table.png`, `build.cmd`.
+
+- He sits at a small table. Its front hides the legs, both hands are behind the lid.
+- Feelings: an insult that is meant for him makes him hurt or cross, a failed task makes him disappointed or annoyed, each time shown in another way. He decides by himself how long it lasts, from four minutes up to two days at most. It grows less with every task that goes well and with kind words, ends with an apology or by itself, and then he says that he forgives. It is kept in `personality.json` in the user's folder, so it lasts over a restart. Only the face, the movements and his own short words change: every request is carried out as before. The words stand in `words.json` (`feelings.*`). A message with a quotation or a request to write something is never taken as an insult. A switch in the settings turns all of it off.
+- An insult or an apology alone is answered at once, without a model.
+- "Faster", "slower" or "stop" within two minutes after the scrolling ended is answered in the bubble and no longer goes to the model.
+- The request now stands last in what the model reads, after the rules, the conversation, the windows and the page. When the person begins to write or speak, the model on this computer already reads all of that (`read_ahead`), so only the request is left when it comes. Nothing is decided, stored or sent to another computer by it. It follows the setting that keeps the model ready.
+- Owner's real session on 507: "enter the site yaho" (written so by dictation) stayed on the open news page. A website that is named and is not the open one is now told to the model with its request (`names_a_website`).
+- In the same session three presses on an article failed: the browser was not in front, the page had renewed its list, and the name of the link was too long to be accepted as a name. Now the window comes to the front by itself before a press, and a long or shortened name of a story finds its one link.
+- Scrolling that is asked together with other steps ("open the article and scroll") now uses the same even scrolling as "scroll" alone.
+
+STATUS: built. The result in the real Yak follows.

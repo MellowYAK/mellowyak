@@ -160,6 +160,18 @@ he.fun.magnifier_pocket|מוציא את הזכוכית המגדלת|מוציא �
 he.fun.magnifier_other|ומה יש כאן|ומה יש כאן
 he.fun.lost|רגע, איפה הזכוכית המגדלת שלי?|רגע, איפה הזכוכית המגדלת שלי?
 he.fun.found|מצאתי!|מצאתי!
+he.feel.hurt1|זה קצת פגע בי.|זה קצת פגע בי.
+he.feel.hurt2|אאוץ'. זה לא היה נעים.|אאוץ'. זה לא היה נעים.
+he.feel.hurt3|אני באמת משתדל, אתם יודעים. זה מעליב.|אני באמת משתדל, אתם יודעים. זה מעליב.
+he.feel.angry1|עכשיו אני כועס.|עכשיו אני כועס.
+he.feel.angry2|הממ. אני אעזור בכל מקרה, אבל בלי חיוך.|הממ. אני אעזור בכל מקרה, אבל בלי חיוך.
+he.feel.angry3|זה ממש לא יפה. אני צריך קצת זמן.|זה ממש לא יפה. אני צריך קצת זמן.
+he.feel.moment|תודה שאמרתם. תנו לי עוד כמה דקות.|תודה שאמרתם. תנו לי עוד כמה דקות.
+he.feel.forgive1|טוב, סלחתי.|טוב, סלחתי.
+he.feel.forgive2|סלחתי. שוב חברים!|סלחתי. שוב חברים!
+he.feel.forgive3|בסדר, זה מאחורינו. מה עושים עכשיו?|בסדר, זה מאחורינו. מה עושים עכשיו?
+he.feel.over|טוב, כבר עבר לי. סלחתי.|טוב, כבר עבר לי. סלחתי.
+he.small.scroll_over|הגלילה כבר הסתיימה. אפשר לומר "תגלול" כדי להמשיך.|הגלילה כבר הסתיימה. אפשר לומר "תגלול" כדי להמשיך.
 he.small.open|לפתוח את השיחה המלאה|לפתוח את השיחה המלאה
 he.small.scrolling|אני גולל|אני גולל
 he.small.replaced|עצרתי ועובר לבקשה החדשה.|עצרתי ועובר לבקשה החדשה.
@@ -202,6 +214,19 @@ fun.magnifier_pocket|Taking out my magnifying glass|Достаю лупу
 fun.magnifier_other|And here, what is this|А здесь что такое
 fun.lost|Wait, where is my magnifying glass?|Подождите, где моя лупа?
 fun.found|Found it!|Нашёл!
+feel.setting|Yak has feelings: he can be hurt or cross, and forgives (he always does what you ask)|У Яка есть чувства: он может обидеться и простить (просьбы он выполняет всегда)
+feel.hurt1|That hurt me a little.|Мне немного обидно.
+feel.hurt2|Ouch. That was not nice.|Ой. Это было неприятно.
+feel.hurt3|I am doing my best, you know. That hurts.|Я ведь стараюсь. Мне обидно.
+feel.angry1|Now I am cross with you.|Теперь я на вас сержусь.
+feel.angry2|Hmph. I will help you anyway, but I am not smiling.|Хм. Помогать буду, но улыбаться не стану.
+feel.angry3|That was really not nice. I need some time.|Это было совсем некрасиво. Мне нужно время.
+feel.moment|Thank you for saying it. Give me a few more minutes.|Спасибо, что сказали. Дайте мне ещё несколько минут.
+feel.forgive1|All right, I forgive you.|Ладно, я прощаю.
+feel.forgive2|Forgiven. Friends again!|Прощаю. Снова друзья!
+feel.forgive3|Fine, it is behind us. What shall we do now?|Хорошо, забыли. Чем займёмся?
+feel.over|All right, I am not cross any more. I forgive you.|Ладно, я больше не сержусь. Прощаю.
+small.scroll_over|The scrolling has already ended. Say "scroll" to go on.|Прокрутка уже закончилась. Скажите «прокрути», чтобы продолжить.
 fun.laptop|One moment, checking on my own computer|Секунду, смотрю на своём компьютере
 fun.knock_laptop|Come on, computer, wake up!|Ну же, компьютер, проснись!
 fun.magnifier|Reading it closely|Читаю внимательно

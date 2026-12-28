@@ -61,10 +61,12 @@ sealed partial class Yak {
         public double seconds {get;set;} public string left {get;set;} public string right {get;set;} public string left_shape {get;set;} public string right_shape {get;set;} public string prop {get;set;} public double prop_size {get;set;} public double[] prop_shift {get;set;} public bool prop_level {get;set;}
         // A laptop is no thing in one hand: it stands on its own before the body. desk is its place, desk_open how far the lid is up, desk_layer whether it is behind the body, under the hands or before them. sit bends the legs, ease below 1 makes the arms slower.
         public double[] desk {get;set;} public double desk_open {get;set;} public string desk_layer {get;set;} public double[] sit {get;set;} public double ease {get;set;} public bool left_over {get;set;}
+        // Degrees by which the brows bend: above 0 inwards and down, angry; below 0 hurt.
+        public double frown {get;set;}
         public double[] left_swing {get;set;} public double[] right_swing {get;set;} public double prop_turn {get;set;} public double nod {get;set;} public double nod_swing {get;set;} public double nod_speed {get;set;} public double drop {get;set;} public double turn {get;set;} public double turn_swing {get;set;}
         public double brow {get;set;} public double[] look {get;set;} public string mouth {get;set;} public double hop {get;set;} public double step {get;set;} public double sway {get;set;} public string view {get;set;} public bool hidden {get;set;} public Dictionary<string,string> name {get;set;}
     }
-    sealed class Stance {public Act act;public long now,since;public double gazeX,gazeY,beat,closure,energy=1;public bool asleep,wondering,still,follows;}
+    sealed class Stance {public Act act;public long now,since;public double gazeX,gazeY,beat,closure,energy=1;public bool asleep,wondering,still,follows;public int sour;}
 
     sealed class Puppet : Canvas {
         const double Tall=174;const int Sharp=620;
@@ -83,7 +85,7 @@ sealed partial class Yak {
         readonly TranslateTransform hopping=new TranslateTransform(),headShift=new TranslateTransform(),faceShift=new TranslateTransform(),muzzleShift=new TranslateTransform(),mouthShift=new TranslateTransform(),hairShift=new TranslateTransform(),look=new TranslateTransform(),browShift=new TranslateTransform();
         readonly Soft nod=new Soft(),turn=new Soft(),drop=new Soft(),browUp=new Soft(),lean=new Soft(),stride=new Soft();
         ImageSource held;double heldSize;
-        Canvas desk;readonly ScaleTransform lid=new ScaleTransform();readonly TranslateTransform deskShift=new TranslateTransform();readonly Soft deskX=new Soft(),deskY=new Soft(),deskOpen=new Soft(),deskSeen=new Soft();
+        Canvas desk;Image table;readonly TranslateTransform tableShift=new TranslateTransform();readonly RotateTransform tableTurn=new RotateTransform();readonly Soft tableSeen=new Soft();readonly ScaleTransform lid=new ScaleTransform();readonly TranslateTransform deskShift=new TranslateTransform();readonly Soft deskX=new Soft(),deskY=new Soft(),deskOpen=new Soft(),deskSeen=new Soft();
         readonly ScaleTransform[] thighs={new ScaleTransform(),new ScaleTransform()},shins={new ScaleTransform(),new ScaleTransform()};readonly TranslateTransform[] shinShift={new TranslateTransform(),new TranslateTransform()};readonly Soft[] sitting={new Soft(),new Soft(),new Soft(),new Soft()};
         static readonly double[] Standing={0,1,0,1};
         readonly double k,travelX,travelY,handScale;double lidTop,lidBottom;long last=-1;
@@ -121,7 +123,7 @@ sealed partial class Yak {
             upper.Children.Add(head);SetZIndex(head,30);Children.Add(upper);
             Point feet=spots["feet"],neck=spots["neck"];leaning.CenterX=breathing.CenterX=feet.X;leaning.CenterY=breathing.CenterY=feet.Y;nodding.CenterX=neck.X;nodding.CenterY=neck.Y;
             Join(this,leaning,hopping);Join(upper,breathing);Join(head,nodding,headShift);face.RenderTransform=faceShift;
-            if(parts.ContainsKey("fringe"))parts["fringe"].RenderTransform=hairShift;if(parts.ContainsKey("brows"))parts["brows"].RenderTransform=browShift;
+            if(parts.ContainsKey("fringe"))parts["fringe"].RenderTransform=hairShift;if(parts.ContainsKey("brows"))Brows();
             parts["pupils"].RenderTransform=look;if(!sideways)foreach(var one in new[]{"smile","talk","wow","sad"})if(parts.ContainsKey(one))parts[one].RenderTransform=mouthShift;Lids();
         }
         // Nose and muzzle are painted on the head. They get a layer of their own with a soft edge, so that they move with the face and, being nearest, a little further than it.
@@ -130,6 +132,13 @@ sealed partial class Yak {
             var soft=new RadialGradientBrush {MappingMode=BrushMappingMode.Absolute,Center=middle,GradientOrigin=middle,RadiusX=165*k,RadiusY=110*k};
             soft.GradientStops.Add(new GradientStop(Colors.Black,0));soft.GradientStops.Add(new GradientStop(Colors.Black,.64));soft.GradientStops.Add(new GradientStop(Colors.Transparent,1));soft.Freeze();
             image.OpacityMask=soft;image.RenderTransform=muzzleShift;return image;
+        }
+        // The brows are one picture. Each half turns about its own middle, so that they can look angry or hurt.
+        readonly RotateTransform[] browTurn={new RotateTransform(),new RotateTransform()};readonly Soft frown=new Soft();
+        void Brows(){
+            var all=parts["brows"];double middle=spots["eyes"].X;var other=Picture(all.Source,Width,Height);((Panel)all.Parent).Children.Insert(((Panel)all.Parent).Children.IndexOf(all),other);
+            all.Clip=new RectangleGeometry(new Rect(0,0,middle,Height));other.Clip=new RectangleGeometry(new Rect(middle,0,Width-middle,Height));
+            for(int i=0;i<2;i++){browTurn[i].CenterX=middle+(i==0?-1:1)*76*k;browTurn[i].CenterY=354*k;Join(i==0?all:other,browTurn[i],browShift);}
         }
         static void Join(UIElement item,params Transform[] all){var group=new TransformGroup();foreach(var one in all)group.Children.Add(one);item.RenderTransform=group;}
         static double Angle(Point from,Point to){return Math.Atan2(to.Y-from.Y,to.X-from.X)*180/Math.PI;}
@@ -222,6 +231,13 @@ sealed partial class Yak {
             if(jump)deskSeen.Jump(shown?1:0);else deskSeen.To(shown?1:0,seconds,14);
             deskShift.X=deskX.At;deskShift.Y=deskY.At;lid.ScaleY=deskOpen.At;desk.Opacity=Math.Max(0,Math.Min(1,deskSeen.At));
         }
+        // He sits at a small table. Its front hides the legs, and it stays where it stands while he breathes and leans.
+        void Table(Act act,double seconds,bool jump){
+            bool wanted=act.sit!=null && act.desk!=null;if(table==null){if(!wanted)return;double w=1000*k;table=Picture(Small("props","table"),w,w*.33);SetLeft(table,spots["neck"].X-w/2);SetZIndex(table,44);tableTurn.CenterX=spots["feet"].X-spots["neck"].X+w/2;Join(table,tableShift,tableTurn);upper.Children.Add(table);jump=jump || last<0;}
+            if(jump)tableSeen.Jump(wanted?1:0);else tableSeen.To(wanted?1:0,seconds,wanted?4.5:12);
+            double floor=spots["feet"].Y+12*k-table.Height;SetTop(table,floor);tableTurn.CenterY=table.Height;
+            tableShift.Y=-hopping.Y+(1-tableSeen.At)*26*k;tableTurn.Angle=-leaning.Angle;table.Opacity=Math.Max(0,Math.Min(1,tableSeen.At*1.6-.3));
+        }
         static readonly string[] Resting={"down","pocket","hip","behind"};
         static readonly string[] Touching={"mouth","chin","ear","eyes","head","chest"};
         internal void Move(Stance p){
@@ -229,7 +245,8 @@ sealed partial class Yak {
             bool talking=p.beat>.18;double breath=p.still?0:Math.Sin(t*(p.asleep?1.1:1.9))*p.energy,s=p.since/1000.0;
             double x=p.follows || act.look==null?p.gazeX:act.look[0],y=p.follows || act.look==null?p.gazeY:act.look[1],closed=p.asleep?1:p.closure;
             double nodTo=act.nod+(p.still?0:act.nod_swing*Math.Sin(t*(act.nod_speed>0?act.nod_speed:1.4)))+(p.follows?3.2*p.gazeX:0),dropTo=act.drop+(p.follows?1.6*p.gazeY:0),turnTo=act.turn+(p.still?0:act.turn_swing*Math.Sin(s*2.6))+(p.follows?p.gazeX:0),browTo=act.brow,leanTo=(p.still?0:.7*Math.Sin(t*.62)*p.energy+act.sway*Math.Sin(t*4.2));
-            string mouth=act.mouth??"smile";if(p.wondering){mouth="wow";browTo=-2.6;}if(talking){mouth="talk";browTo-=1.2*p.beat;}if(p.asleep){nodTo=7;dropTo=4;turnTo=leanTo=0;mouth="smile";}if(!Has(mouth))mouth="smile";
+            string mouth=act.mouth??"smile";if(p.wondering){mouth="wow";browTo=-2.6;}if(talking){mouth="talk";browTo-=1.2*p.beat;}if(p.asleep){nodTo=7;dropTo=4;turnTo=leanTo=0;mouth="smile";}if(p.sour>0 && !talking && !p.asleep && act.frown==0){mouth="sad";browTo+=p.sour==2?1.6:-.6;}if(!Has(mouth))mouth="smile";
+            double frownTo=act.frown!=0?act.frown:p.asleep?0:p.sour==2?15:p.sour==1?-13:0;if(jump)frown.Jump(frownTo);else frown.To(frownTo,seconds,12);browTurn[0].Angle=frown.At;browTurn[1].Angle=-frown.At;
             foreach(var one in new[]{Tuple.Create(nod,nodTo,10.0),Tuple.Create(turn,turnTo,11.0),Tuple.Create(drop,dropTo,11.0),Tuple.Create(browUp,browTo,16.0),Tuple.Create(lean,leanTo,9.0),Tuple.Create(stride,act.step,8.0)}){if(jump)one.Item1.Jump(one.Item2);else one.Item1.To(one.Item2,seconds,one.Item3);}
             breathing.ScaleY=1+.009*breath;breathing.ScaleX=1-.004*breath;leaning.Angle=lean.At;hopping.Y=p.still?0:-act.hop*Math.Abs(Math.Sin(s*5.5))*(act.seconds>0?1:Math.Exp(-s*1.6));
             nodding.Angle=nod.At;headShift.X=1.4*turn.At;headShift.Y=drop.At;
@@ -243,6 +260,7 @@ sealed partial class Yak {
                 double thigh=(spots[i==0?"knee_left":"knee_right"].Y-hips[i].CenterY),shin=spots["feet"].Y-knees[i].CenterY,out_=i==0?1:-1;hips[i].Angle+=out_*sitting[0].At;knees[i].Angle-=out_*sitting[2].At;thighs[i].ScaleY=sitting[1].At;shins[i].ScaleY=sitting[3].At;shinShift[i].Y=thigh*(sitting[1].At-1);
                 // The body comes down by as much as the bent legs are shorter, so the shoes stay on the ground.
                 if(i==0)hopping.Y+=thigh+shin-thigh*sitting[1].At*Math.Cos(sitting[0].At*Math.PI/180)-shin*sitting[3].At*Math.Cos((sitting[0].At-sitting[2].At)*Math.PI/180);}
+            Table(act,seconds,jump);
             foreach(var one in new[]{"smile","talk","wow","sad"})if(Has(one))parts[one].Opacity=one==mouth?1:0;
             var lids=parts["closed"];lids.Opacity=closed>.04?1:0;lids.Clip=new RectangleGeometry(new Rect(0,0,Width,lidTop+(lidBottom-lidTop)*Math.Min(1,closed)));
         }
@@ -288,13 +306,13 @@ sealed partial class Yak {
     static string ActOf(Mood mood){return "mood_"+mood.ToString().ToLowerInvariant();}
     void MovePuppet(long now,Mood shown,bool asleep,bool wondering,bool follows,double beat,double closure,double energy,bool reduced){
         if(shown!=Mood.Rest || asleep || reduced || follows && curiousActive || nextWhim==0)nextWhim=now+9000+chance.Next(14000);
-        else if(doing.Length==0 && now>nextWhim && idleEnergy.Value>0){string wish=Whims[chance.Next(Whims.Length)];doing=wish;doingSince=now;nextWhim=now+(long)((Acts[wish].seconds+12+chance.Next(22))*1000*50/Math.Max(15,idleEnergy.Value));}
+        else if(doing.Length==0 && now>nextWhim && idleEnergy.Value>0){var wishes=Hurt?SourWhims:Whims;string wish=wishes[chance.Next(wishes.Length)];doing=wish;doingSince=now;nextWhim=now+(long)((Acts[wish].seconds+12+chance.Next(22))*1000*50/Math.Max(15,idleEnergy.Value));}
         if(doing.Length>0 && now-doingSince>=Acts[doing].seconds*1000)doing="";
-        string name=doing.Length>0 && (shown==Mood.Rest || shown==Mood.Happy)?doing:!reduced && (shown==Mood.Think || shown==Mood.Work) && child!=null?BusyAct(now,shown):now<greetUntil && shown==Mood.Rest?"wave":ActOf(shown);
+        string name=doing.Length>0 && (shown==Mood.Rest || shown==Mood.Happy)?doing:!reduced && (shown==Mood.Think || shown==Mood.Work) && child!=null?BusyAct(now,shown):now<greetUntil && shown==Mood.Rest && !Hurt?"wave":shown==Mood.Happy && Hurt?"grudging":shown==Mood.Sigh && Acts.ContainsKey(sighAct)?sighAct:ActOf(shown);
         if(name!=shownAct){shownAct=name;shownSince=now;}
         var act=Acts[name];var seen=View(act.view??"");
         foreach(var one in views.Values.Concat(new[]{puppet}))one.Visibility=one==seen?Visibility.Visible:Visibility.Collapsed;
-        seen.Move(new Stance {act=act,now=now,since=now-shownSince,gazeX=gazeX,gazeY=gazeY,beat=beat,closure=closure,energy=energy,asleep=asleep && doing.Length==0,wondering=wondering && doing.Length==0,still=reduced,follows=follows && shown==Mood.Rest && act.look==null});
+        seen.Move(new Stance {act=act,now=now,since=now-shownSince,gazeX=gazeX,gazeY=gazeY,beat=beat,closure=closure,energy=energy,asleep=asleep && doing.Length==0,wondering=wondering && doing.Length==0,still=reduced,follows=follows && shown==Mood.Rest && act.look==null,sour=Hurt?temper.angry?2:1:0});
     }
     // The same character seen from another side, if its folder has that side. Otherwise it stays in front.
     Puppet View(string side){

@@ -968,6 +968,10 @@ def early_look(handle,pid):
         diagnostic("early_look",labels=len(labels),duration_ms=round((time.monotonic()-began)*1000))
     except Exception as exc:diagnostic("early_look_failed",type=type(exc).__name__)
 
+def early_mark():
+    """Changes when the early look saw something new."""
+    return round(_early_look[7],2) if _early_look else 0
+
 def small_picture(handle):
     """A tiny grey picture of the window as it stands on the screen, only to tell whether anything changed. It is kept in memory and never leaves it."""
     import win32gui
@@ -5740,6 +5744,10 @@ def chat(req,messages,threads=None):
             # Models know different names for the levels. Only the short one changes the way of thinking, the others differ by their limit.
             if profile["effort"]=="low":data["chat_template_kwargs"]["reasoning_effort"]="low"
             data["thinking_budget_tokens"]=limit;data["max_tokens"]+=limit
+        if req.get("_read_ahead"):
+            began=time.monotonic()
+            obj=request(port,"/v1/chat/completions",__import__("engine").shape(model,dict(data,max_tokens=1)),timeout=60)[0];times=obj.get("timings") or {}
+            diagnostic("read_ahead",new=times.get("prompt_n"),kept=times.get("cache_n"),duration_ms=round((time.monotonic()-began)*1000));raise ReadAhead()
         try:__import__("engine").keep_beginning(model,data)
         except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:diagnostic("beginning_not_kept",type=type(exc).__name__)
         # Thinking needs its own time. Even a slow card writes about 25 tokens in a second.
@@ -5931,6 +5939,25 @@ def intent_hint(req):
     return req.get("_interpretation",{})
 
 
+# A model reads from the beginning, and what it has read stays read as long as nothing before it changes. So what stays the same comes first and the request itself comes last.
+STEADY_FIRST=("yourself","known_people","ongoing_matters","recent_conversations","conversation_title","historical_notes","active_conversation","operational_state","conversation_so_far","everything_open_now","program_in_use","looking_at")
+REQUEST_LAST=("person_memory","taught_by_person","mentioned_people","reviews_to_learn_from","this_chat_is_about_one_thing","interpretation_hint","names_a_website","original")
+
+def request_last(packet):
+    middle=[k for k in packet if k not in STEADY_FIRST and k not in REQUEST_LAST]
+    return {k:packet[k] for k in (*STEADY_FIRST,*middle,*REQUEST_LAST) if k in packet}
+
+class ReadAhead(BaseException):
+    """The model has read what stands before the request. Nothing was decided, and nothing is answered."""
+
+def website_named(goal,title):
+    """The last website that the request names with the word for a site, when the title of the open page does not carry the name."""
+    import re
+    found=[m[1] for m in re.finditer(spoken("website_named"),str(goal).casefold())]
+    if not found:return ""
+    name=found[-1].strip(".-");known=str(title).casefold()
+    return "" if len(name)<2 or name in spoken("website_named_not") or name.split(".")[0] in known else name
+
 def goal_context(req):
     """Separate dialogue, operational evidence and saved information for planning."""
     hint=intent_hint(req)
@@ -5992,6 +6019,8 @@ def goal_context(req):
         # After a dialog was closed no window is in use any more. The one the person was just looking at takes its place,
         # so that it comes back to the front when the task looks at it.
         if not current:req["_in_use_window"]=seen["window_handle"]
+    named=website_named(req["goal"],(current or {}).get("title",""))
+    if named:packet["names_a_website"]=dict(name=named,note="The person names this website and the open page does not carry that name. Spoken names are often written wrongly, so take the well-known site that sounds like it, such as Yahoo for yaho. Open that site first; do not carry out the request on the page that is open now. If the person changes their mind within the message, the last site they name counts.")
     if not req.get("useNotes"):
         packet["memory"]=("Switched off by the person. Nothing said here is kept after this conversation. If they ask to remember something, say that "
                           "memory is off, that you know it only during this conversation, and that memory can be switched on in the settings. Never claim that it was saved.")
@@ -6013,7 +6042,7 @@ def goal_context(req):
     fixture=experiment_context_fixture(req)
     if fixture:
         for channel,records in fixture.items():packet[channel]=packet[channel]+records
-    return packet
+    return request_last(packet)
 
 def experiment_context_fixture(req):
     """Load bounded synthetic context only in an explicitly configured experiment."""
@@ -20209,7 +20238,12 @@ def ensure_front(name,args,req):
         # A plain look never changes focus. Only a window that this task already opened or used returns.
         launched={l["binding"][0] for l in req.get("_launch_targets",[]) if l.get("binding")}|{req.get("_in_use_window")}
         if not ({binding[0]}|owners)&(fronts|launched):return # A message over such a window counts as well.
-    elif not developer_mode_active() and binding[0] not in fronts:return
+    elif not developer_mode_active() and binding[0] not in fronts:
+        # The person asked for work in this window. A window of another program that the guard still has to ask about stays where it is.
+        try:
+            strange=other_program(req,binding[0])
+            if strange and strange not in req.get("_other_programs_told",[]):return
+        except Exception:check_cancellation();return
     fronts.add(binding[0])
     foreground=win32gui.GetForegroundWindow()
     if foreground==binding[0] or win32gui.IsIconic(binding[0]) or req.get("_front_returns",0)>=6:return
@@ -21146,7 +21180,7 @@ def named_refs(args,req):
         if row and args.get("operation") in ("then","press","click","open"):
             args["operation"]=next((op for op in (("select","invoke") if row["role"] in ("RadioButton","TabItem") else ("expand","invoke") if row["role"] in ("MenuItem","ComboBox","TreeItem") else ("invoke","toggle","select")) if op in (row.get("actions") or [])),args["operation"])
         known=req.get("_uia_control_refs") or {};many=[x for x in args.get("refs") or [] if isinstance(x,str)] if many else many
-    named=lambda x:isinstance(x,str) and 0<len(x.strip())<=80 and x not in known and not re.fullmatch(r"\W*[0-9a-f]{24}\W*",x)
+    named=lambda x:isinstance(x,str) and 0<len(x.strip())<=400 and x not in known and not re.fullmatch(r"\W*[0-9a-f]{24}\W*",x)
     plain=lambda x:" ".join(str(x or "").split("\t")[0].replace("&","").split()).casefold()
     core=lambda x:" ".join(re.findall(r"\w+(?:[-.'+#%/]\w+)*[+#%]*",plain(x)))
     bare=lambda x:re.sub(r"^(?:message: )?(?:(?:button|checkbox|choice|link|item) )?","",x.strip())
@@ -21167,6 +21201,14 @@ def named_refs(args,req):
         if not fits and core(name):
             # "Email" is written as "Email: *" on the page. Signs around the words are no other name.
             fits=[r for r in rows if core(r.get("label"))==core(name) and [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
+        if not fits and len(core(name))>=25:
+            # The name of a story is long, and only a part of it was given, or its picture and its summary stand in the same link. Only the one shortest name that holds the other counts.
+            asked_core=core(name);able=lambda r:[*(r.get("actions") or []),*(r.get("unknown_actions") or [])]
+            near=[(len(core(r.get("label"))),r) for r in rows if able(r) and r.get("enabled") is not False and (asked_core in core(r.get("label")) or len(core(r.get("label")))>=25 and core(r.get("label")) in asked_core)]
+            links=[p for p in near if p[1]["role"] in ("Hyperlink","Button","MenuItem","TabItem")] or near
+            if links:
+                least=min(p[0] for p in links);fits=[p[1] for p in links if p[0]==least]
+                diagnostic("long_name_matched",count=len(fits))
         if len(fits)>1:
             fits=one_meant(fits,args.get("operation"),req)
             if len(fits)==1:diagnostic("name_settled_by",way="operation")

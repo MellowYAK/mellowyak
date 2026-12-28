@@ -1073,7 +1073,7 @@ sealed partial class Yak {
         };
         settings.Children.Add(useNotes);
         Add(settings,L("notes.title"),ShowMemories);
-        settings.Children.Insert(0,preview);settings.Children.Insert(0,tone);
+        settings.Children.Insert(0,feelings);settings.Children.Insert(0,preview);settings.Children.Insert(0,tone);
         secret.PasswordChanged+=delegate {ResetContext();thread.Children.Clear();bubble.IsOpen=false;};
         model.TextChanged+=delegate {ForgetWindow();recentGoals.Clear();lastTarget=lastFolder=currentGoal="";bubble.IsOpen=false;};
         AllowDrop=true;

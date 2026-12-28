@@ -35,7 +35,10 @@ def emit_not_dispatched(status,reason):
     else:text=primary
     emit("blocked",text,reason=reason,outcome=outcome)
 
+_muted=False
+
 def emit(kind, text, token="",reason=None, outcome=None):
+    if _muted:return
     frame=dict(kind=kind,text=text,token=token)
     if kind=="review" and outcome:
         for key in ("reviewEligible","riskEligible","riskAccepted"):
@@ -5269,6 +5272,13 @@ def run_tools(req,choice):
             forced={}
             continue
         call=dict(name=name,arguments=rt.grid_arguments(name,detail["arguments"],req))
+        if (name=="yak.surface_input" and isinstance(call["arguments"],dict) and call["arguments"].get("operation")=="scroll" and "yak.window_text" in catalog and
+            rt.scroll_asked(req) and not rt.quiet_mode(req) and not req.get("_glide_tried") and str(call["arguments"].get("target") or "").startswith("window:")):
+            # The person asked to see the page move. It moves evenly by itself to its end, without a decision for every part.
+            req["_glide_tried"]=True;rt.diagnostic("scroll_made_even")
+            choice={"name":"yak.window_text"};forced=dict(target=call["arguments"]["target"],scroll_along="normal")
+            req.pop("_native_pending",None)
+            continue
         if name=="yak.control_action" and isinstance(call["arguments"],dict):
             call["arguments"]=rt.pressed_choice(rt.named_refs(call["arguments"],req),req)
             unsettled=req.pop("_name_unsettled",None)
@@ -7285,11 +7295,47 @@ def main():
     dispatch_request(read())
 
 
+_last_request=None;_ahead=None
+
+def read_ahead(look):
+    """The person has turned to Yak. The model on this computer now reads the rules, the conversation and the screen, so that only the request is left to read when it comes.
+    It uses the settings of the request before. Nothing is decided, stored, shown or sent to another computer."""
+    global _ahead
+    if not _last_request or look.get("ahead") is not True or input_waiting():return
+    req=json.loads(_last_request)
+    if req.get("provider") or req.get("llama") or not req.get("directVisualProfile") or req.get("readOnly") or req.get("photo") or req.get("document") or rt.brain_mode():return
+    try:
+        import engine
+        if not engine.chosen(req["model"]) or not engine.running(req["model"]):return # A model that is not in memory is not loaded for a guess.
+    except (ImportError,AttributeError,OSError,ValueError):return
+    began=time.monotonic();before=(rt.strings,rt.scope,rt.task_id,rt.trace_context);view=json.dumps([look.get("window"),look.get("conversation"),rt.early_mark()])
+    if _ahead==view:return
+    req.update(goal="",feelingAnswer="",externalWindow=look.get("window"),externalPid=look.get("pid"),externalStamp=look.get("stamp") or 0,conversation=look.get("conversation") or "",_core=True,_read_ahead=True)
+    global _muted
+    try:
+        _muted=True;rt.strings=req["strings"];rt.trace_context=None;rt.task_id=__import__("uuid").uuid4().hex
+        rt.scope=json.dumps([0,False,req["model"],"chat",""])+(":"+req["conversation"] if req["conversation"] else "")
+        tool_turn(req,None)
+    except rt.ReadAhead:_ahead=view
+    except InterruptedError:raise
+    except Exception as exc:rt.diagnostic("read_ahead_failed",type=type(exc).__name__)
+    finally:
+        _muted=False;rt.strings,rt.scope,rt.task_id,rt.trace_context=before
+        rt.diagnostic("read_ahead_ended",ready=_ahead==view,duration_ms=round((time.monotonic()-began)*1000))
+
+def input_waiting():
+    """Whether the host has already sent something else, such as the request itself."""
+    if _control_bytes:return True
+    import msvcrt
+    from ctypes import wintypes as w
+    peek=ctypes.WinDLL("kernel32").PeekNamedPipe;peek.argtypes=[w.HANDLE,ctypes.c_void_p,w.DWORD,ctypes.c_void_p,ctypes.POINTER(w.DWORD),ctypes.c_void_p];waiting=w.DWORD()
+    return bool(peek(msvcrt.get_osfhandle(sys.stdin.fileno()),None,0,None,ctypes.byref(waiting),None)) and waiting.value>0
+
 def core_loop():
     # Private inherited stdin/stdout handles, no listener or public control port.
     # Keep UIA COM on this same worker thread between clean requests.
     import uuid
-    global terminal_buffer
+    global terminal_buffer,_last_request
     while True:
         try:line=read_control_line()
         except InterruptedError:return
@@ -7298,7 +7344,7 @@ def core_loop():
         if line.startswith('{"mode":"look"'):
             # Not a request: nothing is answered and nothing is sent to a model.
             try:
-                look=json.loads(line);rt.early_look(look.get("window"),look.get("pid"))
+                look=json.loads(line);rt.early_look(look.get("window"),look.get("pid"));read_ahead(look)
             except (ValueError,TypeError,AttributeError):pass
             continue
         terminal_buffer=[]
@@ -7313,6 +7359,7 @@ def core_loop():
             rt.task_id=uuid.uuid4().hex
             rt._request_tag=req.get("hostRun","")
             rt.scope="legacy"
+            if req.get("mode")=="chat":_last_request=line
             dispatch_request(req)
             rt.check_cancellation()
             clean=True
@@ -7386,6 +7433,8 @@ def run(req):
             try:ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
             except (AttributeError,OSError):pass
             rt.answer_language(req.get("goal"))
+            # An insult or an apology alone is no task: the character answers for itself, and no model is asked.
+            if isinstance(req.get("feelingAnswer"),str) and req["feelingAnswer"]:emit("answer",req["feelingAnswer"][:200]);return
             if rt.instant_command(req,emit,read):return
             rt.set_agent_guard(None)
     if req.get("mode")=="chat" and not req.get("photo") and not req.get("document"):

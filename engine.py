@@ -468,6 +468,9 @@ def hold(model,held):
 def alive(now):
     try:return bool(now.get("port")) and (web(f"http://127.0.0.1:{now['port']}/health",timeout=3).get("status")=="ok" if now.get("kind","") in ("","llama") else bool(web(f"http://127.0.0.1:{now['port']}/v1/models",timeout=3).get("data")))
     except (OSError,ValueError):return False
+def running(model):
+    """Whether this model is in memory and answers now."""
+    now=read(NOW);return now.get("model")==model and alive(now)
 def release():
     """The holder sees that its note is gone, ends the model and frees the cards."""
     now=read(NOW)
