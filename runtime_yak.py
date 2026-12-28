@@ -12760,6 +12760,20 @@ def control_press_point(item,rect,binding,req,prepare=False):
         except Exception:check_cancellation()
     return None
 
+def seen_wanted():
+    """The person turned on the switch to show what Yak sees."""
+    return (Path(os.environ.get("LOCALAPPDATA",""))/"HeyYak"/"show-seen.flag").exists()
+
+def seen_frame(rows):
+    """What Yak found in a window, for the frames on the screen: place in screen pixels, kind, name and the id that Yak uses for it. Names only, never what a field holds."""
+    out=[]
+    for i,row in enumerate(rows,1):
+        b=row.get("bounds_screen")
+        if not b or len(b)!=4 or b[2]-b[0]<3 or b[3]-b[1]<3:continue
+        out.append([int(b[0]),int(b[1]),int(b[2]),int(b[3]),str(row.get("role") or "")[:16],"" if row.get("password") else " ".join(str(row.get("label") or "").split())[:40],str(row.get("ref") or i)[:6]])
+        if len(out)>=600:break
+    return json.dumps(out,ensure_ascii=False)
+
 def yak_own_window(hwnd,req):
     """A window of Yak himself: his character, his card or his chat."""
     import win32process
@@ -17728,6 +17742,9 @@ def ui_action(key,a,req):
                     except Exception:pass
                 summary.append(dict(ref=token,role=role,label=label,value=value,actions=actions,
                                     focused=focused,editable=editable,**meta))
+        if not subtree and seen_wanted() and req.get("_surface_review"):
+            try:req["_surface_review"][0]("seen",seen_frame(summary))
+            except Exception as exc:diagnostic("seen_failed",type=type(exc).__name__)
         return valid,summary
     def state_digest(items):
         state=[(r["ref"],r["role"],r["label"],r["value"],r["focused"],r["enabled"]) for r in items]

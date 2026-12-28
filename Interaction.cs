@@ -214,7 +214,7 @@ sealed partial class Yak {
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly CheckBox visualAssist=Option("visual.assist");
     readonly CheckBox readyModel=Option("load.ready");
-    readonly CheckBox askGoogle=Option("google.switch"),googleFirst=Option("google.first"),googleSees=Option("google.sees"),closePopups=Option("popups.switch");
+    readonly CheckBox askGoogle=Option("google.switch"),googleFirst=Option("google.first"),googleSees=Option("google.sees"),closePopups=Option("popups.switch"),showSeen=Option("seen.switch");
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
     readonly CheckBox desktopInput=Option("mode.control");
     readonly CheckBox developerMode=new Tick {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
@@ -409,6 +409,10 @@ sealed partial class Yak {
         var popupsOff=System.IO.Path.Combine(home,"close-popups-off.flag");
         closePopups.IsChecked=!System.IO.File.Exists(popupsOff);
         closePopups.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(closePopups.IsChecked==true)System.IO.File.Delete(popupsOff);else System.IO.File.WriteAllText(popupsOff,"1");}catch(Exception){closePopups.IsChecked=!System.IO.File.Exists(popupsOff);status.Text=L("ui.cannot_save_preferences");}};
+        var seenOn=System.IO.Path.Combine(home,"show-seen.flag");
+        showSeen.IsChecked=System.IO.File.Exists(seenOn);showSeen.ToolTip=L("seen.help");
+        showSeen.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(showSeen.IsChecked==true)System.IO.File.WriteAllText(seenOn,"1");else{System.IO.File.Delete(seenOn);if(seenWindow!=null)seenWindow.Hide();}}catch(Exception){showSeen.IsChecked=System.IO.File.Exists(seenOn);status.Text=L("ui.cannot_save_preferences");}};
+        controls.Children.Add(showSeen);
         controls.Children.Add(closePopups);controls.Children.Add(askGoogle);controls.Children.Add(googleFirst);controls.Children.Add(googleSees);
         controls.Children.Add(shareResults);controls.Children.Add(askResultSharing);controls.Children.Add(visualAssist);controls.Children.Add(readyModel);
         controls.Children.Add(new TextBlock {Text=L("bridge.route"),TextWrapping=TextWrapping.Wrap});

@@ -41,8 +41,31 @@ def emit_not_dispatched(status,reason):
 
 _muted=False
 
+_seen_busy=[False]
+def show_seen_front():
+    """With the switch to show what Yak sees on: when a request ends, everything Yak finds in the window in front is framed on the screen, also when the request only opened a program."""
+    import os,win32gui,win32process
+    from pywinauto import Desktop
+    host=os.getppid();h=win32gui.GetForegroundWindow()
+    for _ in range(60):
+        if not h:return
+        try:
+            l,t,r,b=win32gui.GetWindowRect(h)
+            if (win32gui.IsWindowVisible(h) and not win32gui.IsIconic(h) and win32gui.GetWindowText(h) and r-l>200 and b-t>150 and l>-10000
+                    and win32process.GetWindowThreadProcessId(h)[1]!=host):break
+        except Exception:pass
+        h=win32gui.GetWindow(h,2)
+    else:return
+    _,rows=observe(Desktop(backend="uia").window(handle=h).wrapper_object(),1)
+    emit("seen",rt.seen_frame([dict(meta,role=role,label=label,ref=str(i)) for i,(_,role,label,value,meta) in enumerate(rows,1)]))
+
 def emit(kind, text, token="",reason=None, outcome=None):
     if _muted:return
+    if kind in TERMINAL_KINDS and not _seen_busy[0] and rt.seen_wanted():
+        _seen_busy[0]=True
+        try:show_seen_front()
+        except Exception as exc:rt.diagnostic("seen_failed",type=type(exc).__name__)
+        finally:_seen_busy[0]=False
     # The last planned step is over only when the whole request is.
     if kind=="answer" and reason=="completed":rt.plan_show(True)
     frame=dict(kind=kind,text=text,token=token)
@@ -73,7 +96,7 @@ def emit(kind, text, token="",reason=None, outcome=None):
         if outcome:frame["outcome"]=outcome
         run=getattr(rt,"_request_tag","")
         if run:frame["run"]=run
-    elif kind not in ("partial","mouse","typing","coreReady","aside"):
+    elif kind not in ("partial","mouse","typing","coreReady","aside","seen"):
         rt.trace("event",{"kind":kind,"text":text})
     if terminal_buffer is not None and kind in TERMINAL_KINDS:
         terminal_buffer.append(frame)

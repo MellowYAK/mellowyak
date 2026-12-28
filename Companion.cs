@@ -1108,7 +1108,7 @@ sealed partial class Yak : Window {
                 Event ev=json.Deserialize<Event>(line);
                 if(!String.IsNullOrEmpty(ev.run) && !String.Equals(ev.run,runTag,StringComparison.Ordinal))continue;
                 if(TerminalEvent(ev.kind))authoritativeTerminal=true;
-                if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing" && ev.kind!="aside"){
+                if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing" && ev.kind!="aside" && ev.kind!="seen"){
                     workerPhase=ev.kind;if(ev.mutationUncertain.HasValue)mutationUncertain=ev.mutationUncertain.Value;HostLog("received");
                 }
                 if(ev.kind!="planning" && ev.kind!="usage" && ev.kind!="taskRating" && ev.kind!="taskBegun" && ev.kind!="loading")EndPlanning();
@@ -1155,6 +1155,7 @@ sealed partial class Yak : Window {
                     case "taskBegun": if(mode=="chat")begunTurn=ev.text;break; // Known from the beginning, so that a stopped request can be judged as well.
                     case "taskRating": if(mode=="chat")ratingTurn=ev.text;break;
                     case "mouse": clickAt=motionTime.ElapsedMilliseconds; ActedHere(); ShowActionRing(); break;
+                    case "seen": ShowSeen(ev.text); break; // The switch to show what Yak sees: frames around what he found.
                     case "aside": AsideFrom(ev.text); break; // Yak is about to press there: his card and he himself make room first.
                     case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;
                     case "step": StepTimeout(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;

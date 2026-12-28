@@ -4955,3 +4955,13 @@ Date: 2026-12-28. Source before: alpha.657 (dbf3daf). Files: runtime_yak.py, wor
 - The 657 Yad2 test was stopped by the owner, who will suggest a new way for searches; the owner's request text arrived with a stray first letter from the message box.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.659 Switch to show what Yak sees
+
+Date: 2026-12-28. Source before: alpha.658 (dd95243). Files: runtime_yak.py, worker.py, Companion.cs, Extras.cs, Interaction.cs, languages.txt.
+
+- Owner's request 2026-12-28: a mode that the person turns on, in which every element that Yak finds is shown on the screen, framed, with its id, so the person sees what Yak recognises (for example after "open Photoshop": every element, menu and area).
+- New switch in the settings, next to the other Yak behaviour switches: "Show what Yak sees" (`show-seen.flag`, texts `seen.switch` and `seen.help` in languages.txt). When it is on, every whole-window read of controls sends a `seen` event with place, kind, name and the short id that Yak uses (first characters of the ref); when a request ends, the window in front is read once more and framed, so a request that only opened a program also shows what Yak finds there.
+- The host draws Yak-Pink frames and small labels in a topmost window over all monitors that takes no clicks, no focus, is not in the window switcher and is left out of screen pictures (display affinity 0x11), like the action ring. The frames go away after 30 s or when the switch is turned off. Field contents and passwords are never shown, names only. Global for every program and website.
+
+STATUS: built. The result in the real Yak follows.

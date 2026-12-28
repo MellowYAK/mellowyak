@@ -76,6 +76,41 @@ sealed partial class Yak {
             actionRingTimer.Stop();actionRingTimer.Start();
         }catch(Exception ex){HostLog(ex.GetType().Name);}
     }
+    // The switch to show what Yak sees: a frame around every element that Yak found, with his id, its kind and its name. It takes no clicks and is left out of Yak's own pictures.
+    System.Windows.Window seenWindow;System.Windows.Controls.Canvas seenCanvas;System.Windows.Threading.DispatcherTimer seenTimer;
+    void ShowSeen(string text){
+        if(!System.IO.File.Exists(System.IO.Path.Combine(home,"show-seen.flag"))){if(seenWindow!=null)seenWindow.Hide();return;}
+        try{
+            var all=json.DeserializeObject(text??"[]") as object[];if(all==null)return;
+            if(seenWindow==null){
+                seenCanvas=new System.Windows.Controls.Canvas();
+                var made=new System.Windows.Window {WindowStyle=System.Windows.WindowStyle.None,AllowsTransparency=true,Background=System.Windows.Media.Brushes.Transparent,
+                    ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,ResizeMode=System.Windows.ResizeMode.NoResize,Content=seenCanvas};
+                var handle=new System.Windows.Interop.WindowInteropHelper(made).EnsureHandle();
+                SetWindowStyleBits(handle,-20,WindowStyleBits(handle,-20)|0x20|0x80|0x8000000);
+                if(!SetWindowDisplayAffinity(handle,0x11)){made.Close();return;}
+                seenWindow=made;
+                seenTimer=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromSeconds(30)};
+                seenTimer.Tick+=delegate {seenTimer.Stop();seenWindow.Hide();};
+                Closed+=delegate {seenWindow.Close();};
+            }
+            seenWindow.Left=SystemParameters.VirtualScreenLeft;seenWindow.Top=SystemParameters.VirtualScreenTop;seenWindow.Width=SystemParameters.VirtualScreenWidth;seenWindow.Height=SystemParameters.VirtualScreenHeight;
+            seenCanvas.Children.Clear();var units=Units();double ox=SystemParameters.VirtualScreenLeft,oy=SystemParameters.VirtualScreenTop;
+            var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF,0x00,0x80));
+            var under=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(215,0xFF,0x00,0x80));
+            foreach(object one in all){
+                var row=one as object[];if(row==null || row.Length<7)continue;
+                var a=units.Transform(new Point(Convert.ToDouble(row[0]),Convert.ToDouble(row[1])));var b=units.Transform(new Point(Convert.ToDouble(row[2]),Convert.ToDouble(row[3])));
+                var box=new System.Windows.Shapes.Rectangle {Width=Math.Max(2,b.X-a.X),Height=Math.Max(2,b.Y-a.Y),Stroke=pink,StrokeThickness=1.5};
+                System.Windows.Controls.Canvas.SetLeft(box,a.X-ox);System.Windows.Controls.Canvas.SetTop(box,a.Y-oy);seenCanvas.Children.Add(box);
+                string name=Convert.ToString(row[5]);
+                var tag=new System.Windows.Controls.TextBlock {Text=Convert.ToString(row[6])+" "+Convert.ToString(row[4])+(name.Length>0?": "+name:""),FontSize=10,
+                    Foreground=System.Windows.Media.Brushes.White,Background=under,Padding=new Thickness(2,0,2,0),MaxWidth=240,TextTrimming=TextTrimming.CharacterEllipsis};
+                System.Windows.Controls.Canvas.SetLeft(tag,a.X-ox);System.Windows.Controls.Canvas.SetTop(tag,Math.Max(0,a.Y-oy-13));seenCanvas.Children.Add(tag);
+            }
+            seenWindow.Show();seenTimer.Stop();seenTimer.Start();HostLog("seen_"+all.Length);
+        }catch(Exception ex){HostLog(ex.GetType().Name);}
+    }
     readonly CheckBox autoRest=Option("chat.rest");
     readonly DispatcherTimer presence=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(950)};
     bool resting,closing;
