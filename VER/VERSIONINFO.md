@@ -5912,4 +5912,12 @@ Date: 2026-12-28. Source before: alpha.648 (411ee3c). Files: Wake.cs, runtime_ya
 - "Hey Yak" is no longer heard in other sounds of the room. The recogniser knew only the call, so any speech was taken for it with a confidence of 0.9, and Yak recorded and sent what the room said while nobody was at the computer. Other speech now has a place of its own and is dropped.
 - A request that says the name of a button of the program in front goes to work at once, without first asking Google and ChatGPT. That wait had taken up to 16 seconds.
 
+STATUS: built. A button named in the request ran in 2.9 s without a model (PASS). A check box set back by its program was pressed for a minute: corrected in 650.
+
+### Alpha.650 No endless repeats
+
+Date: 2026-12-28. Source before: alpha.649 (40a2aa2). Files: runtime_yak.py.
+
+- After three inputs in a row that left the page as it was, Yak sends no further input in the same request and says what did not take effect. In 649 a check box that its program set back at once was pressed again and again for a minute.
+
 STATUS: built. The result in the real Yak follows.

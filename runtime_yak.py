@@ -24851,6 +24851,13 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                 observation_allowed=bool(is_observation(blocked_name) and not markers),
                 dispatch_attempted=False,native_executed=False)
             raise NativeActionRejected("unresolved_effect")
+        if params.get("name") in ("yak.control_action","yak.surface_input"):
+            # The same words on the page after every input: the program refuses it or sets it back. Pressing on would only repeat it without end.
+            seen=(req.get("_read_here") or [""])[-1]
+            req["_still"]=req.get("_still",0)+1 if seen and seen==req.get("_still_page") else 0;req["_still_page"]=seen
+            if req["_still"]>=3:
+                diagnostic("input_without_change_stopped",count=req["_still"])
+                raise NativeExecutionError("no_change_after_three_inputs","input")
         if params.get("name")=="yak.surface_input":req["_physical_input_started"]=False
         if req.get("_agent_execution") and not agent_tools_allowed(req):
             raise PermissionError("Agent Tools disabled")
