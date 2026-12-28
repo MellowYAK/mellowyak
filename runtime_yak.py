@@ -2231,6 +2231,7 @@ def instant_command(source,emit,read):
                 # A switch is only pressed when it is known to stand the other way.
                 now={"on":1,"off":0}.get(same[0].get("now"))
                 if plan.get("state") or now is not None or same[0].get("role")=="CheckBox":
+                    if now==0 and not plan.get("state") and plan.get("asked") and way_meaning(plan["asked"])["turn"] in ("","on"):plan=dict(plan,state="on") # A tool that stands off and is asked for: pressing it chooses it.
                     if now is None or not plan.get("state"):
                         if now is None and isinstance(plan.get("told"),list):plan["told"].append("no_switch")
                         return False
@@ -7548,7 +7549,7 @@ def talk_ask(req,question,seconds,expert,show,picture,site):
     from urllib.parse import quote,urlsplit
     from pywinauto.uia_defines import IUIA
     exe=default_browser();before=set();front=win32gui.GetForegroundWindow();uia=IUIA().iuia;began=time.monotonic();window=0;out={};stopped="";stay=False;ours=False
-    start,here,read_page=EXPERTS[expert]
+    start,here,read_page=EXPERTS[expert];closed_since=0
     def windows():
         found=[]
         def one(h,_):
@@ -7609,6 +7610,11 @@ def talk_ask(req,question,seconds,expert,show,picture,site):
                     if front:give_front_back(front,req)
                     continue
                 ours=bool(host);out=read_page(uia,page,question)
+                if expert=="chatgpt" and not out:
+                    # A finished page without a box to write in lets nobody ask any more, for example because it wants a sign-in now. It is not answered and not got around.
+                    bare=page.FindAll(4,uia.CreatePropertyCondition(30003,50000)).Length>3 and not page.FindFirst(4,uia.CreatePropertyCondition(30003,50004))
+                    closed_since=(closed_since or time.monotonic()) if bare else 0
+                    if bare and time.monotonic()-closed_since>2:stopped="limit";break
             except InterruptedError:raise
             except Exception:check_cancellation()
     finally:
@@ -8002,7 +8008,7 @@ def expert_row(req,emit,read):
             plans.append((tr("expert.open",s["open"]),dict(kind="address",url=site,app="default",new=False,same=False) if site else dict(kind="open",name=s["open"])))
             if site:req["_address_words"]=json.dumps([site])
             elif program_browser(s["open"],dict(req,_agent_execution=True),emit,read):diagnostic("expert_row",stage="no_address");return False
-        else:plans.append((tr("expert.press",s["press"]),dict(kind="named",name=s["press"],clicked=True,advised=True,also=s.get("also") or [],state=s.get("state"))))
+        else:plans.append((tr("expert.press",s["press"]),dict(kind="named",name=s["press"],clicked=True,advised=True,also=s.get("also") or [],state=s.get("state"),asked=str(req.get("goal") or ""))))
     early=req.get("_opened_early")
     if early and plans[0][1]["kind"]=="open" and same_program(plans[0][1]["name"],early[0]):plans[0][1]["window"]=early[1]
     plan_state.update(asked=True,own=True,steps=[t for t,_ in plans],at=1);plan_state.pop("shown",None);plan_show()
@@ -8022,7 +8028,8 @@ def google_assist(req,query,emit,form=None,want=None):
     if not order:diagnostic("expert_none",role=role);return {}
     who,found=expert_race(req,role,order,question,"plan",dict(google=14,chatgpt=20),emit,want=want or ("do","plan","need","address","value","code","kind") if form else want);who=who or order[0]
     # A page that wants to know whether a person is there is left alone.
-    if not found and google_rests():emit("toolStep",tr("google.check"))
+    if not found and "google" in order and google_rests():emit("toolStep",tr("google.check"))
+    if not found and "chatgpt" in order and google_rests(expert="chatgpt"):emit("toolStep",tr("chatgpt.check"));return {}
     if not found:emit("toolStep",tr("google.none" if len(order)>1 or who=="google" else "chatgpt.none"));return {}
     # The person hears what comes now as soon as it is known, also while the program is still coming up.
     if found.get("say") and not found.get("need") and not found.get("kind"):emit("saying",found["say"])
@@ -8049,7 +8056,7 @@ def chatgpt_window(req,emit):
     if len(said)>400 or private_text(said):return False
     emit("toolStep",tr("chatgpt.asking"));began=time.monotonic()
     out=google_ask(req,found["ask"].strip(" ,:.-"),45,"chatgpt",True);answer=out.get("text","")
-    if out.get("stopped"):google_rests(True,"chatgpt")
+    if out.get("stopped"):google_rests(True,"chatgpt");emit("answer",tr("chatgpt.check"));return True
     expert_note("chatgpt","writer",bool(answer),(time.monotonic()-began)*1000)
     emit("answer",tr("chatgpt.says",answer) if answer else tr("chatgpt.none"));return True
 

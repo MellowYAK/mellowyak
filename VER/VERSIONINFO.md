@@ -5650,3 +5650,12 @@ Date: 2026-12-28. Source before: alpha.620 (835884e). Files: runtime_yak.py, lan
 - When the person names a button of a program and it is not there, Yak says so at once and presses nothing else.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.622 An expert at its limit rests
+
+Date: 2026-12-28. Source before: alpha.621 (d4b97d1). Files: runtime_yak.py, expert_plan.py, words.json, languages.txt.
+
+- An expert whose page wants a sign-in now is recognised within a few seconds, left alone for half an hour and told to the person. Yak goes on with its own model at once. Nothing is done to get around the limit.
+- A tool that an expert names without saying on or off is chosen when it stands off, instead of being looked for again and again.
+
+STATUS: built. The result in the real Yak follows.

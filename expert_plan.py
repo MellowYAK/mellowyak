@@ -546,7 +546,7 @@ class Runner:
 
     def do_press(self,step,after):
         pid=self.work_window()
-        if not self.instant(label(step),dict(kind="named",name=step["name"],clicked=True,advised=True,also=step.get("also") or [],state=step.get("state")),8 if self.page else 3):raise Stop("name")
+        if not self.instant(label(step),dict(kind="named",name=step["name"],clicked=True,advised=True,also=step.get("also") or [],state=step.get("state"),asked=str(self.source.get("goal") or "")),8 if self.page else 3):raise Stop("name")
         self.page=False;self.follow(pid);self.unfold(step["name"],after)
 
     def do_choose(self,step,after):

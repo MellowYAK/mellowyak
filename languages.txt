@@ -3430,7 +3430,9 @@ chatgpt.none|ChatGPT gave no answer.|ChatGPT не дал ответа.
 he.chatgpt.asking|שואל את ChatGPT|שואל את ChatGPT
 he.chatgpt.says|ChatGPT עונה: {0}|ChatGPT עונה: {0}
 he.chatgpt.none|ChatGPT לא נתן תשובה.|ChatGPT לא נתן תשובה.
+chatgpt.check|ChatGPT has reached its limit without an account. I leave it alone for half an hour and go on by myself.|ChatGPT исчерпал лимит без аккаунта. Я не трогаю его полчаса и продолжаю сам.
 google.check|Google wants to know whether a person is there. I leave that page and go on another way.|Google хочет убедиться, что здесь человек. Я оставляю эту страницу и продолжаю иначе.
+he.chatgpt.check|ChatGPT הגיע למגבלה שלו ללא חשבון. אני מניח לו לחצי שעה וממשיך לבד.|ChatGPT הגיע למגבלה שלו ללא חשבון. אני מניח לו לחצי שעה וממשיך לבד.
 he.google.check|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.
 expert.open|Open {0}|Открыть {0}
 he.expert.open|לפתוח את {0}|לפתוח את {0}
