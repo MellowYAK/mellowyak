@@ -7331,7 +7331,7 @@ def said_steps(text):
 def said_done(t):
     """Whether a free answer says the request is done."""
     import re
-    return bool(re.search(r"\u05d4\u05e6\u05dc\u05d7\u05e0\u05d5|\u05e1\u05d9\u05d9\u05de\u05ea|\u05d6\u05d4\u05d5[,! ]|\bdone\b|\bsucceeded\b|\byou did it\b|\u0433\u043e\u0442\u043e\u0432\u043e|\u0443\u0441\u043f\u0435\u0448\u043d\u043e",t,re.I))
+    return bool(re.search(r"\u05d4\u05e6\u05dc\u05d7\u05e0\u05d5|\u05d4\u05e6\u05dc\u05d7\u05ea|\u05e1\u05d9\u05d9\u05de\u05e0\u05d5|\u05e1\u05d9\u05d9\u05de\u05ea|\u05d4\u05de\u05e9\u05d9\u05de\u05d4 \u05d4\u05d5\u05e9\u05dc\u05de\u05d4|\ball done\b|\byou are done\b|\byou did it\b|\bsucceeded\b",t,re.I))
 
 def said_to_steps(text):
     """Steps out of a free answer: each word that says press, choose or type takes the first quoted text after it, the text written on the element. What stands in brackets only explains where; the same step twice, as in a closing summary, is taken once."""
@@ -7584,12 +7584,13 @@ def talk_begin(req):
 
 def talk_over(mode,answer,planned=False):
     """A request is over. The windows stay only when the person was asked something."""
+    import psutil
     if mode not in ("chat","task","expertTry"):return
     asks=mode=="chat" and str(answer or "").rstrip(" \u200e\u200f").endswith("?")
     for site,talk in list(_talks.items()):
         if asks and talk["own"].is_running():talk_note(site,talk["own"],"asks" if planned else "waits")
-        elif talk["own"].is_running():talk_note(site,talk["own"],"kept") # Stays for the next request of the session.
-        else:talk_end(site)
+        elif talk["own"].is_running() or psutil.pid_exists(talk["own"].pid):talk_note(site,talk["own"],"kept") # Stays for the next request of the session, also after a request that was not finished.
+        else:diagnostic("expert_talk",stage="gone",expert=site);talk_end(site)
 
 def talk_leave():
     """This worker ends by itself: nobody goes on with what it was doing."""
@@ -7681,11 +7682,64 @@ def sight_page(uia,page,question):
 
 SIGHT_FORM='Answer only with JSON: {"answer":"","press":"","x":null,"y":null}. answer: the answer in the language of the question. press: only when something in the picture is to be pressed, its exact label as visible. x and y: its centre in percent of the width and the height of the picture.'
 
+def paste_picture(uia,window,picture):
+    """The picture goes into the question box by paste, as a person does it: faster than the Add image window and no window jumps up.
+    The clipboard of the person is kept and put back. True when Google shows the picture attached."""
+    import io,win32api,win32clipboard,win32con,win32gui,win32process
+    from PIL import Image
+    from pywinauto.uia_defines import IUIA
+    dll=IUIA().UIA_dll
+    def find(test):
+        rows=uia.ElementFromHandle(window).FindAll(4,uia.CreateTrueCondition())
+        return next((rows.GetElement(i) for i in range(min(rows.Length,600)) if test(rows.GetElement(i).CurrentControlType,str(rows.GetElement(i).CurrentName or ""))),None)
+    box=find(lambda k,n:k==50004 and n=="Ask anything")
+    if not box:return False
+    raw=io.BytesIO();Image.open(picture).convert("RGB").save(raw,"BMP");dib=raw.getvalue()[14:]
+    kept={}
+    win32clipboard.OpenClipboard()
+    try:
+        for kind in (win32con.CF_UNICODETEXT,win32con.CF_DIB):
+            try:
+                if win32clipboard.IsClipboardFormatAvailable(kind):kept[kind]=win32clipboard.GetClipboardData(kind)
+            except Exception:pass
+        win32clipboard.EmptyClipboard();win32clipboard.SetClipboardData(win32con.CF_DIB,dib)
+    finally:win32clipboard.CloseClipboard()
+    front=win32gui.GetForegroundWindow();attached=False
+    try:
+        box.SetFocus()
+        # The window lies outside the screen: it takes the keys for a moment only, and the window of the person gets them back at once.
+        me=win32api.GetCurrentThreadId();them=win32process.GetWindowThreadProcessId(window)[0]
+        try:win32process.AttachThreadInput(me,them,True);win32gui.SetForegroundWindow(window)
+        finally:win32process.AttachThreadInput(me,them,False)
+        if win32gui.GetForegroundWindow()==window:
+            win32api.keybd_event(0x11,0,0,0);win32api.keybd_event(0x56,0,0,0);win32api.keybd_event(0x56,0,2,0);win32api.keybd_event(0x11,0,2,0)
+            end=time.monotonic()+3
+            while time.monotonic()<end and not attached:
+                check_cancellation();time.sleep(.1)
+                try:attached=bool(find(lambda k,n:k==50000 and n.startswith("Remove ")))
+                except InterruptedError:raise
+                except Exception:pass
+    finally:
+        try:
+            if front and win32gui.IsWindow(front):win32gui.SetForegroundWindow(front)
+        except Exception:pass
+        time.sleep(.05)
+        win32clipboard.OpenClipboard()
+        try:
+            win32clipboard.EmptyClipboard()
+            for kind,value in kept.items():win32clipboard.SetClipboardData(kind,value)
+        finally:win32clipboard.CloseClipboard()
+    diagnostic("picture_pasted",attached=attached)
+    return attached
+
 def attach_picture(uia,window,own,picture,question):
-    """Puts one picture and the question into the page of Google and sends them, through accessibility only: no mouse, no keyboard, no clipboard."""
+    """Puts one picture and the question into the page of Google and sends them: by paste, and where that does not take, through the Add image window."""
     import psutil,win32gui,win32process
     from pywinauto.uia_defines import IUIA
     dll=IUIA().UIA_dll
+    try:pasted=(Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"picture-paste.flag").exists() and paste_picture(uia,window,picture) # Waits for the owner's word before it is used.
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("picture_paste_failed",type=type(exc).__name__);pasted=False
     def go(e):
         for number,name,act in ((10000,"IUIAutomationInvokePattern","Invoke"),(10005,"IUIAutomationExpandCollapsePattern","Expand"),(10018,"IUIAutomationLegacyIAccessiblePattern","DoDefaultAction")):
             try:pattern=e.GetCurrentPattern(number).QueryInterface(getattr(dll,name))
@@ -7708,23 +7762,23 @@ def attach_picture(uia,window,own,picture,question):
             except Exception:check_cancellation() # The page changed while it was read.
             time.sleep(.1)
         raise ValueError("Not on the page: "+step[0])
-    for tries in range(3):
+    for tries in range(0 if pasted else 3):
         wait(lambda k,n:k==50000 and n.startswith("Add files"),6,go)
         step[0]="menu"
         try:wait(lambda k,n:k==50011 and n=="Add images",1.5,go);break
         except ValueError:
             if tries==2:raise
-    end=time.monotonic()+4;dialog=0
-    while not dialog and time.monotonic()<end:
+    end=time.monotonic()+(0 if pasted else 4);dialog=0
+    while not pasted and not dialog and time.monotonic()<end:
         check_cancellation();kids={own.pid}|{c.pid for c in psutil.Process(own.pid).children(recursive=True)};found=[]
         win32gui.EnumWindows(lambda h,_:found.append(h) if win32gui.GetClassName(h)=="#32770" and win32process.GetWindowThreadProcessId(h)[1] in kids else None,None)
         dialog=found[0] if found else 0
         if not dialog:time.sleep(.02)
-    if not dialog:raise ValueError("No file window")
+    if not dialog and not pasted:raise ValueError("No file window")
     try:win32gui.SetWindowPos(dialog,0,-20000,0,0,0,0x15)
     except Exception:pass
     sent=False
-    for _ in range(25):
+    for _ in range(0 if pasted else 25):
         # The window can exist before it takes a name. It has taken the picture when it is gone.
         check_cancellation();time.sleep(.15)
         if not win32gui.IsWindow(dialog) or sent and not win32gui.IsWindowVisible(dialog):break
@@ -7734,7 +7788,7 @@ def attach_picture(uia,window,own,picture,question):
         if not field:continue
         win32gui.SendMessage(field,12,0,str(picture))
         if win32gui.SendMessage(field,14,0,0)==len(str(picture)):win32gui.PostMessage(dialog,0x111,1,0);sent=True;time.sleep(.2)
-    step[0]="attached" if not win32gui.IsWindow(dialog) else "file window stays"
+    step[0]="attached" if pasted or not win32gui.IsWindow(dialog) else "file window stays"
     wait(lambda k,n:k==50000 and n.startswith("Remove "),8);step[0]="question"
     wait(lambda k,n:k==50004 and n=="Ask anything",3,lambda e:e.GetCurrentPattern(10002).QueryInterface(dll.IUIAutomationValuePattern).SetValue(question))
     wait(lambda k,n:k==50000 and n=="Send",3,go)
@@ -7844,8 +7898,22 @@ def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
     while not lock.acquire(timeout=.1):
         check_cancellation()
         if expert_beaten() or time.monotonic()>end:return {}
-    try:_beside.mark=None;return talk_ask(req,question,seconds,expert,show,picture,site)
+    out=None
+    try:_beside.mark=None;out=talk_ask(req,question,seconds,expert,show,picture,site);return out
     finally:
+        if expert_shown():
+            # For the developer who watches the expert: every question and answer of the talk, in a file of this computer only.
+            try:
+                import shutil
+                kept=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"expert-talk";kept.mkdir(exist_ok=True);stamp=time.strftime("%Y%m%d-%H%M%S")
+                if picture and Path(picture).exists():shutil.copyfile(picture,kept/(stamp+"-sent.jpg"))
+                window=(_talks.get(site) or {}).get("window")
+                if window:window_picture(window).convert("RGB").save(kept/(stamp+"-expert.jpg"),"JPEG",quality=80)
+            except Exception:pass
+            try:
+                with open(Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"expert-talk.txt","a",encoding="utf-8") as f:
+                    f.write(time.strftime("%Y-%m-%d %H:%M:%S")+" Q"+(" +picture" if picture else "")+": "+" ".join(str(question).split())[:600]+"\n   A: "+" ".join(str((out or {}).get("text") or out or "").split())[:3000]+"\n")
+            except Exception:pass
         _beside.mark=None;goal=" ".join(str(req.get("goal") or "").split())
         if goal and not private_text(goal):
             try:expert_folder(site).with_suffix(".goal").write_text(goal[:200],encoding="utf-8") # So that the next task can tell the expert what came before it.
@@ -8698,17 +8766,24 @@ def page_steps_ask(req,asked,page):
     import re
     order=expert_for(req,"planner")
     if not order:return {}
-    place=None
+    place=None;labels=False
     if order[0]=="google":
         # The expert sees the page as well: the window, with the number of the map on every element that is on the screen. What lies below it is in the numbered list.
         try:
             import win32gui
             from PIL import ImageDraw,ImageFont
-            hwnd=page_in_front(req)[0];rect=win32gui.GetWindowRect(hwnd);im=window_picture(hwnd);draw=ImageDraw.Draw(im)
+            hwnd=page_in_front(req)[0];rect=win32gui.GetWindowRect(hwnd)
+            labels=(Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"seen-in-shots.flag").exists() and not (Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"show-seen-off.flag").exists()
+            if labels:
+                # Yak's labels are on the screen over the page: the expert sees the page as the person sees it, with the label of every element, and quotes those labels.
+                from PIL import ImageGrab
+                im=ImageGrab.grab(bbox=rect,all_screens=True);page_shown=[]
+            else:im=window_picture(hwnd);page_shown=page
+            draw=ImageDraw.Draw(im)
             try:font=ImageFont.truetype("arialbd.ttf",13)
             except Exception:font=ImageFont.load_default()
             sx=im.width/max(1,rect[2]-rect[0]);sy=im.height/max(1,rect[3]-rect[1]);drawn=0
-            for i,(_,_,box) in enumerate(page,1):
+            for i,(_,_,box) in enumerate(page_shown,1):
                 if box[2]<=rect[0] or box[0]>=rect[2] or box[3]<=rect[1] or box[1]>=rect[3] or box[2]-box[0]<4:continue
                 l,t,r,b=(box[0]-rect[0])*sx,(box[1]-rect[1])*sy,(box[2]-rect[0])*sx,(box[3]-rect[1])*sy
                 draw.rectangle([l,t,r,b],outline="#FF0080",width=2);w=draw.textlength(str(i),font=font)+6
@@ -8717,7 +8792,7 @@ def page_steps_ask(req,asked,page):
             diagnostic("page_picture",numbers=drawn)
         except Exception as exc:check_cancellation();diagnostic("page_picture_failed",type=type(exc).__name__);place=None
     try:
-        out=google_ask(req,asked+(". The picture shows the part of the page that is on the screen now, with the same numbers in frames" if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
+        out=google_ask(req,asked+((". The picture shows the page on the screen now, with a label over every element: quote those labels" if labels else ". The picture shows the part of the page that is on the screen now, with the same numbers in frames") if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
         if place and not (out or {}).get("text"):out=google_ask(req,asked,20,"pagesteps") # Without the picture, when it could not be sent.
     finally:
         if place:place.unlink(missing_ok=True)
@@ -8739,9 +8814,15 @@ def page_steps_ask(req,asked,page):
     war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (str(s["n"]),s["do"],s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps] if steps else [dict(n=0,said=text[:160],does="",box=None,state="fail")])
     if not steps and text:
         steps=said_to_steps(text)
+        import re
+        plain=lambda t:re.sub(r"[\W_]+"," ",str(t or "").casefold()).strip()
         for s in steps:
-            hit=next((i for i,(k,n,b) in enumerate(page,1) if " ".join(n.split()).casefold()==(s.get("name") or "").casefold()),0)
-            if hit:s.update(n=hit,kind=page[hit-1][0],box=page[hit-1][2])
+            want=plain(s.get("name"))
+            if not want:continue
+            # The page may write more than the expert quotes, such as a count: "Maker (1)" for "Maker". The same text first, then one that begins with it, then one that holds it.
+            names=[(i,plain(n)) for i,(k,n,b) in enumerate(page,1)]
+            hit=next((i for i,n in names if n==want),0) or next((i for i,n in names if n.startswith(want+" ") or len(want)>=4 and n.startswith(want)),0) or next((i for i,n in names if len(want)>=3 and want in n),0)
+            if hit:s.update(n=hit,kind=page[hit-1][0],box=page[hit-1][2],name=page[hit-1][1])
         diagnostic("page_steps_said",steps=len(steps),done=said_done(" ".join(text.split())))
         if steps:war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (s["do"],s.get("name") or s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps])
     if not steps:return {}

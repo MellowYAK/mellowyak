@@ -6238,3 +6238,12 @@ Date: 2026-12-28. Source before: alpha.681 (c40f7a4). Files: runtime_yak.py
 - alpha.682: the guard no longer closes a "kept" conversation by time, only when Yak (its host) ends; the kept limit is 7 days. After every question the goal is written beside the expert's pid note (`expert-browser.goal`, never a private text), and the first question of a new task says "Until now we worked on: <goal before>. That is finished, thank you; leave it now. This is the new task I was asked to do: ...". The privacy check of the page question looks at its parts one by one again (the new beginning is the first part).
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.683 Expert names match, talk kept and recorded
+
+Date: 2026-12-28. Source before: alpha.682 (6bdbb8e). Files: runtime_yak.py
+
+- Owner's Ford Focus run on 682 (log worker-20261228-29968): 12 questions in one talk with Google, about 11 s a round (answer 5-8 s, then three failed name lookups of about 1 s each, then 3 s before the next question); 9 of 11 rounds failed on the name: Google quotes "Maker" while the page writes "Maker (1)", so Yak said it did not work and Google gave the same step again (the repeated presses). Every answer was marked done, because the done words were too wide. After 11 rounds the model went on alone; the request ended by its step limit after 356 s (blocked, execution_incomplete), and the expert window closed at the end.
+- alpha.683: a quoted name finds the page element that is the same, begins with it, or holds it, and the real page name is pressed; done only for clear words (succeeded, finished, the task is complete); the expert stays open after a request while its process lives, also after an unfinished one; while the expert is shown (developer switch) every question and answer goes to `%LOCALAPPDATA%\HeyYak\expert-talk.txt`, and the picture sent plus a picture of the expert page after each answer to `%LOCALAPPDATA%\HeyYak\expert-talk\`. Paste of pictures (Ctrl+V) is in the code but used only with `picture-paste.flag`, which is not set: it waits for the owner's word.
+
+STATUS: built. The result in the real Yak follows.
