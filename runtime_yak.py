@@ -14710,7 +14710,15 @@ def physical_input(a,req):
         point(x,y)
         if op not in ("move","move_relative","hover") and req.get("_surface_review"):
             req["_surface_review"][0]("mouse","") # The person sees a ring where Yak acts.
-        if a.get("visual_ref"):input_surface(a,req)
+        if a.get("visual_ref"):
+            try:input_surface(a,req)
+            except NativeExecutionError as exc:
+                if op not in ("scroll","scroll_horizontal") or exc.category!="frame_changed":raise
+                # Only the pointer has moved. Do not issue any wheel input against a changed view.
+                check_cancellation()
+                diagnostic("scroll_view_changed")
+                return dict(dispatched=False,pointer_moved=True,verified=False,requires_inspection=True,hwnd=hwnd,
+                    status="frame_changed",instruction="The pointer moved and the view changed before scrolling. No wheel input was sent. Inspect the current view. Keep earlier verified results and scroll only if necessary.")
         if op=="press":
             down,up,vk=buttons[drag_button]
             send([mouse(down)])
@@ -17222,7 +17230,7 @@ def open_in_tabs(req,binding,refs):
         except Exception:check_cancellation()
     missing=[label for _,label in plan[len(opened):]];diagnostic("links_in_tabs",count=len(opened),missing=len(missing))
     return dict(dispatched=True,verified=not missing,requires_inspection=bool(missing),opened_in_tabs=opened,not_opened=missing,hwnd=binding[0],
-        note="Each of these is open in a tab of its own, and the page with the results is in front again. Do not open them a second time.")
+        note="The tab count increased for the links in opened_in_tabs. Do not open them again. If these cover the requested matches, report them now without further mouse movement or scrolling. Missing links are listed in not_opened.")
 
 def close_tabs(req,binding,refs,others=False):
     """Close the listed tabs one after another without a model call. Stop at the first one that cannot be confirmed."""

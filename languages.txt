@@ -3662,3 +3662,5 @@ he.doing.look_up|בודק במחשב הזה|בודק במחשב הזה
 he.did.look_up|בדקתי במחשב הזה|בדקתי במחשב הזה
 he.doing.other|עובד על זה|עובד על זה
 he.did.other|עשיתי את הצעד הזה|עשיתי את הצעד הזה
+agent.tabs_progress|New tabs observed before the interruption: {0}.|До остановки открыто вкладок: {0}.
+he.agent.tabs_progress|מספר הלשוניות שנפתחו לפני העצירה הוא {0}.|מספר הלשוניות שנפתחו לפני העצירה הוא {0}.

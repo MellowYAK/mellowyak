@@ -2004,6 +2004,7 @@ def work_turn(req,choice):
         if req.get("_shell_location"):detail+="\n"+req["_shell_location"]
         if req.get("_observed"):detail+="\n"+rt.tr("stream.progress")
         if rt.unresolved(rt.task_id):detail+="\n"+rt.tr("review.blocked")
+        if req.get("_tabs_opened_count"):reason=rt.tr("agent.tabs_progress",req["_tabs_opened_count"])+"\n"+reason
         emit("blocked",reason+"\n"+detail,reason="execution_failed")
 
 
@@ -4345,6 +4346,9 @@ def remember_step(req,name,args,obs):
         told=json.loads(obs["result"])
         if name=="yak.control_action" and rt.incomplete_controls(told):
             step["unconfirmed"]={k:str(told[k])[:240] for k in ("not_set","not_pressed","not_opened","not_closed","unconfirmed_button") if told.get(k)}
+        if name=="yak.control_action" and args.get("operation")=="new_tabs" and told.get("opened_in_tabs"):
+            step["opened_in_tabs"]=[str(x)[:120] for x in told["opened_in_tabs"][:12]]
+            req["_tabs_opened_count"]=req.get("_tabs_opened_count",0)+len(step["opened_in_tabs"])
         for key in ("set","pressed_in_order","chosen","closed_window"):
             if told.get(key):step["read_back" if key=="set" else key]=[str(x)[:120] for x in told[key]][:20] if isinstance(told[key],list) else str(told[key])[:120]
         if name=="yak.control_action" and told.get("verified") is True and args.get("operation") in ("toggle","select") and type(told.get("state")) is int and step.get("control"):
@@ -4947,6 +4951,8 @@ def run_tools(req,choice):
         if kind=="answer" and details.get("reason")=="completed" and values:
             ended=[l["ended"] for l in req.get("_launch_targets",[]) if l.get("ended") and not l.get("binding")]
             if ended:values=(values[0]+"\n"+rt.tr("agent.launch_ended",", ".join(dict.fromkeys(ended))),*values[1:])
+        if kind in ("blocked","limit") and values and req.get("_tabs_opened_count"):
+            values=(rt.tr("agent.tabs_progress",req["_tabs_opened_count"])+"\n"+str(values[0]),*values[1:])
         if kind=="answer" and values:values=(without_strays(req,str(values[0]),observations),*values[1:])
         return host_emit(kind,*values,**details)
     # Per-request execution evidence survives compacting the observation window.

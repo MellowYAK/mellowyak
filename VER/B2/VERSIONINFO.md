@@ -4753,3 +4753,13 @@ Date: 2026-12-28. Source before: alpha.635 (fa0f549). Files: runtime_yak.py, wor
 - In the previous build a changed field name overrode failed readback, and opening a list was counted as verification of an unavailable option. Next check the installed product with a field that rejects a change. Owner acceptance pending.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.637 Preserve tab progress across interrupted scrolling
+
+Date: 2026-12-28. Source before: alpha.636 (62ccad0). Files: runtime_yak.py, worker.py, languages.txt.
+
+- If a visual target changes after pointer positioning but before the first wheel event, report the pointer movement and request inspection. No scroll is sent or replayed. Other input failures retain their uncertainty handling.
+- Keep opened links in task history and include observed tab counts when a later tool fails or the loop stops. Tab counts alone do not prove page content.
+- On alpha.636 a rejected field stayed unverified, with no second press. Two correct listing tabs opened together in a separate continuation, but a later scroll failed before the first wheel event. Next verify the installed build. End-to-end speed and acceptance remain open.
+
+STATUS: built. The result in the real Yak follows.
