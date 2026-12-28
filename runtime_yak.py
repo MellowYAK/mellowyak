@@ -8776,6 +8776,7 @@ def page_map(req,limit=220,chars=5000):
             if not kind or e.CachedIsPassword:continue
             name=" ".join(str(e.CachedName or "").split())[:60];r=e.CachedBoundingRectangle
             if not name or private_text(name):continue
+            if r.right-r.left<2 or r.bottom-r.top<2:continue # Not on the page now, as the entries of a list that is closed: the expert could only be told of what cannot be pressed.
             # What is chosen right now is told, so that the expert sees which filters are already set and can clear those not asked for.
             try:chosen=e.GetCachedPropertyValue(30086)==1 or e.GetCachedPropertyValue(30079) is True
             except Exception:chosen=False
@@ -8953,7 +8954,8 @@ def page_steps_run(req,emit,read,beside):
     for s in steps:
         if s["do"]=="type" and s.get("text") and s.get("kind")=="field" and s.get("box"):
             plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
-        elif s["do"]=="press" and s.get("n") and s.get("box") and s.get("kind")!="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "",of=s.get("kind","").split(",")[0])))
+        elif s["do"]=="press" and s.get("box") and s.get("kind")=="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="focus_box",box=s["box"])))
+        elif s["do"]=="press" and s.get("n") and s.get("box"):plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "",of=s.get("kind","").split(",")[0])))
         elif s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
         elif s["do"]=="choose" and (s.get("text") or s.get("name")):
             n=s.get("text") or s["name"];plans.append((tr("expert.press",n),named(n)))

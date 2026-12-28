@@ -5303,3 +5303,11 @@ Date: 2026-12-28. Source before: alpha.693 (29ad493). Files: runtime_yak.py
 - Owner: do it exactly as shown by hand: one action, a picture, ask, next. alpha.694: each round carries out one step only (a field and its typing count as one), then the expert sees the page and gives the next.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.695 Map only what is on the page
+
+Date: 2026-12-28. Source before: alpha.694 (98a4c67). Files: runtime_yak.py
+
+- My run on 694: Google named a ticked entry of the maker list while the list was closed (the map told of entries with no place on the page), and "press the field [178]" went to a press by name and failed. alpha.695: the page map tells only of what has a place on the page now; pressing a field puts the focus into exactly that field.
+
+STATUS: built. The result in the real Yak follows.
