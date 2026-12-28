@@ -5625,3 +5625,11 @@ Date: 2026-12-28. Source before: alpha.617 (dc08b0c). Files: runtime_yak.py.
 - Branches of a tree are pressed and opened by name in every program, and an expert is told their names in the tools that belong to Windows.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.619 Direct ways of Windows
+
+Date: 2026-12-28. Source before: alpha.618 (59642c2). Files: runtime_yak.py, worker.py, expert_plan.py, words.json.
+
+- Direct ways: about 45 pages of Windows Settings are opened by the one command of Windows, in English, Russian and Hebrew, without an expert and without a model. Experts are told to give the most direct way too.
+
+STATUS: built. The result in the real Yak follows.

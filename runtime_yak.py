@@ -2001,6 +2001,11 @@ def instant_command(source,emit,read):
                 try:present_user_window(opened,host.window_identity(opened))
                 except Exception:check_cancellation()
             emit("answer",tr("instant.opened_quietly" if quiet_mode(req) or win32gui.GetForegroundWindow()!=opened else "instant.opened",win32gui.GetWindowText(opened)[:120]));return True
+        if kind=="address" and settings_page(plan["url"]):
+            sent=True;result=call("app_open_url",name="default",url=plan["url"],new_window=False);window=result.get("hwnd");mark("response")
+            diagnostic("instant_command",kind="settings",verified=bool(window),**times)
+            if window:note_program(req,dict(result=json.dumps(result)))
+            emit("answer",tr("instant.opened",win32gui.GetWindowText(window)[:120]) if window else tr("instant.unchanged",source["goal"]));return True
         if kind=="address":
             try:authorize_app_name(plan["app"],req);web_url(plan["url"]);browser=app_path(dict(name=plan["app"]))
             except (ValueError,PermissionError):return False
@@ -6887,6 +6892,7 @@ def google_address(url):
     import re
     from urllib.parse import urlsplit
     url=str(url or "").strip()
+    if settings_page(url):return url
     if url and "://" not in url:url="https://"+url
     try:p=urlsplit(web_url(url));port=p.port
     except ValueError:return ""
@@ -7937,6 +7943,31 @@ def program_browser(name,req,emit,read):
     try:return any(is_browser(Path(str(c.get("path") or "")).name) for c in json.loads(mcp(req,"call",{"name":"yak.app_find","arguments":{"name":name}},emit,read)).get("candidates") or [])
     except InterruptedError:raise
     except Exception:check_cancellation();return False
+
+def direct_way(goal):
+    """The address of a page of Windows Settings that a request asks for, or "". Windows opens it by one command, so there is nothing to think about. The words must say settings, and the rest must be the name of exactly that page."""
+    import re
+    m=re.search(spoken("direct_open_verb")," ".join(re.sub(r"[.,!?&/:\u200e\u200f\"-]+"," ",str(goal or "")).split()),re.I)
+    if not m:return ""
+    said=m["rest"].casefold().split();asked=[w for w in said if w in spoken("direct_open_settings")];fill=set(spoken("direct_open_fillers"))
+    if not asked or len(said)>9:return ""
+    # Hebrew joins "of", "the" and "in" to a word.
+    short=lambda w:{w,w[1:] if script_of(w)=="HEBREW" and len(w)>3 else w,w[2:] if script_of(w)=="HEBREW" and len(w)>4 else w}
+    rest=[w for w in said if w not in asked and w not in fill]
+    if not rest:return "ms-settings:"
+    for address,names in spoken("direct_ways").items():
+        for name in names:
+            parts=[w for w in name.casefold().split() if w not in fill]
+            if len(parts)==len(rest) and all(short(a)&short(b) for a,b in zip(parts,rest)):return address
+    return ""
+
+def direct_open(req,emit,read):
+    """Opens what Windows opens by one command. True when the page stands there."""
+    if req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document"):return False
+    address=direct_way(req.get("goal"))
+    if not address:return False
+    diagnostic("direct_way",page=address);emit("saying",tr("expert.on_it"))
+    return instant_command(dict(req,_instant_plan=dict(kind="address",url=address,app="default",new=False,same=False)),emit,read)
 
 def program_here(name,req,emit,read):
     """Whether a program with this name can be started on this computer. A browser is only the way to a website and does not count."""
