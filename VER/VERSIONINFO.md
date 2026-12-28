@@ -4803,3 +4803,16 @@ STATUS: built. The result in the real Yak follows.
 - PASS: the engine of agw-35b.i1-q5_k_m no longer ends at the first request (541); four answers were received.
 - FAIL: "Open the calculator and write 7+8" with that model on 541. The calculator opened after 48 seconds. Then the model twice sent the operation "fill empty" without text, the third way timed out after 30 seconds, and Yak reported that it did not work.
 - Not tested: folding, keeping away from caret and menus, stop while the model thinks, two DPI values, high contrast.
+
+### Alpha.543 Another way after a wrong call
+
+Date: 2026-12-28. Source before: alpha.542 (4a2b781). Files: runtime_yak.py, worker.py.
+
+- An action on a control has one closed list of operations, and the engine of a local model can only choose from it. The old description read "fill empty", and a model sent exactly that, without words.
+- A call that does not fit is answered with what is wrong with this very control and with ways that are right in this window: its buttons by name, its editable fields, or typing. The same wrong call a second time is told to take another way. A local model gets two such corrections with its functions kept.
+- One wrong call no longer takes the functions away from a model for the rest of the task.
+- A decision of a model on this computer may take up to 150 seconds, not 30, because a slow card needs longer for reading alone.
+- Before a request ends because of time or of a wrong call, Yak looks once at the result himself. If the wish is fulfilled, he says so.
+- After a program was opened, its buttons can be pressed at once by name, without another look.
+
+STATUS: built. The result in the real Yak follows.

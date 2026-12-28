@@ -698,7 +698,7 @@ def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None
     operation=args.get("operation")
     input_operations=("text","keys","click","double","double_primary","right","middle","primary",
                       "secondary","hover","move","drag","minimize","maximize","restore","show")
-    control_operations=("invoke","fill","replace","append","select","close","close_others","toggle","expand","collapse","up","down","to_start","to_end","set")
+    control_operations=CONTROL_OPERATIONS
     operation_present="operation" in args
     operation_category=("input" if operation in input_operations else
                         "control" if operation in control_operations else "unknown")
@@ -5787,6 +5787,8 @@ def model_timeout(req,default=65,thinking=0):
     if budget is None:return default
     left=budget["remaining"]-(time.monotonic()-budget["start"])
     if left<.5:raise PlanningExpired()
+    # A model on this computer has to read a long request first. On a slow card that alone takes more than half a minute, and nothing is wrong then.
+    if not req.get("provider") and default>=65:return min(150+thinking,left)
     return min(default+thinking,30+thinking,left)
 
 @measured("local_chat_response")
@@ -5888,7 +5890,7 @@ def accept_native_calls(calls,native,req):
             try:validate_args(dict(name=entry["name"],inputSchema=entry["schema"]),arguments)
             except (ValueError,TypeError,KeyError) as exc:
                 valid=False
-                if not ordered:wrong=exc
+                if not ordered:wrong=exc;exc.given=dict(name=entry["name"],arguments=arguments)
         ordered.append(dict(id=call["id"],wire=call["name"],arguments=arguments,valid=valid))
     if not ordered[0]["valid"]:raise NativeToolProtocolError("Invalid first call") from wrong
     meta=(req or {}).get("_native_call_meta")
@@ -7317,7 +7319,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query; several names may be given at once, separated by |, such as One|Two|Plus. Pages use next_offset; omitted controls are not evidence of absence. When the person names a thing by its place, never count yourself and never pick from a list by counting: write the place, and Yak counts. Forms: #3 Button in Formatting, #last ListItem in Files, #1 Button below Price, #1 Button beside Documents. The kind is a role name in English; in names a bar or list, or its role such as ToolBar; below and beside take the visible name of the other thing. query takes the same forms.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. A thing named by its order or position is given as its place, for example #3 Button in Formatting, as described for control_list; never count yourself. Operations invoke, fill empty, replace, append, select, close, close_others, toggle, expand, collapse, up, down, to_start, to_end, set. When the person wants all tabs closed but one or some, in whatever words, use close_others once: ref, and refs for more, are the tabs that STAY; the host closes every other tab of that window. up and down move a list or page by one page; to_end and to_start go to its very end or start in one call and prove it, so use them instead of scrolling many times. scrolled in the result says how far down it is and with at_end whether anything is left. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. A box that already is on or off as wanted is left alone, so use set and not toggle when the wanted state is known. select with several refs marks these entries of one list together; text add keeps what was marked before. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; put the names written on the buttons in refs, not copied references, because references are easily mixed up; name a button again only if it is really to be pressed again, and Equals or Enter once at the end. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. A thing named by its order or position is given as its place, for example #3 Button in Formatting, as described for control_list; never count yourself. operation is exactly one of these words: invoke, fill, replace, append, select, close, close_others, toggle, expand, collapse, up, down, to_start, to_end, set. fill writes into an empty field, replace writes in place of what is there, append writes after it; these three always need the words to be written in text, and an editable control. A display that only shows something, such as that of a calculator, cannot be written into: press the buttons of the window instead, with invoke and their names in refs. When the person wants all tabs closed but one or some, in whatever words, use close_others once: ref, and refs for more, are the tabs that STAY; the host closes every other tab of that window. up and down move a list or page by one page; to_end and to_start go to its very end or start in one call and prove it, so use them instead of scrolling many times. scrolled in the result says how far down it is and with at_end whether anything is left. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. A box that already is on or off as wanted is left alone, so use set and not toggle when the wanted state is known. select with several refs marks these entries of one list together; text add keeps what was marked before. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; put the names written on the buttons in refs, not copied references, because references are easily mixed up; name a button again only if it is really to be pressed again, and Equals or Enter once at the end. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -12907,11 +12909,12 @@ def native_specs():
         props=item["inputSchema"]["properties"]
         if key=="control_list":props["limit"].update(minimum=1,maximum=20)
         if key=="surface_input":props["operation"]["enum"]="move move_relative hover click double double_primary right middle primary secondary press drag scroll scroll_horizontal keys text".split()
-        if key=="control_action":props["refs"]["items"]=props["values"]["items"]=props["then"]["items"]={"type":"string"}
+        if key=="control_action":props["refs"]["items"]=props["values"]["items"]=props["then"]["items"]={"type":"string"};props["operation"]["enum"]=list(CONTROL_OPERATIONS);props["text"]["description"]="The words to be written. Needed with fill, replace and append."
         if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore","unmaximize","place"];props["corner"]["enum"]=list(WINDOW_CORNERS)
         yield item
 
 
+CONTROL_OPERATIONS=("invoke","fill","replace","append","select","close","close_others","toggle","expand","collapse","up","down","to_start","to_end","set")
 WINDOW_CORNERS=("top_left","top_right","bottom_left","bottom_right","center","left_half","right_half","top_half","bottom_half")
 
 def place_window(hwnd,a):
@@ -17576,7 +17579,9 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                     info.update(window_identified=False,identity_status="launched_unverified")
                     return info
                 shown=settled_labels(hwnd)
-                if shown:info["visible_now"]=shown
+                if shown:
+                    info["visible_now"]=shown
+                    if sum(str(label).startswith("button ") for label in shown)>9:info["buttons_hint"]="The buttons in visible_now can be pressed at once, without another look: one control_action call with operation invoke, the first name in ref and the names of all that follow in refs, in order."
                 info.update(hwnd=hwnd,window_pid=pid,started_us=process["started_us"],window_title=win32gui.GetWindowText(hwnd)[:200],
                             observation_target=target,new_window_observed=created,
                             launch_effect="created" if created else "activated_existing",
@@ -17802,6 +17807,28 @@ def contract_feedback(exc,contract=None):
         contract=contract or 'Return {"name":"registered tool name","arguments":{}} with exactly the required fields and valid types. Use the original goal and prior observations.'),
         ensure_ascii=True)
 
+def other_way(exc,req,again=False):
+    """For the model whose call was refused: what is wrong with this very control, and a call that would be right in this window."""
+    given=getattr(exc,"given",None) or {};args=given.get("arguments") or {}
+    if given.get("name")!="yak.control_action":return ""
+    said=[];ref=str(args.get("ref") or "");ref=(req.get("_long_ids") or {}).get(ref,ref);refs=req.get("_uia_control_refs") or {}
+    saved=refs.get(ref) or next((v for v in reversed(list(refs.values())) if v[3].get("label")==ref),None)
+    row=saved[3] if saved else {};can=[a for a in row.get("actions",[]) if a in CONTROL_OPERATIONS];around=saved[4] if saved else []
+    if exc.category=="argument_option" and exc.field=="operation":said.append("operation is exactly one of: "+", ".join(CONTROL_OPERATIONS)+".")
+    if exc.category=="nonempty_text_required":
+        if row and not {"fill","replace","append"}&set(can):
+            said.append("The control "+json.dumps(row.get("label",""),ensure_ascii=False)+" is a "+str(row.get("role"))+" and cannot be written into"+(", it only takes "+", ".join(can) if can else "")+".")
+            fields=[r["ref"] for r in around if r.get("role") in ("Edit","Document","ComboBox")][:6]
+            names=list(dict.fromkeys(str(r.get("label")) for r in around if r.get("role")=="Button" and "invoke" in r.get("actions",[]) and r.get("enabled",True) and not r.get("window_close") and str(r.get("label")).strip()))[:60]
+            if fields:said.append("Editable fields of this window: "+", ".join(short for short in ((next((k for k,v in (req.get("_long_ids") or {}).items() if v==f),f)) for f in fields))+". Write with operation fill, one of these as ref and the words in text.")
+            if len(names)>1:said.append("The buttons of this window are: "+", ".join(names)+". If what is wanted can be entered with them, press them in one call: operation invoke, the first name in ref, the names of all that follow in refs, in order, and no text.")
+            said.append("Or type with yak_surface_input: operation text, the current frame, and the words in text.")
+        else:said.append("The words to be written are missing. Give them in text, exactly as the person asked for them.")
+        at=plan_state.get("at");steps=plan_state.get("steps") or []
+        said.append("What is to be entered stands in the request: "+json.dumps(steps[at-1] if at and 0<at<=len(steps) else str(req.get("goal") or "")[:300],ensure_ascii=False)+".")
+    if again:said.insert(0,"You sent the same call a second time and it was refused again. Do not send it once more: take another control, another operation or another function.")
+    return " ".join(said)
+
 @measured("validate_args")
 def validate_args(item,args):
     schema=item["inputSchema"]
@@ -17849,7 +17876,8 @@ def meant_operation(args):
     diagnostic("input_operation_named",given=word[:24] if word.replace("_","").isalpha() and word.isascii() else "other",taken=found or "")
     return dict(args,operation=found) if found else args
 
-CONTROL_WORDS=dict(fill_empty="fill",scroll_down="down",scroll_up="up",scroll_to_end="to_end",scroll_to_start="to_start",scroll_to_bottom="to_end",scroll_to_top="to_start")
+WRITING_WORDS=frozenset("type write input enter insert set_text enter_text type_text write_text input_text".split())
+CONTROL_WORDS=dict(fill_empty="fill",click="invoke",press="invoke",push="invoke",tap="invoke",scroll_down="down",scroll_up="up",scroll_to_end="to_end",scroll_to_start="to_start",scroll_to_bottom="to_end",scroll_to_top="to_start")
 def settled_arguments(name,args):
     """What a call already says in another place is not asked for again. Controls that stand only in refs name the first one too, and it is the first of them."""
     if not isinstance(args,dict):return args
@@ -17864,6 +17892,8 @@ def settled_arguments(name,args):
         args=dict(args,ref=refs[0]);diagnostic("first_reference_taken",count=len(refs))
     word=str(args.get("operation") or "").strip().lower().replace(" ","_").replace("-","_")
     if word in CONTROL_WORDS:args=dict(args,operation=CONTROL_WORDS[word])
+    elif word in CONTROL_OPERATIONS:args=dict(args,operation=word)
+    elif word in WRITING_WORDS and args.get("text"):args=dict(args,operation="fill")
     return args
 
 def action_contract(obj,catalog,selected=None):

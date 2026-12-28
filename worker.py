@@ -1817,6 +1817,21 @@ def memory_question(req,answer,acted):
     # The answer was written before the host checked the proposal, so it may claim a save that did not happen.
     return "\n"+rt.tr("memory.not_kept") if req.pop("_memory_refused",0) else ""
 
+def reached_anyway(req):
+    """Before a failure is told: the wish may be fulfilled already, and only the last answer of the model is missing. One independent look decides that."""
+    last=req.get("_desktop_last_action");kept=req.get("_task_evidence")
+    if not last or not kept or not rt.visual_context_enabled(req) or req.get("provider") and req.get("shareResults") is not True:return False
+    goal,observations=kept
+    try:
+        budget=req.setdefault("_planner",dict(remaining=0,calls=0));budget["remaining"]=max(budget["remaining"],60.0)
+        look=current_state_row(req);found=native_completion_assessment(req,look,goal,None,cited_readings(observations,{str(o["id"]) for o in observations},last)) if look else None
+    except (HTTPError,rt.PlanningExpired,rt.StreamProtocolError,OSError):rt.check_cancellation();found=None
+    rt.diagnostic("reached_anyway",confirmed=bool(found))
+    if not found:return False
+    rt.execution_state(req,"agent","completed",remaining=False,definitions=True)
+    emit("answer",learned_truth(req,found["observed"]),reason="completed")
+    return True
+
 def tool_turn(req,choice):
     if not rt.agent_tools_allowed(req):
         rt.execution_state(req,"blocked","tools_disabled")
@@ -1846,9 +1861,12 @@ def tool_turn(req,choice):
             rt.rate_previous_task(req)
             if terminal_buffer and rt.keep_task_result(req,terminal_buffer[-1]["kind"],terminal_buffer[-1].get("reason"),rating_started):emit("taskRating",rt.task_id)
         except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
-    except (HTTPError,rt.PlanningExpired,rt.ExperimentGuardError):
+    except rt.PlanningExpired as exc:
+        if isinstance(exc,AssessmentCallLimit) or not reached_anyway(req):raise
+    except (HTTPError,rt.ExperimentGuardError):
         raise
     except rt.StreamProtocolError:
+        if reached_anyway(req):return
         rt.diagnostic("stream_failure",stage="provider_stream")
         message=rt.tr("stream.failed")
         if req.get("_observed"):
@@ -1857,6 +1875,7 @@ def tool_turn(req,choice):
         emit("providerError",message)
     except rt.ActionContractError as exc:
         rt.contract_diagnostic(exc)
+        if reached_anyway(req):return
         message=rt.tr("agent.contract_failed")
         if req.get("_observed"):message+="\n"+rt.tr("stream.progress")
         emit("blocked",message,reason="contract_failed")
@@ -3827,7 +3846,9 @@ JSON object with text, status incomplete, and evidence. Do not invent references
     rt.trace("context",packet)
     plan_req=dict(plan_req,_visual_diagnostic=visual_request_metadata(req,visual,
         packet.get("visual_capture",{}).get("observation")))
-    for attempt in range(3):
+    # A model on this computer gets one more try with its functions: another way costs it a few seconds, a change of the format makes it read everything again.
+    patient=not req.get("provider") and not rt.brain_mode();refused=[]
+    for attempt in range(4 if patient else 3):
         stream_rejection[0]=None
         rt.diagnostic("model_wait",attempt=attempt+1)
         selected=packet.get("tool")
@@ -3854,19 +3875,20 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         except rt.NativeToolProtocolError as exc:
             record_host_delivery()
             wrong=exc.__cause__ if isinstance(exc.__cause__,rt.ActionContractError) else None
-            if native_tools and wrong is not None and attempt==0 and not rt.brain_mode():
+            if native_tools and wrong is not None and attempt<(2 if patient else 1) and not rt.brain_mode():
                 # The model did call a function, only one field was wrong. It is told which one and calls again; the functions stay, and so does what the engine has already read.
                 rt.diagnostic("native_call_corrected",category=wrong.category)
-                native_meta.clear()
-                messages.append(dict(role="user",content="Nothing was sent: that function call did not match its schema. Call the same function again, complete and with this put right. "+rt.contract_feedback(wrong,"Answer with a function call, not with text.")))
+                native_meta.clear();given=json.dumps(getattr(wrong,"given",None),ensure_ascii=False,sort_keys=True);again=given in refused;refused.append(given)
+                way=rt.other_way(wrong,req,again)
+                messages.append(dict(role="user",content="Nothing was sent: that function call did not match its schema. "+(way+" Now call the function that fits. " if way else "Call the same function again, complete and with this put right. ")+rt.contract_feedback(wrong,"Answer with a function call, not with text.")))
                 continue
-            if not native_tools or attempt>(0 if plan_req.get("provider") and wrong is None else 1):raise
+            if not native_tools or attempt>(0 if plan_req.get("provider") and wrong is None else 2 if patient and wrong is not None else 1):raise
             rt.diagnostic("native_format_unavailable",stage="planning")
             if rt.brain_mode():
                 native_meta.clear()
                 messages.append(dict(role="user",content="That call did not match the schema of the function and nothing was done. Call it again with valid arguments."))
                 continue
-            req["_native_tools_unavailable"]=True
+            if wrong is None or not patient:req["_native_tools_unavailable"]=True # One wrong call does not mean that the model has no functions.
             native_tools={}
             native_meta.clear()
             plan_req=dict(req,_primary_agent_execution=primary_agent)
@@ -4757,7 +4779,7 @@ def run_tools(req,choice):
         return [rt.grid_contract(dict(name=name,description=catalog[name][0].get("description",""),
                      arguments_schema=catalog[name][0]["inputSchema"]),req) for name in names if name in catalog]
     contracts=tool_contracts()
-    goal=rt.goal_context(req)
+    goal=rt.goal_context(req);req["_task_evidence"]=(goal,observations)
     if share:
         live=retained_presentation_targets(req)
         if live:goal["live_window_references"]=live
