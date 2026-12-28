@@ -5592,3 +5592,12 @@ Date: 2026-12-28. Source before: alpha.613 (2a0357d). Files: Companion.cs, Mouth
 - The bubble shows at once that the request was heard, with the steps of the plan ticked as they are done, in plain words. A new sentence replaces a waiting one, and speech can be ended at once.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.615 One conversation per expert
+
+Date: 2026-12-28. Source before: alpha.614 (604788f). Files: runtime_yak.py, worker.py, words.json.
+
+- One conversation per expert: follow-ups, facts and corrections go on in the same window, out of sight, and it closes when the request is finished or after three minutes. Pictures are written the same way, not proven yet.
+- Words of caution count from the beginning of a word, so that "Information" no longer stops a plan because of "format".
+
+STATUS: built. The result in the real Yak follows.
