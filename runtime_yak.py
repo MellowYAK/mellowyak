@@ -2564,7 +2564,7 @@ def running_without_window(shown):
             if _background_names[key]:out.add(_background_names[key])
         except (psutil.Error,OSError):continue
     for key in set(_background_names)-alive:_background_names.pop(key,None)
-    return sorted(n for n in out if n.casefold() not in shown and not re.search(r"^(?:heyyak|python|pythonw|conhost|bash|node)\\.|service|helper|agent|host|webview|update|crash|container|provider|proxy|notification|runtime",n,re.I))[:40]
+    return sorted(n for n in out if n.casefold() not in shown and not re.search(r"^(?:heyyak|python|pythonw|conhost|bash|node)\.|service|helper|agent|host|webview|update|crash|container|provider|proxy|notification|runtime",n,re.I))[:40]
 
 def psutil_name(hwnd):
     import psutil,win32process

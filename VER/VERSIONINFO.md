@@ -4570,3 +4570,11 @@ Date: 2026-12-28. Source before: alpha.517 (731bacc). Files: `runtime_yak.py`.
 - Tested on alpha.517: "close the mail" closed the open mail pages of a website, because no mail program was running. "Go to the site Yahoo" with the name written as heard, and the correction "instead of that go to CNN", each took 22 seconds.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.519 A cleaner list of programs without a window
+
+Date: 2026-12-28. Source before: alpha.518 (2f43acf). Files: `runtime_yak.py`.
+
+- The list of programs without a window no longer names Yak itself and its own tools.
+
+STATUS: built. The result in the real Yak follows.
