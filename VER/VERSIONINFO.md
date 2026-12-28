@@ -5355,3 +5355,11 @@ Date: 2026-12-28. Source before: alpha.587 (2acaf6b). Files: runtime_yak.py.
 - The expert is asked for the most direct address, and for the labels of a website in the languages of this person (keyboards of the computer and the request), so that a Russian request works on a page in Hebrew.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.589 The direct address
+
+Date: 2026-12-28. Source before: alpha.588 (bca5962). Files: runtime_yak.py.
+
+- When the steps of the expert name a more direct address of the same site (studio.youtube.com for youtube.com), that one is opened.
+
+STATUS: built. The result in the real Yak follows.

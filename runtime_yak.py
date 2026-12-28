@@ -6600,7 +6600,7 @@ def google_do_form():
     """The same form with steps for a machine as well. The labels are asked for in the language in which Windows is shown here."""
     import ctypes,locale
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
-    return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":""},{"press":"","also":[],"state":""}]}. name: the program or website. address: for a website the most direct official address of the page where this is done. '
+    return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":""},{"press":"","also":[],"state":""}]}. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
         'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+'; state is on or off only for a switch. Leave empty what does not apply.')
 
 def person_languages():
@@ -6635,6 +6635,12 @@ def google_fields(text):
         if not kind:do=[];break # A step that cannot be read makes the whole row unsure.
         do.append({kind:line(one[kind],60),**({"state":one["state"]} if kind=="press" and one.get("state") in ("on","off") else {}),**({"also":[line(x,60) for x in one["also"][:4] if line(x,60)]} if kind=="press" and isinstance(one.get("also"),list) and any(line(x,60) for x in one["also"][:4]) else {})})
     out["do"]=do
+    if out["address"]:
+        from urllib.parse import urlsplit
+        base=(urlsplit(out["address"]).hostname or "").removeprefix("www.")
+        for told in re.findall(r"(?:[\w-]+\.)+[a-z]{2,}(?:/[\w./-]*)?"," ".join(out["steps"]),re.I):
+            # Only the same site: another one in the text of the steps is never opened.
+            if (urlsplit("https://"+told).hostname or "").casefold().endswith("."+base) and not told.casefold().startswith("www.") and google_address(told.rstrip("./")):out["address"]=google_address(told.rstrip("./"));break
     return {k:v for k,v in out.items() if v}
 
 def google_address(url):
