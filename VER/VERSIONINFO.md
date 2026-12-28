@@ -5186,3 +5186,11 @@ Date: 2026-12-28. Source before: alpha.570 (0cd65b4). Files: runtime_yak.py.
 - The hint about such names also reaches the window that the person was looking at before they turned to Yak.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.572 Press the button X
+
+Date: 2026-12-28. Source before: alpha.571 (530d7c5). Files: words.json.
+
+- "Press the button X" is understood as the name X, in Hebrew, Russian and English, and is done at once.
+
+STATUS: built. The result in the real Yak follows.
