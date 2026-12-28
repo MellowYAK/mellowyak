@@ -2364,9 +2364,12 @@ def instant_command(source,emit,read):
                     mark("response");diagnostic("instant_command",kind=kind,verified=good,by_state=True,**times)
                     tell("done" if good else "unknown")
                     return True
+                # The window comes to the front first: otherwise the picture before the press shows what lay above it.
+                if not quiet_mode(req) and win32gui.GetForegroundWindow()!=handle:present_user_window(handle,binding)
                 rect=win32gui.GetWindowRect(handle);before,moving=resting_view(handle,rect,req);shown=program_windows(handle)
+                own=((req.get("_uia_control_refs") or {}).get(same[0]["ref"]) or (None,))[0];stood=control_state(own) if own is not None else {};req["_reaction_watched"]=True
                 if plan.get("advised"):req["_brisk"]=True
-                sent=True;result=call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent")
+                sent=True;result=call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent");settle=time.monotonic()+.25
                 good=False
                 if same[0].get("role")=="TreeItem":
                     # A branch that is chosen already looks the same afterwards. It is opened too, because what comes next lies inside it.
@@ -2380,10 +2383,13 @@ def instant_command(source,emit,read):
                 good=good or result.get("verified") is True;seen=False;until=time.monotonic()+1.5
                 while not good and time.monotonic()<until:
                     check_cancellation();good=not win32gui.IsWindow(handle) or program_windows(handle)!=shown
+                    if not good and stood:
+                        # The same loop sees the state of the control itself: chosen, open, on, or a new name such as Pause.
+                        now=control_state(own);good=bool(now) and any(now[k]!=stood[k] for k in now if k in stood)
                     if good:break
                     if seen:
                         if time.monotonic()>=settle:break
-                    elif picture_changed(before,instant_view(handle,rect,req),moving):seen=True;settle=min(until,time.monotonic()+.25) # A window that opens needs a moment more.
+                    elif picture_changed(before,instant_view(handle,rect,req),moving):seen=True # A window that opens needs a moment more, so the loop goes on until then.
                     time.sleep(.05)
                 mark("response");diagnostic("instant_command",kind=kind,verified=good,changed=seen,program=exe,**times)
                 tell("done" if good else "pressed" if seen else "unchanged",str(same[0].get("label") or plan["name"]).split("\t")[0][:80]);return True
@@ -2849,10 +2855,10 @@ def control_view(name,args,req):
     except Exception as exc:
         check_cancellation();diagnostic("control_watch",watched=False,tool=name,type=type(exc).__name__);return None
 
-def control_change(view,operation):
+def control_change(view,operation,wait=None):
     """What the action did to that control, read again from Windows. None when nothing it can see changed.
     A control that is gone is no proof, so it is not reported as one."""
-    item,rid,before,role,label=view;until=time.monotonic()+(.8 if operation in ("text","keys") else .45)
+    item,rid,before,role,label=view;until=time.monotonic()+(wait if wait is not None else .8 if operation in ("text","keys") else .45)
     now=before
     while True:
         check_cancellation()
@@ -25344,7 +25350,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             # A changed opener cannot verify a subsequent button, or a group of fields.
             composite=name=="yak.control_action" and (args.get("then") or args.get("refs") or args.get("operation") in ("set","new_tabs"))
             if control_before and receipt.get("dispatched") and not receipt.get("folder_change") and not partial and not composite:
-                try:moved=control_change(control_before,args.get("operation"))
+                try:moved=control_change(control_before,args.get("operation"),.05 if req.get("_reaction_watched") else None)
                 except Exception:moved=None
                 if moved:
                     if (moved.get("changed") or {}).get("toggle") in ([1,0],[0,1]):moved=dict(moved,it_is_now="on" if moved["changed"]["toggle"][1] else "off",it_was="off" if moved["changed"]["toggle"][1] else "on")

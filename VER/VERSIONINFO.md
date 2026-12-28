@@ -5833,4 +5833,14 @@ Date: 2026-12-28. Source before: alpha.639 (bda462c). Files: runtime_yak.py, exp
 - The outcome of a quick command goes to rows of steps and to the plans of the experts as data. It had been read back from translated sentences.
 - A check box that the program sets back at once is no longer told as set: the state is read again for a third of a second.
 
+STATUS: built and tested in the real Yak on an own window with moving parts: five presses told rightly (three of four had been told falsely in 639); after a stopped request only the new one was carried out or answered.
+
+### Alpha.641 A press answers sooner
+
+Date: 2026-12-28. Source before: alpha.640 (85654cd). Files: runtime_yak.py, worker.py.
+
+- A press on a named button answers sooner. Yak had waited almost half a second for a state that a plain button does not have, and then began another wait. Both now run side by side, and the state of the control is read in the same loop.
+- The window comes to the front before the picture for the comparison is taken, so what lay above it is not taken for an effect.
+- A question asked after a stopped request is no longer checked a second time as if it were an order.
+
 STATUS: built. The result in the real Yak follows.

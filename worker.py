@@ -5398,6 +5398,7 @@ def run_tools(req,choice):
                     req["_assessment_missing"]="Every press in this request failed, so nothing was opened, entered or changed. If the request needs that step, do it now in another way: a new control_list, or a click on the visible place. If it still cannot be done, return status incomplete and say plainly which step was not carried out and from what the rest is known, for example only from the title."
                     rt.diagnostic("nothing_done_asked")
                 if (complete and quote_ok and not direct and req.get("_earlier_unfinished") and not req.get("_steps_done") and not req.get("_earlier_asked")
+                    and not str(req.get("goal") or "").rstrip().endswith(("?","\u061f")) # A question is answered from what is seen; nothing has to be done for it.
                     and re.search(rt.spoken("asks_for_action"),str(req.get("goal") or ""),re.I)):
                     # An earlier request that was stopped is easily answered in place of the new one.
                     req["_earlier_asked"]=True;quote_ok=False
