@@ -8529,7 +8529,7 @@ def expert_beside(req,goal,site,names):
     asked=goal.rstrip(" .!")+" (the website "+site_name(site)+" is open in the browser in front, and the request means it)"
     page=page_map(req)
     if page:
-        asked+=". The whole page, numbered, each as kind: name: "+"; ".join(f"{i} {k}: {n}" for i,(k,n) in enumerate(page,1))
+        asked+=". The whole page, numbered, each as kind: name: "+"; ".join(f"{i} {k}: {n}" for i,(k,n,_) in enumerate(page,1))
         asked+=('. Answer only with JSON: {"steps":[{"n":0,"do":"","text":""}]}. Every step in order, all of them, so that they can be done one after another without looking: '
             'n is the number on the page; do is press, type or choose; text is what to type, or for choose the exact entry to take in the list that the press before opened, as it is written on the site. '
             'For a range, the from and the to are two steps each. A step for a thing that is not on the map has n 0')
@@ -8567,13 +8567,13 @@ def page_map(req,limit=220,chars=5000):
             if not kind or e.CachedIsPassword:continue
             name=" ".join(str(e.CachedName or "").split())[:60];r=e.CachedBoundingRectangle
             if not name or private_text(name) or (kind,name) in seen:continue
-            seen.add((kind,name));rows.append((r.top,r.left,kind,name))
+            seen.add((kind,name));rows.append((r.top,r.left,kind,name,[int(r.left),int(r.top),int(r.right),int(r.bottom)]))
         except Exception:continue
     rows.sort(key=lambda x:(x[0],-x[1]));out=[]
-    for _,_,kind,name in rows:
+    for _,_,kind,name,box in rows:
         size+=len(name)+len(kind)+6
         if size>chars or len(out)>=limit:break
-        out.append((kind,name))
+        out.append((kind,name,box))
     diagnostic("page_map",items=len(out),there=len(rows));return out
 
 def page_steps_ask(req,asked,page):
@@ -8592,16 +8592,18 @@ def page_steps_ask(req,asked,page):
             for s in row["steps"][:40]:
                 if not isinstance(s,dict) or s.get("do") not in ("press","type","choose"):continue
                 n=s.get("n") if type(s.get("n")) is int else 0;text_of=" ".join(str(s.get("text") or "").split())[:80]
-                one=dict(do=s["do"])
-                if 1<=n<=len(page):one.update(kind=page[n-1][0],name=page[n-1][1])
+                one=dict(do=s["do"],n=n)
+                if 1<=n<=len(page):one.update(kind=page[n-1][0],name=page[n-1][1],box=page[n-1][2])
                 if text_of:one["text"]=text_of
                 if one.get("name") or one.get("text"):steps.append(one)
     diagnostic("page_steps",steps=len(steps),map=len(page))
+    war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (str(s["n"]),s["do"],s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps] if steps else [dict(n=0,said=text[:160],does="",box=None,state="fail")])
     if not steps:return {}
     return dict(source=EXPERT_NAMES.get(order[0],"Expert")+" answer",fields=dict(steps=[" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x) for s in steps],page_steps=steps))
 
 def expert_beside_arrived(req):
     """The plan of the expert that was asked beside the model, once, as soon as it is there."""
+    if req.get("_war_room_told") is False:war_room_show(req)
     box=req.get("_expert_beside") or {};found=box.get("found")
     if not found or box.get("told") or not isinstance(found.get("fields"),dict):return None
     box["told"]=True;diagnostic("expert_beside_arrived",steps=len(found["fields"].get("steps") or []))
@@ -12825,6 +12827,50 @@ def control_press_point(item,rect,binding,req,prepare=False):
         except InterruptedError:raise
         except Exception:check_cancellation()
     return None
+
+def war_room(req,steps=None,row=None):
+    """The War Room view: what the expert said, step by step with its number on the page, how Yak turned it into a name on the page, and what was really pressed, by id or blindly by place."""
+    import threading
+    emit=(req.get("_surface_review") or [None])[0]
+    if not emit or not war_room_wanted():return
+    view=req.setdefault("_war_room",dict(expert=[],done=[]))
+    if steps is not None:req["_war_room_told"]=False # The steps are told in the chat once, from the main thread.
+    if row:
+        view["done"]=(view["done"]+[row])[-12:]
+        name=str(row.get("name") or "").casefold()
+        for s in view["expert"]:
+            if s["state"]=="wait" and name and s.get("name") and name.startswith(str(s["name"]).casefold()):s["state"]="done";break
+    if steps is not None:view["expert"]=steps[:30]
+    if threading.current_thread() is not threading.main_thread():return # The expert answers in a thread of its own: the main thread shows it.
+    war_room_show(req)
+
+def war_room_show(req):
+    emit=(req.get("_surface_review") or [None])[0];view=req.get("_war_room")
+    if not emit or not view:return
+    try:
+        emit("plan",json.dumps(view,ensure_ascii=False))
+        if req.get("_war_room_told") is False:
+            req["_war_room_told"]=True
+            for i,s in enumerate(view["expert"],1):emit("toolStep",tr("war.step",i,s.get("said",""),s.get("does","")))
+    except Exception as exc:diagnostic("war_room_failed",type=type(exc).__name__)
+
+def war_room_wanted():
+    """The person wants to see how the expert's steps were understood and carried out."""
+    return not (Path(os.environ.get("LOCALAPPDATA",""))/"HeyYak"/"show-plan-off.flag").exists()
+
+def war_room_tool(req,name,args):
+    """Every press of the model goes into the War Room view: by id with the name and the place, or blindly by a place on the picture, in red."""
+    req["_acted_at"]=time.monotonic() # Marks read before this may be wrong afterwards.
+    if name=="yak.control_action" and args.get("ref"):
+        record=(req.get("_uia_control_refs") or {}).get(args["ref"])
+        row=record[3] if record else {}
+        then=" > ".join(str(x) for x in (args.get("then") or [])[:6])
+        war_room(req,row=dict(how="id",id=str(args["ref"])[:4],op=str(args.get("operation") or ""),kind=str(row.get("role") or ""),name=" ".join(str(row.get("label") or "").split())[:50]+(" > "+then if then else ""),box=row.get("bounds_screen")))
+    elif name=="yak.set_fields":
+        war_room(req,row=dict(how="id",op="set",kind="",name=", ".join(str(v)[:20] for v in (args.get("values") or [])[:6]) if isinstance(args.get("values"),list) else "",box=None))
+    elif name in ("yak.surface_input","yak.desktop_click"):
+        point=[args.get(k) for k in ("x","y") if isinstance(args.get(k),(int,float))]
+        war_room(req,row=dict(how="blind",op=str(args.get("operation") or ""),kind="",name=",".join(str(int(p)) for p in point),box=None))
 
 _marks=dict(at=0.0,rows=[])
 def mark_picture(image,rect,req=None,fresh=8):
@@ -25178,6 +25224,9 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
     validate_args(item,args)
     facts=turn_facts();facts["used"]=True;facts["acted"]=facts["acted"] or not is_observation(name)
     trace("tool_call",{"name":name,"arguments":args,"schema":item,"remote":call is not None})
+    if method=="call" and not is_observation(name):
+        try:war_room_tool(req,name,args)
+        except Exception as exc:diagnostic("war_room_failed",type=type(exc).__name__)
     risk=tool_risk(name,call is not None)
     physical_lane={"yak.app_open","yak.app_open_url","yak.window_focus","yak.window_present",
                    "yak.control_action","yak.window_save_as","yak.surface_input","yak.desktop_click",

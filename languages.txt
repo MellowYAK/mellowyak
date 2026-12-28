@@ -3676,3 +3676,21 @@ seen.switch|How Yak sees: a frame with its id and name around every element Yak 
 seen.help|Every button, menu, field and area that Yak can find in the open windows of Windows is framed on the screen with its id, its kind and its name, and the frames follow the windows while they change. While Yak works, what he uses is framed more strongly with the id that he uses for it. The frames take no clicks and are not in the pictures that Yak takes. On until you turn it off.|Каждая кнопка, меню, поле и область, которые Yak может найти в открытых окнах Windows, обводятся на экране рамкой с номером, видом и именем, и рамки следуют за окнами, пока они меняются. Пока Yak работает, то, что он использует, обводится ярче, с номером, который он использует. Рамки не мешают нажатиям и не попадают в снимки Yak. Включено, пока вы не выключите.
 he.seen.switch|איך יאק רואה: מסגרת עם המזהה והשם סביב כל רכיב שיאק מזהה בכל חלון פתוח|איך יאק רואה: מסגרת עם המזהה והשם סביב כל רכיב שיאק מזהה בכל חלון פתוח
 he.seen.help|כל כפתור, תפריט, שדה ואזור שיאק יכול לזהות בחלונות הפתוחים של Windows מסומן על המסך במסגרת, עם המזהה, הסוג והשם שלו, והמסגרות מתעדכנות כשהחלונות משתנים. בזמן שיאק עובד, מה שהוא משתמש בו מסומן חזק יותר, עם המזהה שהוא משתמש בו. המסגרות לא חוסמות לחיצות ולא נכנסות לתמונות של יאק. דלוק עד שמכבים.|כל כפתור, תפריט, שדה ואזור שיאק יכול לזהות בחלונות הפתוחים של Windows מסומן על המסך במסגרת, עם המזהה, הסוג והשם שלו, והמסגרות מתעדכנות כשהחלונות משתנים. בזמן שיאק עובד, מה שהוא משתמש בו מסומן חזק יותר, עם המזהה שהוא משתמש בו. המסגרות לא חוסמות לחיצות ולא נכנסות לתמונות של יאק. דלוק עד שמכבים.
+war.title|War Room view: how Yak follows the plan|Командный пункт: как Yak выполняет план
+war.expert|What the expert said, and what Yak made of it on the page|Что сказал эксперт и что Yak нашёл на странице
+war.done|What was really pressed|Что было нажато на самом деле
+war.blind|Blind, by place, without an id:|Вслепую, по месту, без номера:
+war.none|No steps from the expert yet|Шагов от эксперта пока нет
+he.war.title|חדר המלחמה: איך יאק מבצע את התוכנית|חדר המלחמה: איך יאק מבצע את התוכנית
+he.war.expert|מה המומחה אמר, ומה יאק מצא לזה בדף|מה המומחה אמר, ומה יאק מצא לזה בדף
+he.war.done|מה נלחץ באמת|מה נלחץ באמת
+he.war.blind|בעיוורון, לפי מקום, בלי מזהה:|בעיוורון, לפי מקום, בלי מזהה:
+he.war.none|עדיין אין צעדים מהמומחה|עדיין אין צעדים מהמומחה
+war.group|Watch how Yak works|Смотреть, как работает Yak
+war.switch|War Room view: what the expert said, how Yak understood it and what he pressed|Командный пункт: что сказал эксперт, как Yak это понял и что нажал
+war.help|A panel on the screen and lines in the chat: every step of the expert with its number on the page, the element that Yak found for it with a numbered frame, and every press, by id in green or blindly by place in red. On until you turn it off.|Панель на экране и строки в чате: каждый шаг эксперта с его номером на странице, элемент, который Yak нашёл для него, в пронумерованной рамке, и каждое нажатие: по номеру зелёным или вслепую по месту красным. Включено, пока вы не выключите.
+war.step|Expert step {0}: {1} → Yak: {2}|Шаг эксперта {0}: {1} → Yak: {2}
+he.war.group|לראות איך יאק עובד|לראות איך יאק עובד
+he.war.switch|חדר המלחמה: מה המומחה אמר, איך יאק הבין ומה הוא לחץ|חדר המלחמה: מה המומחה אמר, איך יאק הבין ומה הוא לחץ
+he.war.help|לוח על המסך ושורות בצ'אט: כל צעד של המומחה עם המספר שלו בדף, הרכיב שיאק מצא לו במסגרת ממוספרת, וכל לחיצה: לפי מזהה בירוק, או בעיוורון לפי מקום באדום. דלוק עד שמכבים.|לוח על המסך ושורות בצ'אט: כל צעד של המומחה עם המספר שלו בדף, הרכיב שיאק מצא לו במסגרת ממוספרת, וכל לחיצה: לפי מזהה בירוק, או בעיוורון לפי מקום באדום. דלוק עד שמכבים.
+he.war.step|צעד {0} של המומחה: {1} ← יאק: {2}|צעד {0} של המומחה: {1} ← יאק: {2}

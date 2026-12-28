@@ -4988,3 +4988,15 @@ Date: 2026-12-28. Source before: alpha.660 (3c1892c). Files: seen.py, Extras.cs,
 - Not yet: Yak carrying out page_steps by himself without the model; that is the next step after the owner's practical test.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.662 War Room view, expert map once the site opens, readable labels, own switches
+
+Date: 2026-12-28. Source before: alpha.661 (9a5b82a). Files: runtime_yak.py, worker.py, Extras.cs, Companion.cs, Interaction.cs, languages.txt.
+
+- Owner stopped the 661 Yad2 run: Yak clicked other cars. Log: the early expert stage failed with a TypeError that appears since alpha.635 (cause not yet found; `google_failed` now logs the last 4 frames), page_first does not run when the request itself opens the site, so the expert got no map and the model clicked by place (surface_input) several times.
+- Now the expert gets the whole page map as soon as the requested website is open in front (worker agent loop, once per request), not only when the site was open before.
+- War Room view (owner's request): a panel on the screen and lines in the chat show every step the expert gave (number on the page, press/type/choose), what Yak made of it (exact kind and name on the page) with a numbered frame on the element, and every press: by id in green, blindly by place in red. Steps of the expert are matched when pressed. Shown from the main thread only (the expert answers in a thread of its own).
+- Settings: both views are own switches in the advanced page (Watch how Yak works): How Yak sees (`show-seen-off.flag`) and War Room view (`show-plan-off.flag`), each on until turned off, each independent.
+- Labels of the live frames no longer stand over each other: a label is drawn only where no other label is; the live label is the name (or id), up to the width of its element.
+
+STATUS: built. The result in the real Yak follows.

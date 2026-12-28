@@ -7216,6 +7216,13 @@ def run_tools(req,choice):
             except InterruptedError:raise
             except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__);guide=None
             if guide:advice["expert_saw_the_window"]=guide
+        # A request that opened the website itself: the expert gets the whole page as soon as it is open, once.
+        if "_expert_beside" not in req and req.get("mode")=="chat":
+            try:
+                page=rt.page_in_front(req)
+                if page:rt.expert_beside(req,goal,page[1],[])
+            except InterruptedError:raise
+            except Exception as exc:rt.check_cancellation();rt.diagnostic("expert_beside_failed",type=type(exc).__name__)
         beside=rt.expert_beside_arrived(req)
         if beside:advice["expert_planned_beside"]=beside
         packet=dict(goal=goal,**advice,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
@@ -7863,7 +7870,9 @@ def run(req):
                 # What is about the open page goes to the model that sees the page, not to an expert that does not.
                 if not req.get("_about_page") and (rt.google_go(req,emit,read) or rt.google_first(req,emit,read) or rt.expert_alike(req,emit,read,same)) or rt.small_window_asks(req,emit):return
             except InterruptedError:raise
-            except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__)
+            except Exception as exc:
+                rt.check_cancellation();import traceback
+                rt.diagnostic("google_failed",type=type(exc).__name__,frames=[[f.filename.rsplit(chr(92),1)[-1],f.lineno,f.name] for f in traceback.extract_tb(exc.__traceback__)[-4:]])
             rt.set_agent_guard(None)
     if req.get("mode")=="chat" and req.get("photo") and sys.platform=="win32":
         rt.answer_language(req.get("goal"),req.get("tongue"),req.get("answerIn"))

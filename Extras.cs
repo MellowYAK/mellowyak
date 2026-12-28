@@ -79,10 +79,12 @@ sealed partial class Yak {
     // How Yak sees: a frame around every element that Yak finds, with its id, its kind and its name. It takes no clicks and is left out of the pictures that Yak takes.
     System.Windows.Window seenWindow;System.Windows.Controls.Canvas seenCanvas,liveCanvas;System.Windows.Threading.DispatcherTimer seenTimer;System.Diagnostics.Process seenWatch;
     bool SeenOn(){return !System.IO.File.Exists(System.IO.Path.Combine(home,"show-seen-off.flag"));} // On until the person turns it off.
+    bool PlanOn(){return !System.IO.File.Exists(System.IO.Path.Combine(home,"show-plan-off.flag"));}
     void ShowSeen(string text){ShowSeen(text,false);}
     /// <summary>live: what the reader of all open windows found now. Otherwise: what Yak found while working, with the ids he uses, for 30 s.</summary>
     void ShowSeen(string text,bool live){
-        if(!SeenOn()){if(seenWindow!=null)seenWindow.Hide();return;}
+        bool forPlan=text=="[]" && !live && PlanOn(); // The War Room view needs the same window, also when the frames are off.
+        if(!SeenOn() && !forPlan){if(seenWindow!=null && (planCanvas==null || planCanvas.Children.Count==0))seenWindow.Hide();return;}
         try{
             var all=json.DeserializeObject(text??"[]") as object[];if(all==null)return;
             if(seenWindow==null){
@@ -103,6 +105,7 @@ sealed partial class Yak {
             canvas.Children.Clear();var units=Units();double ox=SystemParameters.VirtualScreenLeft,oy=SystemParameters.VirtualScreenTop;
             var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?170:255),0xFF,0x00,0x80));
             var under=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?170:215),0xFF,0x00,0x80));
+            var placed=new List<Rect>();
             foreach(object one in all){
                 var row=one as object[];if(row==null || row.Length<7)continue;
                 var a=units.Transform(new Point(Convert.ToDouble(row[0]),Convert.ToDouble(row[1])));var b=units.Transform(new Point(Convert.ToDouble(row[2]),Convert.ToDouble(row[3])));
@@ -110,9 +113,12 @@ sealed partial class Yak {
                 System.Windows.Controls.Canvas.SetLeft(box,a.X-ox);System.Windows.Controls.Canvas.SetTop(box,a.Y-oy);canvas.Children.Add(box);
                 string name=Convert.ToString(row[5]),id=Convert.ToString(row[6]);
                 if(live && name.Length==0 && id.Length==0)continue; // A frame alone says enough for a part without name or id.
-                var tag=new System.Windows.Controls.TextBlock {Text=(id.Length>0?id+" ":"")+Convert.ToString(row[4])+(name.Length>0?": "+name:""),FontSize=live?9:10,
-                    Foreground=System.Windows.Media.Brushes.White,Background=under,Padding=new Thickness(2,0,2,0),MaxWidth=live?180:240,TextTrimming=TextTrimming.CharacterEllipsis};
-                System.Windows.Controls.Canvas.SetLeft(tag,a.X-ox);System.Windows.Controls.Canvas.SetTop(tag,Math.Max(0,a.Y-oy-12));canvas.Children.Add(tag);
+                // A label is only written where no other label stands already: one over the other nobody can read.
+                double width=Math.Min(live?150:240,Math.Max(40,b.X-a.X));var spot=new Rect(a.X-ox,Math.Max(0,a.Y-oy-13),width,13);
+                if(placed.Exists(p=>p.IntersectsWith(spot)))continue;placed.Add(spot);
+                var tag=new System.Windows.Controls.TextBlock {Text=live?(name.Length>0?name:id):(id.Length>0?id+" ":"")+Convert.ToString(row[4])+(name.Length>0?": "+name:""),FontSize=live?10:11,
+                    Foreground=System.Windows.Media.Brushes.White,Background=under,Padding=new Thickness(2,0,2,0),MaxWidth=width,TextTrimming=TextTrimming.CharacterEllipsis};
+                System.Windows.Controls.Canvas.SetLeft(tag,spot.X);System.Windows.Controls.Canvas.SetTop(tag,spot.Y);canvas.Children.Add(tag);
             }
             seenWindow.Show();if(!live){seenTimer.Stop();seenTimer.Start();}
         }catch(Exception ex){HostLog(ex.GetType().Name);}
@@ -132,10 +138,52 @@ sealed partial class Yak {
             p.Start();p.BeginOutputReadLine();seenWatch=p;HostLog("seen_watch");
         }catch(Exception ex){HostLog(ex.GetType().Name);seenWatch=null;}
     }
+    System.Windows.Controls.Canvas planCanvas;
+    /// <summary>The War Room view: what the expert said with the numbers on the page, how Yak turned it into names, and what was pressed, by id or blindly by place.</summary>
+    void ShowPlan(string text){
+        if(!PlanOn())return;
+        try{
+            var view=json.DeserializeObject(text??"{}") as Dictionary<string,object>;if(view==null)return;
+            if(seenWindow==null)ShowSeen("[]",false);if(seenWindow==null)return;
+            if(planCanvas==null){planCanvas=new System.Windows.Controls.Canvas();((System.Windows.Controls.Grid)seenWindow.Content).Children.Add(planCanvas);}
+            planCanvas.Children.Clear();var units=Units();double ox=SystemParameters.VirtualScreenLeft,oy=SystemParameters.VirtualScreenTop;
+            var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF,0x00,0x80));var green=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x10,0xA0,0x50));
+            var red=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE0,0x20,0x20));
+            var list=new StackPanel {Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(235,0x1E,0x10,0x2A)),MaxWidth=460};
+            Action<string,System.Windows.Media.Brush,bool> line=(words,colour,bold)=>list.Children.Add(new TextBlock {Text=words,Foreground=colour,FontSize=bold?14:12,FontWeight=bold?FontWeights.Bold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(10,bold?8:2,10,2)});
+            line(L("war.title"),System.Windows.Media.Brushes.White,true);
+            var expert=view.ContainsKey("expert")?view["expert"] as object[]:null;var done=view.ContainsKey("done")?view["done"] as object[]:null;
+            line(L("war.expert"),pink,true);
+            if(expert==null || expert.Length==0)line(L("war.none"),System.Windows.Media.Brushes.LightGray,false);
+            int step=0;
+            foreach(object one in expert??new object[0]){
+                var s=one as Dictionary<string,object>;if(s==null)continue;step++;
+                string state=Convert.ToString(s["state"]);
+                line(step+". "+Convert.ToString(s["said"])+"  \u2192  "+Convert.ToString(s["does"])+(state=="done"?"  \u2713":""),state=="done"?green:state=="fail"?red:System.Windows.Media.Brushes.White,false);
+                var box=s.ContainsKey("box")?s["box"] as object[]:null;
+                if(box!=null && box.Length==4){
+                    var a=units.Transform(new Point(Convert.ToDouble(box[0]),Convert.ToDouble(box[1])));var b=units.Transform(new Point(Convert.ToDouble(box[2]),Convert.ToDouble(box[3])));
+                    var frame=new System.Windows.Shapes.Rectangle {Width=Math.Max(4,b.X-a.X),Height=Math.Max(4,b.Y-a.Y),Stroke=state=="done"?green:pink,StrokeThickness=3};
+                    System.Windows.Controls.Canvas.SetLeft(frame,a.X-ox);System.Windows.Controls.Canvas.SetTop(frame,a.Y-oy);planCanvas.Children.Add(frame);
+                    var badge=new Border {Background=state=="done"?green:pink,CornerRadius=new CornerRadius(11),MinWidth=22,Height=22,Child=new TextBlock {Text=step.ToString(),Foreground=System.Windows.Media.Brushes.White,FontWeight=FontWeights.Bold,FontSize=13,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(5,0,5,0)}};
+                    System.Windows.Controls.Canvas.SetLeft(badge,a.X-ox-11);System.Windows.Controls.Canvas.SetTop(badge,a.Y-oy-11);planCanvas.Children.Add(badge);
+                }
+            }
+            line(L("war.done"),pink,true);
+            foreach(object one in done??new object[0]){
+                var d=one as Dictionary<string,object>;if(d==null)continue;bool blind=Convert.ToString(d["how"])=="blind";
+                line((blind?L("war.blind")+" ":(d.ContainsKey("id")?"#"+Convert.ToString(d["id"])+" ":""))+Convert.ToString(d["op"])+" "+Convert.ToString(d["kind"])+" "+Convert.ToString(d["name"]),blind?red:green,false);
+            }
+            var top=units.Transform(new Point(0,0));
+            System.Windows.Controls.Canvas.SetLeft(list,20+0*top.X);System.Windows.Controls.Canvas.SetTop(list,SystemParameters.WorkArea.Bottom-oy-20);planCanvas.Children.Add(list);
+            list.Loaded+=delegate {System.Windows.Controls.Canvas.SetTop(list,Math.Max(0,SystemParameters.WorkArea.Bottom-oy-list.ActualHeight-20));System.Windows.Controls.Canvas.SetLeft(list,SystemParameters.WorkArea.Left-ox+20);};
+            seenWindow.Show();
+        }catch(Exception ex){HostLog(ex.GetType().Name);}
+    }
     void StopSeenWatch(){
         var p=seenWatch;seenWatch=null;
         try{if(p!=null && !p.HasExited)p.Kill();}catch(Exception){}
-        if(liveCanvas!=null)liveCanvas.Children.Clear();if(seenCanvas!=null)seenCanvas.Children.Clear();if(seenWindow!=null)seenWindow.Hide();
+        if(liveCanvas!=null)liveCanvas.Children.Clear();if(seenCanvas!=null)seenCanvas.Children.Clear();if(seenWindow!=null && (planCanvas==null || planCanvas.Children.Count==0))seenWindow.Hide();
     }
     readonly CheckBox autoRest=Option("chat.rest");
     readonly DispatcherTimer presence=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(950)};

@@ -458,7 +458,7 @@ sealed partial class Yak : Window {
         Bundle(displayGroup,"group.calm",quiet,autoRest);
         var working=Bundle(accessGroup,"interaction.mode",browserMode,desktopInput);
         var asking=Bundle(accessGroup,"group.ask",askEach,askRisky,askNever,developerPersist,developerWarning);neverLocked.Add(working);neverLocked.Add(asking);
-        Bundle(accessGroup,"popups.title",closePopups,Note("popups.help"),showSeen,Note("seen.help")); // How Yak sees stands beside it, so that the person finds it.
+        Bundle(accessGroup,"popups.title",closePopups,Note("popups.help"));
         Bundle(accessGroup,"group.net",askCloud,Find(accessGroup,"cloud.notice"),visualExternal,askGoogle,Note("google.help"),googleFirst,Note("google.first_help"),googleSees,Note("google.sees_help"),Find(extraGroup,"intent.search_mode"));
         Bundle(accessGroup,"team.title",TeamSettings());
         accessGroup.Children.Remove(Find(accessGroup,"interaction.mode"));
@@ -475,6 +475,8 @@ sealed partial class Yak : Window {
         Bundle(personalityGroup,"group.tone",tone,preview,feelings);
         Bundle(personalityGroup,"group.mouse",followCursor,turnHead,curiousFace,wakeOnClick);
         Bundle(extraGroup,"group.how",Note("group.how_help"));
+        // Two views for whoever checks how Yak works, each on its own: what he sees, and how he follows the steps of the expert.
+        Bundle(skillsGroup,"war.group",showSeen,Note("seen.help"),showPlan,Note("war.help"));
         var testRow=Row();Add(testRow,L("group.test_open"),ShowClickLab);
         Bundle(extraGroup,"group.help",testRow,Find(extraGroup,"ready.check"),Find(extraGroup,"diag.support"),Find(extraGroup,"diag.folder"),diagnosticCapture);
         var costsGroup=new StackPanel();costsGroup.Children.Add(costsBody);foreach(var moved in new[]{Find(extraGroup,"timing.open")})if(moved!=null){extraGroup.Children.Remove(moved);costsGroup.Children.Add(moved);}
@@ -1155,7 +1157,8 @@ sealed partial class Yak : Window {
                     case "taskBegun": if(mode=="chat")begunTurn=ev.text;break; // Known from the beginning, so that a stopped request can be judged as well.
                     case "taskRating": if(mode=="chat")ratingTurn=ev.text;break;
                     case "mouse": clickAt=motionTime.ElapsedMilliseconds; ActedHere(); ShowActionRing(); break;
-                    case "seen": ShowSeen(ev.text); break; // The switch to show what Yak sees: frames around what he found.
+                    case "seen": ShowSeen(ev.text); break;
+                    case "plan": ShowPlan(ev.text); break; // The switch to show what Yak sees: frames around what he found.
                     case "aside": AsideFrom(ev.text); break; // Yak is about to press there: his card and he himself make room first.
                     case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;
                     case "step": StepTimeout(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
