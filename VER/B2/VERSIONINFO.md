@@ -4185,3 +4185,28 @@ Date: 2026-12-28. Source before: alpha.575 (fe2b304). Files: runtime_yak.py.
 - A plain calculation such as 12+30 is worked out exactly and at once, without the language model. Dates, telephone numbers and sayings such as 24/7 still go to the model.
 
 STATUS: built. The result in the real Yak follows.
+
+#### Physical results of alpha.566 to alpha.576 (2026-12-28)
+
+Done on the built and installed program, on the owner's computer, model qwen4-35b-a3b-ud-q4_k_xl on Strata. Every version from 567 to 576 is built, pushed and was installed; 576 (82d257c) is running.
+
+Passed:
+- 566: "open the calculator and calculate 12+30" in Hebrew: the chat stays down, the card shows the end clearly, 6 seconds.
+- 573: the original Russian sentence on the Yahoo privacy dialog, own private window, two tabs. The model first wanted to close the whole window; this was refused, then the button to reject all was pressed by its name. Both tabs stayed. The end came 2 seconds after the press was checked; it was 15 to 25 seconds before. 40 seconds in all, 22 of them the first thought of the model.
+- 572: a Russian sentence with the Hebrew name of the button in Russian letters ("press the button ..."): pressed at once, no model, 9 seconds. The same took 56 seconds with 4 model calls on 570.
+- 574, 575: a message box of another program: closed by Cancel. On 575 with one model call and no thought afterwards.
+- 569 and 573: the question "did it work?" was seen in pictures after a stopped request, after a request that did not succeed and after a success.
+- 576: 12+30 is answered in 1 second without a model; 39 seconds and 3 model calls on 575. The order in the card is right, and the Stop button beside Yak is in the language of the request.
+- 568: Settings, Model: one model is chosen, and only its configurations are listed, with place, seconds, right answers and engine. Seen in a picture; Choose was not pressed.
+
+Failed, and repaired afterwards:
+- 568: after a click by picture the model went on thinking; the translated answer was shown as raw data. Repaired in 569; the unwrapping was not seen again in a test.
+- 569: with another page in front, the model sent a close command to a window behind it that nobody had named; that program stayed open. Guard in 570.
+- 572: the model closed the whole browser window instead of the message in it (the test's own window). Guard in 573.
+- 573: a message box of another program was taken for an ordinary window. Repaired in 574.
+
+Not tested:
+- Real speech with two languages in one sentence: the words were typed as speech recognition would write them.
+- The guard for a window behind the others (570) and the guard for tabs (567) in a real request; a press by picture in a grid (567), since the model in use works in pixels; the quick end after a click by picture (569); Hebrew and English sentences with foreign names in a real request.
+- A site that does not mark its message as a dialog: there the older, slower check is used.
+- The first thought of the model still takes about 20 seconds.
