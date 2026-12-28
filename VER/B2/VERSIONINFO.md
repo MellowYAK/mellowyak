@@ -3544,3 +3544,11 @@ Date: 2026-12-28. Source before: alpha.519 (04d7363). Files: `runtime_yak.py`.
 - A program that was opened before is found at once by its real name. The search for "charmap.exe" had gone through all disks for 16 seconds and found nothing.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.521 One call less after opening a program
+
+Date: 2026-12-28. Source before: alpha.520 (0aa6be8). Files: `worker.py`.
+
+- After a program was opened, the model often named the opening as its proof instead of the look that Yak took right after it, and was asked once more. Yak adds the proof itself now. This saves one call of the model, about 5 seconds.
+
+STATUS: built. The result in the real Yak follows.

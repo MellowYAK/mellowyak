@@ -5096,6 +5096,9 @@ def run_tools(req,choice):
                 closure_ok=closure_evidence_valid(without_exited_programs(closure_checks,observations),observations,choice["evidence"],allow_background=True)
                 blocking_failure=bool(failed) and not (window_proof and quote_ok)
                 blocking_failure=blocking_failure or not closure_ok
+                if complete and req.get("_launch_targets"):
+                    # Right after opening, the host looked at the new window itself. It knows which of its looks proves that; a model that names the opening instead need not be asked again.
+                    choice=dict(choice,evidence=list(dict.fromkeys([*(str(e) for e in choice["evidence"]),*launch_citation_ids(req,observations)])))
                 launch_ok=launch_evidence_valid(req,observations,choice["evidence"],closure_checks) if complete else True
                 blocking_failure=blocking_failure or not launch_ok
                 if complete and quote_ok and req.get("_desktop_last_action"):
