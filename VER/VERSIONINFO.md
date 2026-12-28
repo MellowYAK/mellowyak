@@ -6274,3 +6274,11 @@ Date: 2026-12-28. Source before: alpha.685 (463770b). Files: runtime_yak.py
 - alpha.686: screens_ask (called by choose_front before the request is worked on): with browser windows on more than one monitor, a picture of all screens (scaled to 2400x1200) and the titles from left to right go to the expert in the same conversation; the title it quotes picks the window. Only when no answer names one does Yak fall back to his own word match.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.687 Screens question for up to 8 websites
+
+Date: 2026-12-28. Source before: alpha.686 (e820b2f). Files: runtime_yak.py
+
+- alpha.687: up to 8 open websites are counted for the screens question (was 4); every screen is in the one picture, however many there are.
+
+STATUS: built. The result in the real Yak follows.

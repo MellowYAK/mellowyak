@@ -8938,7 +8938,7 @@ def choose_front(req):
     if req.get("mode")!="chat" or req.get("_front_chosen"):return
     req["_front_chosen"]=True
     try:
-        rows=[r for r in everything_open(req) if not r.get("minimized") and is_browser(r["program"])][:4]
+        rows=[r for r in everything_open(req) if not r.get("minimized") and is_browser(r["program"])][:8]
         if len(rows)<2:return
         front=person_front(req)
         if not front or not is_browser(front["program"]):return
