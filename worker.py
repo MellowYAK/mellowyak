@@ -4343,6 +4343,8 @@ def remember_step(req,name,args,obs):
     try:
         # What the host read back belongs to the step: a call that filled several fields must name all of them.
         told=json.loads(obs["result"])
+        if name=="yak.control_action" and rt.incomplete_controls(told):
+            step["unconfirmed"]={k:str(told[k])[:240] for k in ("not_set","not_pressed","not_opened","not_closed","unconfirmed_button") if told.get(k)}
         for key in ("set","pressed_in_order","chosen","closed_window"):
             if told.get(key):step["read_back" if key=="set" else key]=[str(x)[:120] for x in told[key]][:20] if isinstance(told[key],list) else str(told[key])[:120]
         if name=="yak.control_action" and told.get("verified") is True and args.get("operation") in ("toggle","select") and type(told.get("state")) is int and step.get("control"):
@@ -7172,7 +7174,7 @@ def run_tools(req,choice):
         if checked:packet["check_of_your_last_click"]=checked
         if req.get("_steps_done"):
             packet["steps_already_done"]=list(req["_steps_done"])
-            packet["steps_instruction"]=("These actions of this task were already carried out, oldest first. Compare them with the goal, "
+            packet["steps_instruction"]=("These steps are ordered oldest first. Parts marked unconfirmed are not proven: inspect them before deciding what remains. Compare with the goal, "
                 "do only what is still missing, and never carry out a finished part again. If nothing is missing, check once and finish.")
         if projected:packet["inventory_evidence"]=projected
         progress=None if direct else desktop_progress_evidence(req,observations)

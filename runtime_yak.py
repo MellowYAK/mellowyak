@@ -12039,14 +12039,18 @@ def disturbed_windows(before,after):
 STATED_OUTCOMES=("done","already_so","not_supported","choice_needed","failed","not_verified")
 OUTCOME_TOOLS=frozenset("yak."+name for name in "control_action surface_input desktop_click window_present window_close window_focus window_save_as window_new_document".split())
 
+def incomplete_controls(receipt):
+    """Specific negative evidence takes precedence over incidental changes to a control or folder."""
+    return any(receipt.get(key) for key in ("not_set","not_pressed","not_opened","not_closed","unconfirmed_button"))
+
 def stated_outcome(receipt):
     """One plain word for what is known about an action. It never says more than the receipt proves."""
+    if incomplete_controls(receipt):return "not_verified"
     if receipt.get("stated_outcome") in STATED_OUTCOMES:return receipt["stated_outcome"]
     question=(receipt.get("recovery_evidence") or {}).get("blocking_window") if isinstance(receipt.get("recovery_evidence"),dict) else None
     if isinstance(question,dict) and question.get("verified") is True and receipt.get("closed") is not True:return "choice_needed"
     if receipt.get("verified") is True or receipt.get("closed") is True or receipt.get("focused") is True:
         return "already_so" if receipt.get("already") is True else "done"
-    if receipt.get("not_set") or receipt.get("not_closed") and receipt.get("reason"):return "failed"
     return "not_verified"
 
 def rejected_outcome(category):
@@ -25199,7 +25203,14 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                     candidate["discovery_ref"]=ref
                     candidate["launch_arguments"]={"discovery_ref":ref}
                 result["content"][0]["text"]=json.dumps(receipt,ensure_ascii=False)
-            if control_before and receipt.get("dispatched") and not receipt.get("folder_change") and not receipt.get("not_closed"):
+            partial=name=="yak.control_action" and incomplete_controls(receipt)
+            if partial:
+                receipt.update(verified=False,requires_inspection=True)
+                receipt.pop("already",None)
+                diagnostic("partial_control_result",operation=args.get("operation"))
+            # A changed opener cannot verify a subsequent button, or a group of fields.
+            composite=name=="yak.control_action" and (args.get("then") or args.get("refs") or args.get("operation") in ("set","new_tabs"))
+            if control_before and receipt.get("dispatched") and not receipt.get("folder_change") and not partial and not composite:
                 try:moved=control_change(control_before,args.get("operation"))
                 except Exception:moved=None
                 if moved:
@@ -25208,7 +25219,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                         control_note="Read from Windows by the host right after this action: the control itself changed. If this is what the person asked, it is done: finish now and cite this step, without looking again.")
                     result["content"][0]["text"]=json.dumps(receipt,ensure_ascii=False)
                     diagnostic("control_change",role=moved.get("role"),kinds=list(moved.get("changed") or {}))
-            if folder_before and receipt.get("dispatched"):
+            if folder_before and receipt.get("dispatched") and not partial:
                 try:change=folder_change(folder_before,args.get("operation"))
                 except (OSError,ValueError):change=None
                 if change:
@@ -25240,7 +25251,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             # Observation receipts describe evidence. They do not themselves
             # create a new outstanding mutation to verify.
             req["_verify_next"]=bool(not (is_observation(name) or scoped_desktop_observation) and (receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False))
-            if receipt.get("folder_change") or receipt.get("control_change"):req["_verify_next"]=False # The disk, or Windows itself, already showed the result.
+            if not partial and (receipt.get("folder_change") or receipt.get("control_change")):req["_verify_next"]=False # The disk, or Windows itself, already showed the result.
     rejection=mcp_result_rejection(result) if call is not None else None
     if rejection is not None:
         # External structured rejection preserves unknown dispatch state and

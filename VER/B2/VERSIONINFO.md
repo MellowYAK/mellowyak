@@ -4744,3 +4744,12 @@ Date: 2026-12-28. Source before: alpha.634 (d497cec). Files: runtime_yak.py.
 - Physical verification of alpha.634 on Windows: one three-choice operation each in 12.6 and 16.8 seconds with final states independently confirmed. Native tab selection succeeded. A longer search stalled after three rejected set-plus-button calls. Next verify this sequence in the built program. Installation and acceptance remain separate.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.636 Keep partial action results unverified
+
+Date: 2026-12-28. Source before: alpha.635 (fa0f549). Files: runtime_yak.py, worker.py.
+
+- An incomplete field, press, link or tab operation remains unverified even if the first control changed. The worker retains outstanding items in its step history and calls for inspection. The starting control alone cannot verify a whole sequence.
+- In the previous build a changed field name overrode failed readback, and opening a list was counted as verification of an unavailable option. Next check the installed product with a field that rejects a change. Owner acceptance pending.
+
+STATUS: built. The result in the real Yak follows.
