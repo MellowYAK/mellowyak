@@ -6412,3 +6412,12 @@ Date: 2026-12-28. Source before: alpha.701 (a928f3e). Files: worker.py
 - My run on 701 (Hyundai i30 2012-2016) SUCCEEDED: 13 rounds, Skoda removed, Hyundai, i30, from 2012, until 2016, Search; Google said "It is done" and Yak stopped at once (191 s in all). The report showed an inner packet instead of the request. alpha.702: the report names the request.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.703 Viewing switches off clear the screen at once
+
+Date: 2026-12-28. Source before: alpha.702 (9397acd). Files: Extras.cs
+
+- Owner (photo, after the viewing switches were turned off): frames and the War Room stayed on the screen. Cause: an old War Room kept the window from hiding, and the frame reader went on. alpha.703: turning How Yak sees off stops the reader and clears its frames; turning the War Room off clears it; the window hides when nothing is left.
+- The owner's run on another site (Skoda Octavia 2010-2014) reached the results page with the expert step talk.
+
+STATUS: built. The result in the real Yak follows.

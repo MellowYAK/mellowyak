@@ -86,7 +86,12 @@ sealed partial class Yak {
     /// <summary>live: what the reader of all open windows found now. Otherwise: what Yak found while working, with the ids he uses, for 30 s.</summary>
     void ShowSeen(string text,bool live){
         bool forPlan=text=="[]" && !live && PlanOn(); // The War Room view needs the same window, also when the frames are off.
-        if(!SeenOn() && !forPlan){if(seenWindow!=null && (planCanvas==null || planCanvas.Children.Count==0))seenWindow.Hide();return;}
+        if(!SeenOn() && !forPlan){
+            // The switch is off: the reader stops, and old frames and an old War Room do not stay on the screen.
+            if(seenWatch!=null){try{seenWatch.Kill();}catch(Exception){}seenWatch=null;}
+            if(liveCanvas!=null)liveCanvas.Children.Clear();
+            if(!PlanOn() && planCanvas!=null)planCanvas.Children.Clear();
+            if(seenWindow!=null && (planCanvas==null || planCanvas.Children.Count==0))seenWindow.Hide();return;}
         try{
             var all=json.DeserializeObject(text??"[]") as object[];if(all==null)return;
             if(seenWindow==null){
@@ -167,7 +172,7 @@ sealed partial class Yak {
     System.Windows.Controls.Canvas planCanvas;
     /// <summary>The War Room view: what the expert said with the numbers on the page, how Yak turned it into names, and what was pressed, by id or blindly by place.</summary>
     void ShowPlan(string text){
-        if(!PlanOn())return;
+        if(!PlanOn()){if(planCanvas!=null){planCanvas.Children.Clear();if(!SeenOn() && seenWindow!=null)seenWindow.Hide();}return;}
         try{
             var view=json.DeserializeObject(text??"{}") as Dictionary<string,object>;if(view==null)return;
             if(seenWindow==null)ShowSeen("[]",false);if(seenWindow==null)return;
