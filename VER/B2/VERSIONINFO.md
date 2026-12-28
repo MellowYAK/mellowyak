@@ -4965,3 +4965,14 @@ Date: 2026-12-28. Source before: alpha.658 (dd95243). Files: runtime_yak.py, wor
 - The host draws Yak-Pink frames and small labels in a topmost window over all monitors that takes no clicks, no focus, is not in the window switcher and is left out of screen pictures (display affinity 0x11), like the action ring. The frames go away after 30 s or when the switch is turned off. Field contents and passwords are never shown, names only. Global for every program and website.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.660 How Yak sees, live for every open window, on by default
+
+Date: 2026-12-28. Source before: alpha.659 (3d95714). Files: seen.py (new), Extras.cs, Interaction.cs, runtime_yak.py, build.cmd, languages.txt, ../Compile.ps1.
+
+- Owner's request 2026-12-28 after 659: the switch is called How Yak sees, it is on by default until the person turns it off, it is in the settings, and in this mode every open window of Windows shows how Yak sees it, not only the window of a request.
+- New `seen.py` (shipped beside worker.py): a reader of its own that the host starts while the switch is on and that ends with Yak. It reads every visible, uncloaked top-level window with one cached UI Automation question each (place, kind, name, AutomationId; password names left out), keeps only elements whose middle is not covered by a window above, leaves out Yak himself, the hidden expert browser and click-through windows, and writes one JSON line per reading: at once when a window opens, moves, closes or comes to the front, otherwise every 4 s. At most 500 elements per window and 2500 in all.
+- The host draws these live frames thinner on a layer of their own; what Yak uses while working stays on the upper layer with the ids he uses, for 30 s. Switch off: the reader is stopped and the frames go away. The setting is now `show-seen-off.flag` (on until turned off); texts `seen.switch`, `seen.help` updated in English, Russian and Hebrew.
+- Checked on this computer before the build: one reading of all windows gave 399 elements, two readings in 6 s.
+
+STATUS: built. The result in the real Yak follows.

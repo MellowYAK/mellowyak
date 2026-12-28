@@ -76,40 +76,64 @@ sealed partial class Yak {
             actionRingTimer.Stop();actionRingTimer.Start();
         }catch(Exception ex){HostLog(ex.GetType().Name);}
     }
-    // The switch to show what Yak sees: a frame around every element that Yak found, with his id, its kind and its name. It takes no clicks and is left out of Yak's own pictures.
-    System.Windows.Window seenWindow;System.Windows.Controls.Canvas seenCanvas;System.Windows.Threading.DispatcherTimer seenTimer;
-    void ShowSeen(string text){
-        if(!System.IO.File.Exists(System.IO.Path.Combine(home,"show-seen.flag"))){if(seenWindow!=null)seenWindow.Hide();return;}
+    // How Yak sees: a frame around every element that Yak finds, with its id, its kind and its name. It takes no clicks and is left out of the pictures that Yak takes.
+    System.Windows.Window seenWindow;System.Windows.Controls.Canvas seenCanvas,liveCanvas;System.Windows.Threading.DispatcherTimer seenTimer;System.Diagnostics.Process seenWatch;
+    bool SeenOn(){return !System.IO.File.Exists(System.IO.Path.Combine(home,"show-seen-off.flag"));} // On until the person turns it off.
+    void ShowSeen(string text){ShowSeen(text,false);}
+    /// <summary>live: what the reader of all open windows found now. Otherwise: what Yak found while working, with the ids he uses, for 30 s.</summary>
+    void ShowSeen(string text,bool live){
+        if(!SeenOn()){if(seenWindow!=null)seenWindow.Hide();return;}
         try{
             var all=json.DeserializeObject(text??"[]") as object[];if(all==null)return;
             if(seenWindow==null){
-                seenCanvas=new System.Windows.Controls.Canvas();
+                seenCanvas=new System.Windows.Controls.Canvas();liveCanvas=new System.Windows.Controls.Canvas();
+                var layers=new System.Windows.Controls.Grid();layers.Children.Add(liveCanvas);layers.Children.Add(seenCanvas);
                 var made=new System.Windows.Window {WindowStyle=System.Windows.WindowStyle.None,AllowsTransparency=true,Background=System.Windows.Media.Brushes.Transparent,
-                    ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,ResizeMode=System.Windows.ResizeMode.NoResize,Content=seenCanvas};
+                    ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,ResizeMode=System.Windows.ResizeMode.NoResize,Content=layers};
                 var handle=new System.Windows.Interop.WindowInteropHelper(made).EnsureHandle();
                 SetWindowStyleBits(handle,-20,WindowStyleBits(handle,-20)|0x20|0x80|0x8000000);
                 if(!SetWindowDisplayAffinity(handle,0x11)){made.Close();return;}
                 seenWindow=made;
                 seenTimer=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromSeconds(30)};
-                seenTimer.Tick+=delegate {seenTimer.Stop();seenWindow.Hide();};
-                Closed+=delegate {seenWindow.Close();};
+                seenTimer.Tick+=delegate {seenTimer.Stop();seenCanvas.Children.Clear();if(seenWatch==null)seenWindow.Hide();};
+                Closed+=delegate {StopSeenWatch();seenWindow.Close();};
             }
             seenWindow.Left=SystemParameters.VirtualScreenLeft;seenWindow.Top=SystemParameters.VirtualScreenTop;seenWindow.Width=SystemParameters.VirtualScreenWidth;seenWindow.Height=SystemParameters.VirtualScreenHeight;
-            seenCanvas.Children.Clear();var units=Units();double ox=SystemParameters.VirtualScreenLeft,oy=SystemParameters.VirtualScreenTop;
-            var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF,0x00,0x80));
-            var under=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(215,0xFF,0x00,0x80));
+            var canvas=live?liveCanvas:seenCanvas;
+            canvas.Children.Clear();var units=Units();double ox=SystemParameters.VirtualScreenLeft,oy=SystemParameters.VirtualScreenTop;
+            var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?170:255),0xFF,0x00,0x80));
+            var under=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?170:215),0xFF,0x00,0x80));
             foreach(object one in all){
                 var row=one as object[];if(row==null || row.Length<7)continue;
                 var a=units.Transform(new Point(Convert.ToDouble(row[0]),Convert.ToDouble(row[1])));var b=units.Transform(new Point(Convert.ToDouble(row[2]),Convert.ToDouble(row[3])));
-                var box=new System.Windows.Shapes.Rectangle {Width=Math.Max(2,b.X-a.X),Height=Math.Max(2,b.Y-a.Y),Stroke=pink,StrokeThickness=1.5};
-                System.Windows.Controls.Canvas.SetLeft(box,a.X-ox);System.Windows.Controls.Canvas.SetTop(box,a.Y-oy);seenCanvas.Children.Add(box);
-                string name=Convert.ToString(row[5]);
-                var tag=new System.Windows.Controls.TextBlock {Text=Convert.ToString(row[6])+" "+Convert.ToString(row[4])+(name.Length>0?": "+name:""),FontSize=10,
-                    Foreground=System.Windows.Media.Brushes.White,Background=under,Padding=new Thickness(2,0,2,0),MaxWidth=240,TextTrimming=TextTrimming.CharacterEllipsis};
-                System.Windows.Controls.Canvas.SetLeft(tag,a.X-ox);System.Windows.Controls.Canvas.SetTop(tag,Math.Max(0,a.Y-oy-13));seenCanvas.Children.Add(tag);
+                var box=new System.Windows.Shapes.Rectangle {Width=Math.Max(2,b.X-a.X),Height=Math.Max(2,b.Y-a.Y),Stroke=pink,StrokeThickness=live?1:1.5};
+                System.Windows.Controls.Canvas.SetLeft(box,a.X-ox);System.Windows.Controls.Canvas.SetTop(box,a.Y-oy);canvas.Children.Add(box);
+                string name=Convert.ToString(row[5]),id=Convert.ToString(row[6]);
+                if(live && name.Length==0 && id.Length==0)continue; // A frame alone says enough for a part without name or id.
+                var tag=new System.Windows.Controls.TextBlock {Text=(id.Length>0?id+" ":"")+Convert.ToString(row[4])+(name.Length>0?": "+name:""),FontSize=live?9:10,
+                    Foreground=System.Windows.Media.Brushes.White,Background=under,Padding=new Thickness(2,0,2,0),MaxWidth=live?180:240,TextTrimming=TextTrimming.CharacterEllipsis};
+                System.Windows.Controls.Canvas.SetLeft(tag,a.X-ox);System.Windows.Controls.Canvas.SetTop(tag,Math.Max(0,a.Y-oy-12));canvas.Children.Add(tag);
             }
-            seenWindow.Show();seenTimer.Stop();seenTimer.Start();HostLog("seen_"+all.Length);
+            seenWindow.Show();if(!live){seenTimer.Stop();seenTimer.Start();}
         }catch(Exception ex){HostLog(ex.GetType().Name);}
+    }
+    /// <summary>The reader of every open window runs while the switch is on, and ends with Yak.</summary>
+    void StartSeenWatch(){
+        if(!SeenOn() || seenWatch!=null)return;
+        try{
+            var script=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"seen.py");
+            if(!System.IO.File.Exists(script) || !System.IO.File.Exists(PythonPath()))return;
+            var p=new System.Diagnostics.Process {StartInfo=new System.Diagnostics.ProcessStartInfo(PythonPath(),"-I -B -X utf8 \""+script+"\" "+System.Diagnostics.Process.GetCurrentProcess().Id)
+                {UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory}};
+            p.OutputDataReceived+=(s,e)=>{if(e.Data!=null && e.Data.StartsWith("["))Dispatcher.BeginInvoke(new Action(()=>{if(seenWatch==p)ShowSeen(e.Data,true);}));};
+            p.EnableRaisingEvents=true;p.Exited+=(s,e)=>Dispatcher.BeginInvoke(new Action(()=>{if(seenWatch==p){seenWatch=null;if(liveCanvas!=null)liveCanvas.Children.Clear();}}));
+            p.Start();p.BeginOutputReadLine();seenWatch=p;HostLog("seen_watch");
+        }catch(Exception ex){HostLog(ex.GetType().Name);seenWatch=null;}
+    }
+    void StopSeenWatch(){
+        var p=seenWatch;seenWatch=null;
+        try{if(p!=null && !p.HasExited)p.Kill();}catch(Exception){}
+        if(liveCanvas!=null)liveCanvas.Children.Clear();if(seenCanvas!=null)seenCanvas.Children.Clear();if(seenWindow!=null)seenWindow.Hide();
     }
     readonly CheckBox autoRest=Option("chat.rest");
     readonly DispatcherTimer presence=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(950)};

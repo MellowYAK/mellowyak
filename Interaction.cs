@@ -409,9 +409,10 @@ sealed partial class Yak {
         var popupsOff=System.IO.Path.Combine(home,"close-popups-off.flag");
         closePopups.IsChecked=!System.IO.File.Exists(popupsOff);
         closePopups.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(closePopups.IsChecked==true)System.IO.File.Delete(popupsOff);else System.IO.File.WriteAllText(popupsOff,"1");}catch(Exception){closePopups.IsChecked=!System.IO.File.Exists(popupsOff);status.Text=L("ui.cannot_save_preferences");}};
-        var seenOn=System.IO.Path.Combine(home,"show-seen.flag");
-        showSeen.IsChecked=System.IO.File.Exists(seenOn);showSeen.ToolTip=L("seen.help");
-        showSeen.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(showSeen.IsChecked==true)System.IO.File.WriteAllText(seenOn,"1");else{System.IO.File.Delete(seenOn);if(seenWindow!=null)seenWindow.Hide();}}catch(Exception){showSeen.IsChecked=System.IO.File.Exists(seenOn);status.Text=L("ui.cannot_save_preferences");}};
+        var seenOff=System.IO.Path.Combine(home,"show-seen-off.flag");
+        showSeen.IsChecked=!System.IO.File.Exists(seenOff);showSeen.ToolTip=L("seen.help");
+        showSeen.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(showSeen.IsChecked==true){System.IO.File.Delete(seenOff);StartSeenWatch();}else{System.IO.File.WriteAllText(seenOff,"1");StopSeenWatch();}}catch(Exception){showSeen.IsChecked=!System.IO.File.Exists(seenOff);status.Text=L("ui.cannot_save_preferences");}};
+        Dispatcher.BeginInvoke(new Action(StartSeenWatch),System.Windows.Threading.DispatcherPriority.ApplicationIdle); // On from the start, until the person turns it off.
         controls.Children.Add(showSeen);
         controls.Children.Add(closePopups);controls.Children.Add(askGoogle);controls.Children.Add(googleFirst);controls.Children.Add(googleSees);
         controls.Children.Add(shareResults);controls.Children.Add(askResultSharing);controls.Children.Add(visualAssist);controls.Children.Add(readyModel);

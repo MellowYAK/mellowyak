@@ -12762,7 +12762,7 @@ def control_press_point(item,rect,binding,req,prepare=False):
 
 def seen_wanted():
     """The person turned on the switch to show what Yak sees."""
-    return (Path(os.environ.get("LOCALAPPDATA",""))/"HeyYak"/"show-seen.flag").exists()
+    return not (Path(os.environ.get("LOCALAPPDATA",""))/"HeyYak"/"show-seen-off.flag").exists() # On until the person turns it off.
 
 def seen_frame(rows):
     """What Yak found in a window, for the frames on the screen: place in screen pixels, kind, name and the id that Yak uses for it. Names only, never what a field holds."""
