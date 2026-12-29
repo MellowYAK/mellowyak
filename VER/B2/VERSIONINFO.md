@@ -5665,7 +5665,7 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 2026-12-29. From 0.1.0-alpha.733. Files: history.py, models.py, engine.py, tuner.py, Look.cs, Wizard.cs, languages.txt, build.cmd, compiler packaging.
 Back up legacy rows before migration. Use canonical build and model keys, store check samples and show medians. Add group defaults, a three-check starting point, gain, optional checks, deletion by group or engine, counted targets and rotating timed or unlimited rounds. Initial checks can exceed 5% on short searches. Periodic checks wait for the champion block and remaining time allowance. Multiple build scheduling follows in phase 6. Package the module and import it in the compiler check.
-Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: stop midway and continue the next day, verify no repeated tries, baseline, gain and the 07:00 deadline.
+Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source b834bb5 pushed to main. No installation or speed search by the assistant. Owner check: stop midway and continue the next day, verify no repeated tries, baseline, gain and the 07:00 deadline.
 
 Build preflight deferred during an active Studio search. The worker and server exited naturally before compilation.
 
