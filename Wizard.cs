@@ -371,7 +371,7 @@ sealed partial class Calibration {
         inside.Children.Add(EnginePreferences());
         var more=new Expander {Header=T(L("advice.advanced"),16,"Text",true),Content=inside,IsExpanded=advancedOpen,Margin=new Thickness(0,0,0,12)};AutomationProperties.SetName(more,L("advice.advanced"));
         more.Expanded+=delegate {advancedOpen=true;};more.Collapsed+=delegate {advancedOpen=false;};Put(more);
-        Left(B(L("wizard.back"),back));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));Right(B(L("btn.skip_speed"),delegate {Go("skills");}),start);
+        Left(B(L("wizard.back"),back));if(known==null && local)Left(B(L("tests.load"),delegate {TestFile(false);},"Plain","TestLoad"));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));Right(B(L("btn.skip_speed"),delegate {Go("skills");}),start);
     }
     // How many tries a way already has on this computer.
     string budgetUnit="per_way",untilTime="07:00";
@@ -897,7 +897,7 @@ sealed partial class Calibration {
             var least=ways[0];var most_=ways[ways.Count-1];double a=Number(least,"tries"),b=Number(most_,"tries");
             if(b>a && (a<.75*b || a<10))more.Children.Add(Notice("info",L("results.unfair"),String.Format(L("results.unfair_help"),WayName(Value(most_,"way")),Value(most_,"tries"),WayName(Value(least,"way")),Value(least,"tries"))));
         }
-        if(local)more.Children.Add(Buttons(B(L("tests.save"),delegate {TestFile(true);},"Plain","TestSave"),B(L("tests.load"),delegate {TestFile(false);},"Plain","TestLoad")));
+        if(local)more.Children.Add(Buttons(B(L("tests.save"),delegate {TestFile(true);},"Plain","TestSave"),B(L("tests.save_all"),delegate {TestFile(true,true);},"Plain","TestSaveAll"),B(L("tests.load"),delegate {TestFile(false);},"Plain","TestLoad")));
         if(local)more.Children.Add(Buttons(B(L("seeds.export"),delegate {
                 var d=new Microsoft.Win32.SaveFileDialog {Title=L("seeds.export"),FileName="Yak-speed-"+Short(model),DefaultExt=".json",AddExtension=true,OverwritePrompt=true,Filter=L("seeds.filter").Replace('¦','|')};
                 if(d.ShowDialog(window)!=true)return;SeedsFile("--export-seeds \""+d.FileName+"\"");

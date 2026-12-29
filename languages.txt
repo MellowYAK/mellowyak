@@ -4301,8 +4301,9 @@ why.card_better|One card alone needs {0} s for a step, the cards together {1} s.
 why.memory|A part of the model lies in the computer memory, because the card does not hold all of it or because this place was chosen. That memory is much slower than the memory of a card, so it sets the pace. The more fits on the card, the faster it gets.|Часть модели лежит в памяти компьютера, потому что карта не вмещает её целиком или потому что выбрано это место. Эта память намного медленнее памяти карты, поэтому темп задаёт она. Чем больше помещается на карту, тем быстрее.
 why.cpu|The processor does everything here. Writing depends on how fast the computer memory is, reading on how many cores work at once. A smaller model helps most.|Здесь всё делает процессор. Запись зависит от скорости памяти компьютера, чтение — от числа ядер, работающих одновременно. Больше всего помогает модель поменьше.
 tests.save|Save this test to a file|Сохранить этот тест в файл
-tests.load|Bring back a saved test|Вернуть сохранённый тест
-tests.exported|The test is saved. Bring it back at any time with "Bring back a saved test".|Тест сохранён. Его можно вернуть в любое время кнопкой «Вернуть сохранённый тест».
+tests.save_all|Save all tests of this model|Сохранить все тесты этой модели
+tests.load|Bring back saved tests|Вернуть сохранённые тесты
+tests.exported|Tests saved: {0}. Bring them back at any time with "Bring back saved tests".|Сохранено тестов: {0}. Их можно вернуть в любое время кнопкой «Вернуть сохранённые тесты».
 tests.imported|Tests brought back: {0}. They stand in the list as they were measured.|Возвращено тестов: {0}. Они стоят в списке так, как были измерены.
 knob.untouched|not set|не задано
 knob.mix|Mix {0}|Набор {0}

@@ -83,11 +83,11 @@ sealed partial class Calibration {
         var why=Rows(Own,"why").FirstOrDefault(w=>Value(w,"way")==Value(winner,"way"));if(why==null)return "";string code=Value(why,"code");if(code=="card_better" && !every)code="card";
         var words=Texts(why,"args");if(Value(why,"card")!="")words.Add(CardName(advice ?? pc,Value(why,"card")));return String.Format(L("why."+code),words.ToArray());
     }
-    void TestFile(bool save){
+    void TestFile(bool save,bool all=false){
         if(save){
             var top=Rows(Own,"tries").FirstOrDefault(r=>Value(r,"id")==starring && Yes(r,"ok")) ?? Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"ok"));if(top==null)return;
-            var d=new Microsoft.Win32.SaveFileDialog {Title=L("tests.save"),FileName="Yak-test-"+Short(model),DefaultExt=".json",AddExtension=true,OverwritePrompt=true,Filter=L("seeds.filter").Replace('¦','|')};
-            if(d.ShowDialog(window)==true)SeedsFile("--export-seeds \""+d.FileName+"\" --name "+Value(top,"id"));return;
+            var d=new Microsoft.Win32.SaveFileDialog {Title=L(all?"tests.save_all":"tests.save"),FileName=(all?"Yak-all-tests-":"Yak-test-")+Short(model),DefaultExt=".json",AddExtension=true,OverwritePrompt=true,Filter=L("seeds.filter").Replace('¦','|')};
+            if(d.ShowDialog(window)==true)SeedsFile("--export-seeds \""+d.FileName+"\" --name "+(all?"all":Value(top,"id")));return;
         }
         var o=new Microsoft.Win32.OpenFileDialog {Title=L("tests.load"),CheckFileExists=true,Filter=L("seeds.filter").Replace('¦','|')};if(o.ShowDialog(window)==true)SeedsFile("--import-seeds \""+o.FileName+"\"");
     }

@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.774 Saved tests can come back into an empty list
+2026-12-29. From alpha.773. Goal: saved tests can come back into an empty list. With no tests the button to bring them back stood on a page that nobody could reach. It now stands on the speed page as long as there are no tests. All tests of a model can be saved with one button.
+
 ### Alpha.773 What the first real improvement run showed
 2026-12-29. From alpha.772. Goal: what the first real run of "Make it faster" showed. Shares of cards were rounded to five in a hundred, so 39 and 41 counted as one test and near shares were never measured. They are kept exactly now, and the steps are whole layers of the model. Stored tests get their new mark once. A run that guesses text ahead has unequal steps. This was taken for noise of up to 48 percent, so a slower test could stand as the best. The limit is now at most 6 percent. The base stands as the best until a confirmed gain replaces it. Settings follow what they usually bring; a value that the engine uses anyway is not measured. The bar shows how far the settings are. A search that was stopped no longer says that the result is already very good. All tests of a model, or one of them, can be saved and brought back whole. Checked with all 395 stored tests: every test whose model file is here came back the same. Then, as the owner asked, all tests were saved to SavedTests and removed, so that he starts from zero. Not checked: a whole improvement to its end. The owner tests it.
 
