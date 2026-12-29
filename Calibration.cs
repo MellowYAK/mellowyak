@@ -63,6 +63,7 @@ sealed partial class Calibration {
         else win.Left=Math.Min(area.Right-win.ActualWidth,right+8);
     }
     [STAThread] static void Main(string[] args){
+        if(Newest.Started())return;
         bool first;
         using(var one=new System.Threading.Mutex(true,"Local\\HeyYak-Calibration",out first)){
             showResults=args.Length>1 && args[1]=="--results";showFind=args.Length>1 && args[1]=="--find";

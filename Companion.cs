@@ -1310,6 +1310,7 @@ sealed partial class Yak : Window {
         catch(System.Threading.AbandonedMutexException){return true;}
     }
     [STAThread] static void Main() {
+        if(Newest.Started())return;
         // One Yak per signed-in user session, whichever folder or build starts it.
         System.Threading.Mutex instance;System.Threading.EventWaitHandle show;
         try{
