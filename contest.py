@@ -81,7 +81,7 @@ def pair(models,model,way,many,sight,stop):
                 if stop():return None,sight
                 seen+=models.looked(talk,text,image,check)[0]
             sight=round(100*seen/len(tests)) if tests else 0
-        return dict(ok=True,why="",ignored=missed,step=result["step"],reading=result["reading"],writing=result["writing"],right=right,tests=asked,sight=sight,sees=bool(about["eyes"]),wrong=sorted(set(wrong)),think=round(statistics.median(spent),1),points=points(right/max(1,asked),sight,result["step"])),sight
+        return dict(ok=True,why="",ignored=missed,step=result["step"],first_word=result.get("first_word"),estimated=result.get("estimated"),reading=result["reading"],writing=result["writing"],right=right,tests=asked,sight=sight,sees=bool(about["eyes"]),wrong=sorted(set(wrong)),think=round(statistics.median(spent),1),points=points(right/max(1,asked),sight,result["step"])),sight
     except (OSError,ValueError,KeyError,RuntimeError):return fail("failed"),sight
     finally:
         if server:server.close()

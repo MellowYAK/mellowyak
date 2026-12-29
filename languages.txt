@@ -2152,7 +2152,7 @@ wizard.stopping|Stopping after this task…|Остановка после это
 wizard.hands_off|please leave mouse and keyboard alone|не трогайте мышь и клавиатуру
 wizard.speed_start|Loading the model and measuring how it runs now…|Загружаю модель и измеряю, как она работает сейчас…
 wizard.speed_try|Trying setting {0} of {1} · {2}…|Пробую настройку {0} из {1} · {2}…
-wizard.speed_confirm|Measuring the best one again to be sure…|Проверяю лучшую настройку ещё раз…
+wizard.speed_confirm|Comparing the best results…|Сравниваю лучшие результаты…
 wizard.get|Downloading {0}: {1}% of {2} GB|Скачиваю {0}: {1}% из {2} ГБ
 clicks.less|Less|Меньше
 clicks.more|More|Больше
@@ -3110,7 +3110,7 @@ configs.more_help|The search goes on where it ended. What is in the list is not 
 configs.starred|Done. This configuration is loaded with the model from now on.|Готово. Теперь эта конфигурация загружается вместе с моделью.
 configs.not_starred|This configuration could not be chosen. Nothing was changed.|Эту конфигурацию не удалось выбрать. Ничего не изменено.
 configs.which|Tests of this model|Проверки этой модели
-configs.row|{0}. {1} s a step · {2}|{0}. {1} с на шаг · {2}
+configs.row|{0}. {1} · {2}|{0}. {1} · {2}
 configs.right_ten|{0} of 10 checks right|верных проверок: {0} из 10
 configs.motor|Engine: {0}|Движок: {0}
 configs.speeds|Reads {0} and writes {1} tokens a second|Читает {0}, пишет {1} токенов в секунду
@@ -3767,7 +3767,7 @@ local.find_models|Find and download models (Hugging Face, Ollama)|Найти и 
 local.expert_help|For experts: run a model file directly with llama.cpp.|Для специалистов: запустить файл модели напрямую через llama.cpp.
 say.configs_measured|{0} configurations measured|измерено конфигураций: {0}
 say.best_run|best whole run {0} of {1} ({2})|лучший полный прогон {0} из {1} ({2})
-say.best_speed|Best configuration: reads {0} tokens/s, writes {1} tokens/s|Лучшая конфигурация: чтение {0} токенов/с, запись {1} токенов/с
+say.best_speed|Best configuration: reads {0} tokens/s, writes {1} tokens/s · First word {2}|Лучшая конфигурация: чтение {0} токенов/с, запись {1} токенов/с · Первое слово {2}
 say.best_quality|sight right {0} of 10|зрение верно {0} из 10
 say.best_right|answers right {0} of {1}|верных ответов {0} из {1}
 configs.none_short|no configurations measured yet|конфигурации ещё не измерены
@@ -3817,7 +3817,7 @@ way.cpu|Processor only|Только процессор
 way.title|The ways compared|Сравниваемые способы
 way.waiting|Waiting|Ожидает
 way.measuring|Measuring…|Измеряю…
-way.best|best so far {0} s a step|пока лучшее {0} с на шаг
+way.best|Best so far · {0}|Лучший результат · {0}
 way.slower|stopped: {0}% slower than the best way|остановлено: на {0}% медленнее лучшего способа
 way.no_room|does not fit|не помещается
 way.leader|the quickest so far|пока самый быстрый
@@ -3825,7 +3825,7 @@ way.skipped|Not measured this time: {0}|В этот раз не измерено
 col.way|Way|Способ
 col.state|State|Состояние
 results.by_way|The best of each way|Лучшее для каждого способа
-results.way_line|best {0} s a step, reads {1} and writes {2} tokens a second · {3} tries|лучшее {0} с на шаг, читает {1} и пишет {2} токенов в секунду · попыток: {3}
+results.way_line|{0} · {1} tries|{0} · попыток: {1}
 results.one_try|measured only once, not tuned yet|измерено только один раз, ещё не настроено
 results.not_measured|not measured yet|ещё не измерено
 results.old_check|measured with the old check|измерено старой проверкой
@@ -3859,7 +3859,7 @@ mode.new_total|{0} new tries, about {1} minutes.|{0} новых попыток, 
 results.unfair|The ways were not measured equally|Способы измерены неравномерно
 results.unfair_help|{0} has {1} tries, but {2} has only {3}. A way with few tries was not tuned yet, so it may still be the quickest. Choose the next tests to give it a fair chance.|У способа «{0}» {1} попыток, а у «{2}» только {3}. Способ с малым числом попыток ещё не настроен, поэтому он всё ещё может оказаться самым быстрым. Выберите следующие проверки, чтобы дать ему честный шанс.
 btn.next_tests|Choose the next tests|Выбрать следующие проверки
-results.way_line_one|best {0} s a step, reads {1} and writes {2} tokens a second · {3} try|лучшее {0} с на шаг, читает {1} и пишет {2} токенов в секунду · попыток: {3}
+results.way_line_one|{0} · {1} try|{0} · попыток: {1}
 results.next_help|Choose how to test: equal tries for every way, only one way, or follow the fastest.|Выберите, как проверять: поровну на каждый способ, только один способ или идти за самым быстрым.
 mode.which_ways|2. Which ways should Yak compare?|2. Какие способы сравнить?
 mode.which_help|A way is where the model runs: on one card, on both cards, or partly in the computer's memory. Yak has already ticked what it recommends. Tick or untick anything you like.|Способ — это где работает модель: на одной карте, на двух картах или частично в памяти компьютера. Як уже отметил то, что рекомендует. Отмечайте или снимайте что хотите.
@@ -3873,3 +3873,35 @@ mode.none_ticked|Tick at least one way.|Отметьте хотя бы один 
 mode.own_number|Or write a number of tries for each way|Или впишите число попыток на каждый способ
 way.no_more|no new configurations left after {0} tries|новых конфигураций не осталось после {0} попыток
 way.slow|cut short as slower after {0} tries; Continue the search tries other layouts of it|прервано как более медленное после {0} попыток; продолжение поиска попробует другие варианты
+layout.why_own|Only Yak engines run this model. There is no Ollama starting point.|Эта модель работает только в движках Yak. Нет исходного результата Ollama.
+layout.why_no_more|All nearby settings have been tried.|Все близкие варианты уже проверены.
+layout.why_old_server|The model needs a newer server.|Для модели нужна более новая версия сервера.
+layout.why_wrong|The answer was incorrect.|Ответ неверный.
+layout.why_room|The context is full.|Контекст заполнен.
+layout.why_all|All checks finished.|Все проверки завершены.
+col.reading|Reading (tokens/s)|Чтение (токенов/с)
+col.writing|Writing (tokens/s)|Запись (токенов/с)
+col.first_word|First word|Первое слово
+col.overall|Overall|Общий результат
+say.times_faster|{0}× faster than the start|В {0} раза быстрее исходного варианта
+say.estimate|About {0}|Около {0}
+say.rates|Reading {0} · Writing {1} tokens/s · First word {2}|Чтение {0} · Запись {1} токенов/с · Первое слово {2}
+layout.why_shares|Check this setting — card shares.|Проверьте настройку — доли карт.
+layout.why_layers|Check this setting — layer count.|Проверьте настройку — число слоёв.
+layout.why_context|Check this setting — context size.|Проверьте настройку — размер контекста.
+layout.why_batch|Check this setting — batch size.|Проверьте настройку — размер пакета.
+layout.why_threads|Check this setting — writing threads.|Проверьте настройку — потоки записи.
+layout.why_threads_batch|Check this setting — reading threads.|Проверьте настройку — потоки чтения.
+layout.why_experts_out|Check this setting — expert layers.|Проверьте настройку — слои экспертов.
+layout.why_cache|Check this setting — cache size.|Проверьте настройку — размер кэша.
+layout.why_ahead|Check this setting — draft length.|Проверьте настройку — длина черновика.
+layout.why_keep|Check this setting — retained context.|Проверьте настройку — сохраняемый контекст.
+layout.why_prio|Check this setting — priority.|Проверьте настройку — приоритет.
+layout.why_flash|Check this setting — flash attention.|Проверьте настройку — ускоренное внимание.
+layout.why_way|Check this setting — split mode.|Проверьте настройку — режим разделения.
+layout.why_pack|Check this setting — cache format.|Проверьте настройку — формат кэша.
+layout.why_guess|Check this setting — prediction method.|Проверьте настройку — способ предсказания.
+layout.why_guesser|Check this setting — draft model.|Проверьте настройку — черновая модель.
+layout.why_draft|Check this setting — draft device.|Проверьте настройку — устройство черновика.
+layout.why_eyes|Check this setting — vision device.|Проверьте настройку — устройство зрения.
+layout.why_last|Check this setting — last device.|Проверьте настройку — последнее устройство.

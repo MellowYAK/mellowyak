@@ -152,19 +152,23 @@ def shape(kind,body):
     return body
 def spoken(port,kind,body,limit):
     """An answer that is read while it is written, because these engines do not say how quick they were."""
-    body=shape(kind,dict(body,stream=True,stream_options=dict(include_usage=True)));words=[];first=last=0;pieces=0;usage={};began=time.monotonic()
+    body=shape(kind,dict(body,stream=True,stream_options=dict(include_usage=True)));words=[];first=last=0;pieces=0;usage={};timings={};began=time.monotonic()
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open(urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",json.dumps(body).encode(),{"Content-Type":"application/json"}),timeout=limit) as reply:
         for line in reply:
             if not line.startswith(b"data:"):continue
             piece=line[5:].strip()
             if piece==b"[DONE]":break
-            row=json.loads(piece);usage=row.get("usage") or usage
+            row=json.loads(piece);usage=row.get("usage") or usage;timings.update(row.get("timings") or {})
             for choice in row.get("choices") or []:
                 delta=choice.get("delta") or {};word=delta.get("content") or ""
-                if word or delta.get("reasoning_content"):last=time.monotonic();first=first or last;pieces+=1;words.append(word)
-    first=first or time.monotonic();read=usage.get("prompt_tokens") or 0;wrote=usage.get("completion_tokens") or pieces
-    return dict(choices=[dict(message=dict(content="".join(words)))],usage=usage,timings=dict(prompt_n=read,prompt_per_second=read/max(.001,first-began),predicted_n=wrote,predicted_per_second=max(0,wrote-1)/max(.001,last-first) if wrote>1 else 0))
+                if word or delta.get("reasoning_content") or delta.get("reasoning"):last=time.monotonic();first=first or last;pieces+=1;words.append(word)
+    if not first:raise ValueError("Missing streamed answer")
+    read=usage.get("prompt_tokens") or 0;wrote=usage.get("completion_tokens") or pieces
+    measured=dict(prompt_n=read,prompt_per_second=read/max(.001,first-began),predicted_n=wrote,predicted_per_second=max(0,wrote-1)/max(.001,last-first) if wrote>1 else 0)
+    measured.update(timings)
+    measured["first_token_s"]=first-began
+    return dict(choices=[dict(message=dict(content="".join(words)))],usage=usage,timings=measured)
 class Kobold(engine.Server):
     """KoboldCpp opens the same model files and knows nearly the same settings as llama.cpp."""
     def command(self,record):

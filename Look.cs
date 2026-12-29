@@ -702,10 +702,13 @@ sealed partial class Yak {
             var layout=(Dictionary<string,object>)r["layout"];string id=Convert.ToString(r["id"]);Func<string,string> card=c=>cards.ContainsKey(c)?cards[c]:c;object deep;
             if(first){headed.Add(way);var title=Words(Configs.WayName(L,way,card),14,InkSoft,true);title.Margin=new Thickness(0,12,0,0);configsBody.Children.Add(title);}
             string right=r.TryGetValue("quality",out deep) && deep!=null?String.Format(L("configs.right_ten"),deep):String.Format(L("configs.right"),number(r,"right"));
-            string head=String.Format(L("configs.row"),place,number(r,"step").ToString("0.0"),right),motor=String.Format(L("configs.motor"),Configs.Motor(L,layout));
-            var words=new StackPanel();words.Children.Add(Words(head,16,InkMain,true));words.Children.Add(Words(motor,15,InkMain,true));
+            string motor=String.Format(L("configs.motor"),Configs.Motor(L,layout));
+            string head=String.Format(L("configs.row"),place,motor,right);
+            string wait=number(r,"first_word")>0?String.Format(L("unit.seconds"),number(r,"first_word").ToString("0.###")):L("configs.no_time");
+            if(yes(r,"estimated"))wait=String.Format(L("say.estimate"),wait);
+            var words=new StackPanel();words.Children.Add(Words(head,16,InkMain,true));
             string tag=own?L("configs.own"):now?L("configs.in_use"):"";if(place==1)tag=tag.Length==0?L("configs.best"):L("configs.best")+" · "+tag;if(tag.Length>0)words.Children.Add(Words(tag,14,Teal,true));
-            words.Children.Add(Words(String.Format(L("configs.speeds"),number(r,"reading").ToString("#,0"),number(r,"writing").ToString("#,0")),14,InkSoft));
+            words.Children.Add(Words(String.Format(L("say.rates"),number(r,"reading").ToString("#,0.#"),number(r,"writing").ToString("#,0.#"),wait),14,InkSoft));
             words.Children.Add(Words(String.Join(" · ",new[]{Configs.Place(L,layout,r,card),Configs.Extras(L,layout,card)}.Where(x=>x.Length>0)),13,InkSoft));
             var line=new DockPanel();
             if(!own){var side=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(side,Dock.Right);var take=Press(side,"configs.take",Role.Second,delegate {ChooseConfig(name,id);});take.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(take,L("configs.take")+": "+head+", "+motor);line.Children.Add(side);}

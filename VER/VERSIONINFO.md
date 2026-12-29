@@ -6687,3 +6687,9 @@ Date: 2026-12-28. Source before: alpha.730 (7eecfdf). Files: Wizard.cs models.py
 STATUS: built. The result in the real Yak follows.
 - Owner (via the parent session): the ways with memory had one try each, shown as "did not start, there is not enough room"; in fact each first layout was cut short as slower than the best of another way, and the whole way was then dropped. Owner's rule: test one way at a time in order, unload and let the computer settle between ways, equal tries, and in "find the best" a fair round then tune only the best way.
 - alpha.731 also: the speed search measures the ways one after another, never mixed: all tries of one way, then everything is unloaded and the search waits 30 s and until the cards and memory are free, then the next way. A try is cut short only against the best of its own way. A way whose first layout fails is not dropped: its other layouts are tried (fewer or more parts in memory, another batch) until its tries are used. In "find the best": 3 tries for every way in order, then only the quickest way is tuned. The results say the true reason: cut short as slower, does not fit, or failed.
+
+### Alpha.732 Studio tuner v2 phase 1 — Practical speed results
+
+2026-12-29. From 0.1.0-alpha.731. Files: models.py, engine.py, engines.py, contest.py, Wizard.cs, Look.cs, languages.txt.
+Stream the second request, retain first-token latency and label estimates. Display reading, writing and latency. Count slow tries without placement data, prune within the engine and way, and check quality during the original load instead of timing stored finalists again. Missing historical latency is shown as unavailable.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: short search, translated states, three measures and slow ways retaining their tries.

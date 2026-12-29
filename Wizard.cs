@@ -45,6 +45,15 @@ sealed partial class Calibration {
         var p=Part(result,"places");if(p==null || p.Count==0)return L("say.unknown");
         return String.Join(" + ",p.Keys.Select(k=>(k=="memory"?L("say.ram"):k=="cards"?L("strain.cards"):CardName(pc,k))+" "+(Number(p,k)/1024).ToString("0.0",CultureInfo.CurrentCulture)+" GB"));
     }
+    static string Rate(Data row,string key){
+        return Number(row,key)>0?Number(row,key).ToString("#,0.#",CultureInfo.CurrentCulture):L("configs.no_time");
+    }
+    static string FirstWord(Data row){
+        if(Number(row,"first_word")<=0)return L("configs.no_time");
+        string time=String.Format(L("unit.seconds"),Number(row,"first_word").ToString("0.###",CultureInfo.CurrentCulture));
+        return Yes(row,"estimated")?String.Format(L("say.estimate"),time):time;
+    }
+    static string Rates(Data row){return String.Format(L("say.rates"),Rate(row,"reading"),Rate(row,"writing"),FirstWord(row));}
     static string Why(string why){return L("layout.why_"+(why==""?"failed":why));}
     // The newest result of each task, and beside it the best whole run, so that a good run is not hidden by later tries.
     string Skilled(Data own){
@@ -93,7 +102,7 @@ sealed partial class Calibration {
         var rows=new List<FrameworkElement>();
         foreach(var one in mine.OrderByDescending(m=>local && Value(m,"name")==model)){
             var m=one;string name=Value(m,"name");bool now=local && name==model;
-            var text=Value(m,"gb")+" GB · "+L(Yes(m,"sees")?"say.sees":"say.blind")+" · "+Skilled(m)+(Number(m,"tried")>0?" · "+String.Format(L("say.configs_measured"),Value(m,"tried")):"")+(Number(m,"best_writing")>0?"\n"+String.Format(L("say.best_speed"),Value(m,"best_reading"),Value(m,"best_writing"))+(Value(m,"best_quality")!=""?" · "+String.Format(L("say.best_quality"),Value(m,"best_quality")):" · "+String.Format(L("say.best_right"),Value(m,"best_right"),Value(m,"best_of"))):"")+(Value(m,"fit")=="too_big"?" · "+L("say.too_big"):Value(m,"fit")!="card"?" · "+L("say.slow_here"):"");
+            var text=Value(m,"gb")+" GB · "+L(Yes(m,"sees")?"say.sees":"say.blind")+" · "+Skilled(m)+(Number(m,"tried")>0?" · "+String.Format(L("say.configs_measured"),Value(m,"tried")):"")+(Number(m,"best_writing")>0?"\n"+String.Format(L("say.best_speed"),Value(m,"best_reading"),Value(m,"best_writing"),FirstWord(m))+(Value(m,"best_quality")!=""?" · "+String.Format(L("say.best_quality"),Value(m,"best_quality")):" · "+String.Format(L("say.best_right"),Value(m,"best_right"),Value(m,"best_of"))):"")+(Value(m,"fit")=="too_big"?" · "+L("say.too_big"):Value(m,"fit")!="card"?" · "+L("say.slow_here"):"");
             rows.Add(Choice("models",Short(name),text,now?L("say.current"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();}));
         }
         if(rows.Count>0)Put(Group(rows));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));
@@ -202,10 +211,10 @@ sealed partial class Calibration {
             delegate(Data r){if(Value(r,"event")=="contest_result")trials.Add(r);if(Value(r,"event")=="contest_end")cut=Yes(r,"stopped");},delegate {Turn("compared");if(cut)note=L("contest.stopped");else online();Refresh();});
     }
     string[] ContestCells(Data r){
-        bool fine=Yes(r,"ok");return new[]{Short(Value(r,"model")),Engine(Value(r,"engine")),fine?Value(r,"right")+"/"+Value(r,"tests"):Why(Value(r,"why")),fine?Yes(r,"sees")?Value(r,"sight"):L("say.none"):"",fine?Seconds(Number(r,"step")):"",fine?Value(r,"points"):""};
+        bool fine=Yes(r,"ok");return new[]{Short(Value(r,"model")),Engine(Value(r,"engine")),fine?Value(r,"right")+"/"+Value(r,"tests"):Why(Value(r,"why")),fine?Yes(r,"sees")?Value(r,"sight"):L("say.none"):"",Rate(r,"reading"),Rate(r,"writing"),FirstWord(r),fine?Value(r,"points"):""};
     }
-    string[] ContestHeads(){return new[]{L("models.model"),L("col.engine"),L("col.correct"),L("col.vision"),L("col.step"),L("col.score")};}
-    static readonly double[] ContestShares={2.4,1.6,1.4,1,1.1,.9};
+    string[] ContestHeads(){return new[]{L("models.model"),L("col.engine"),L("col.correct"),L("col.vision"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.score")};}
+    static readonly double[] ContestShares={2.4,1.6,1.4,1,1.3,1.3,1.2,.9};
     void CompareRun(){
         Top(L("page.compare_run"),L("contest.help"));if(job==null){Left(B(L("wizard.back"),delegate {Turn("compare");}));return;}
         RunningCard(job.Detail==""?L("wizard.starting"):job.Detail,"");if(job.Kind=="compare"){OnlineTable(compared);return;}
@@ -281,7 +290,7 @@ sealed partial class Calibration {
     }
     // How many tries a way already has on this computer.
     int Had(string way){return (int)Number(Rows(Own,"ways").FirstOrDefault(x=>Value(x,"way")==way),"tries");}
-    string HadText(string way){int n=Had(way);var w=Rows(Own,"ways").FirstOrDefault(x=>Value(x,"way")==way);return n==0?L("results.not_measured"):Joined(" · ",String.Format(L(n==1?"mode.had_one":"mode.had"),n),Value(w,"best_step")==""?"":String.Format(L("way.best"),Number(w,"best_step").ToString("0.#",CultureInfo.CurrentCulture)));}
+    string HadText(string way){int n=Had(way);var w=Rows(Own,"ways").FirstOrDefault(x=>Value(x,"way")==way);return n==0?L("results.not_measured"):Joined(" · ",String.Format(L(n==1?"mode.had_one":"mode.had"),n),Value(w,"best_step")==""?"":String.Format(L("way.best"),Rates(w)));}
     // Every way that can be measured here: the advised ones, those with cards and memory, the processor, and those measured before.
     List<string> AllWays(){
         var list=Rows(advice,"ways").Select(w=>Value(w,"way")).Concat(ScopeWays("cards_ram")).Concat(new[]{"cpu"}).Concat(Rows(Own,"ways").Select(w=>Value(w,"way")).Where(w=>w!="ollama")).Distinct().ToList();
@@ -316,9 +325,9 @@ sealed partial class Calibration {
     }
     string WayName(string way){return Configs.WayName(L,way,id=>CardName(advice ?? pc,id));}
     string WayState(Data now){
-        if(now==null)return L("way.waiting");string state=Value(now,"state");string best=Value(now,"best_step")==""?"":String.Format(L("way.best"),Number(now,"best_step").ToString("0.#",CultureInfo.CurrentCulture));
+        if(now==null)return L("way.waiting");string state=Value(now,"state");
         if(state=="slower")return String.Format(L("way.slower"),Value(now,"percent"));if(state=="no_room")return L("way.no_room");if(state=="slow")return String.Format(L("way.slow"),Value(now,"tries"));if(state=="no_more")return String.Format(L("way.no_more"),Value(now,"tries"));if(state=="failed")return Why("failed");
-        if(state=="leader")return Joined(" · ",L("way.leader"),best);return best==""?L("way.measuring"):best;
+        return state=="leader"?L("way.leader"):L("way.measuring");
     }
     FrameworkElement HowMany(Action changed=null){int advised=advice==null?0:(int)Number(advice,"recommended_tries");return Labelled(L("say.how_many"),Pick(Counts.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L(n==advised?"say.up_to_recommended":"say.up_to"),n,n*2))),most.ToString(),delegate(string v){most=Int32.Parse(v);if(changed!=null)changed();}));}
     void FindFastest(){
@@ -340,12 +349,12 @@ sealed partial class Calibration {
         Top(L("page.speed_run"),String.Format(L("say.on_pc"),Short(model)));if(job==null){Left(B(L("wizard.back"),delegate {Turn("speed");}));return;}
         RunningCard(job.Detail==""?L("wizard.starting"):job.Detail,"");var lines=new List<Line>();
         foreach(var g in job.Rows.GroupBy(r=>Value(r,"event")=="speed_base"?"ollama":Value(Part(r,"value"),"engine"))){
-            var good=g.Where(r=>Yes(r,"ok")).OrderBy(r=>Number(r,"step")).FirstOrDefault();lines.Add(new Line {Cells=new[]{Motor(g.Key),good==null?"":Seconds(Number(good,"step")),good!=null?L("say.passed"):Why(Value(g.Last(),"why")),g.Count().ToString()}});
+            var good=g.Where(r=>Yes(r,"ok")).OrderBy(r=>Number(r,"step")).FirstOrDefault();lines.Add(new Line {Cells=new[]{Motor(g.Key),Rate(good,"reading"),Rate(good,"writing"),FirstWord(good),Yes(g.Last(),"ok")?L("say.passed"):Why(Value(g.Last(),"why")),g.Count().ToString()}});
         }
-        if(lines.Count>0)Put(Boxed(Sheet(new[]{L("col.engine"),L("col.best_step"),L("col.answers"),L("col.tries")},new[]{2.0,1.3,1.8,.8},lines)));
+        if(lines.Count>0)Put(Boxed(Sheet(new[]{L("col.engine"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.answers"),L("col.tries")},new[]{1.6,1.3,1.3,1.2,2.3,.8},lines)));
         if(speedPlan!=null && Rows(speedPlan,"ways").Count>0){
             Put(Under(L("way.title")));
-            Put(Boxed(Sheet(new[]{L("col.way"),L("col.state"),L("col.tries")},new[]{2.6,2.6,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"way"),out now);return new Line {Cells=new[]{WayName(Value(w,"way")),WayState(now),now==null?"0":Value(now,"tries")}};}))));
+            Put(Boxed(Sheet(new[]{L("col.way"),L("col.state"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.tries")},new[]{2.6,1.8,1.3,1.3,1.2,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"way"),out now);return new Line {Cells=new[]{WayName(Value(w,"way")),WayState(now),Rate(now,"reading"),Rate(now,"writing"),FirstWord(now),now==null?"0":Value(now,"tries")}};}))));
             var left=Texts(speedPlan,"skipped");if(left.Count>0)Put(T(String.Format(L("way.skipped"),String.Join(" · ",left.Select(WayName))),15,"Soft"));
         }
     }
@@ -369,7 +378,7 @@ sealed partial class Calibration {
             Put(Under(L("results.by_way")));var lines=new List<FrameworkElement>();string used=Value(tries.FirstOrDefault(r=>Yes(r,"star")),"way");
             foreach(var w in ways){
                 string id=Value(w,"best_id"),name=WayName(Value(w,"way"));bool measured=Value(w,"best_step")!="";
-                string text=!measured?(Value(w,"state")=="slow"?String.Format(L("way.slow"),Value(w,"tries")):Why(Value(w,"state")=="failed"?"failed":"no_room")):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Number(w,"best_step").ToString("0.#",CultureInfo.CurrentCulture),Number(w,"reading").ToString("#,0",CultureInfo.CurrentCulture),Number(w,"writing").ToString("#,0",CultureInfo.CurrentCulture),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
+                string text=!measured?(Value(w,"state")=="slow"?String.Format(L("way.slow"),Value(w,"tries")):Why(Value(w,"state")=="failed"?"failed":"no_room")):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Rates(w),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
                 string badge=Joined(" · ",Value(w,"state")=="leader"?L("results.quickest"):"",Value(w,"way")==used?L("results.in_use"):"");
                 lines.Add(Entry(name,text,badge,measured && Value(w,"way")!=used?B(L("btn.star"),delegate {starring=id;Star();},"Plain",null,L("btn.star")+", "+name):null));
             }
@@ -377,7 +386,7 @@ sealed partial class Calibration {
             Put(Group(lines));
         }
         if(tries.Count>0){
-            double right=tries.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"right")).DefaultIfEmpty(0).Max();Func<Data,string,string> per=delegate(Data r,string k){return Yes(r,"ok")?Number(r,k).ToString("#,0",CultureInfo.CurrentCulture):"";};
+            double right=tries.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"right")).DefaultIfEmpty(0).Max();
             if(!tries.Any(r=>Value(r,"id")==starring))starring=Value(tries.FirstOrDefault(r=>Yes(r,"star")) ?? tries[0],"id");
             var about=T("",15,"Text");about.Margin=new Thickness(2,0,0,12);Button use=null;
             Action show=delegate {
@@ -385,7 +394,7 @@ sealed partial class Calibration {
                 about.Text=!fine?Why(Value(r,"why")):Joined(" · ",Motor(Value(Part(r,"layout"),"engine")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),String.Format(L("configs.right"),Value(r,"right")),L("strain.memory")+": "+Memory(r),String.Format(L("configs.measured"),Math.Max(1,Number(r,"runs")),Value(r,"time")));
                 if(use!=null)use.IsEnabled=fine && !Yes(r,"star") && job==null;
             };
-            var view=Sheet(new[]{L("configs.star"),L("col.config"),L("col.response"),L("col.tokens_in"),L("col.tokens_out")},new[]{.7,4.5,1.45,1.1,1.1},tries.Select(r=>new Line {Tag=r,Cells=new[]{Yes(r,"star")?"★":"",Joined(" · ",WayName(Value(r,"way")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),Configs.Motor(L,Part(r,"layout")),!Yes(r,"ok")?Why(Value(r,"why")):Yes(r,"old_check")?L("results.old_check"):Number(r,"right")<right?L("configs.wrong"):""),Yes(r,"ok")?Seconds(Number(r,"step")):L("configs.no_time"),per(r,"reading"),per(r,"writing")}}),
+            var view=Sheet(new[]{L("configs.star"),L("col.config"),L("col.reading"),L("col.writing"),L("col.first_word")},new[]{.7,4.5,1.45,1.1,1.1},tries.Select(r=>new Line {Tag=r,Cells=new[]{Yes(r,"star")?"★":"",Joined(" · ",WayName(Value(r,"way")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),Configs.Motor(L,Part(r,"layout")),!Yes(r,"ok")?Why(Value(r,"why")):Yes(r,"old_check")?L("results.old_check"):Number(r,"right")<right?L("configs.wrong"):""),Rate(r,"reading"),Rate(r,"writing"),FirstWord(r)}}),
                 delegate(Line l){starring=Value((Data)l.Tag,"id");show();},delegate(Line l){starring=Value((Data)l.Tag,"id");Star();});
             view.SelectedIndex=tries.FindIndex(r=>Value(r,"id")==starring);AutomationProperties.SetName(view,L("page.configs_list"));
             use=B(L("btn.star"),Star,"Primary");show();Put(Under(L("configs.chosen_row")));Put(about);Put(Boxed(view));Right(B(L("btn.next_tests"),delegate {Go("speed");}));Right(use);
@@ -401,7 +410,7 @@ sealed partial class Calibration {
     }
     string Starred(Data own){
         var all=Rows(own,"tries");var one=all.FirstOrDefault(r=>Yes(r,"star"));if(all.Count==0)return L("configs.none");
-        return String.Format(L("configs.count"),all.Count)+(one==null?"":" · ★ "+Seconds(Number(one,"step"))+", "+Joined(" · ",Where(Part(one,"layout"),one),Configs.Motor(L,Part(one,"layout"))));
+        return String.Format(L("configs.count"),all.Count)+(one==null?"":" · ★ "+Rates(one)+", "+Joined(" · ",Where(Part(one,"layout"),one),Configs.Motor(L,Part(one,"layout"))));
     }
     static string Joined(string between,params string[] parts){return String.Join(between,parts.Where(p=>!String.IsNullOrEmpty(p)));}
     string ProofText(Data p){
@@ -422,7 +431,7 @@ sealed partial class Calibration {
         entries=entries.GroupBy(e=>e[1]).SelectMany(g=>{var keep=g.Where(e=>e[0]==now || e[0]=="own").ToList();if(keep.Count==0)keep.Add(g.OrderBy(e=>Number(Part(Part(kept,e[0]),"result"),"step")).First());return keep;}).OrderByDescending(e=>e[0]==now).ToList();
         foreach(var one in entries){
             string way=one[0],kind=one[1];var p=Part(kept,way);var r=Part(p,"result");string says=Motor(kind)+(way=="own"?" · "+L("layout.own"):"");
-            rows.Add(Entry(says,Joined(" · ",Yes(r,"ok")?String.Format(L("say.per_step"),Number(r,"step").ToString("0.#",CultureInfo.CurrentCulture)):Why(Value(r,"why")),Where(Part(p,"layout"),r)),way==now?L("say.current"):"",
+            rows.Add(Entry(says,Joined(" · ",Yes(r,"ok")?Rates(r):Why(Value(r,"why")),Where(Part(p,"layout"),r)),way==now?L("say.current"):"",
                 way==now?null:B(L("btn.use"),delegate {Ask("models.py","--choose \""+model+"\" --name "+way,true,delegate {},delegate {speed=null;note=L("layout.engine_set");Refresh();});},"Plain",null,L("btn.use")+" "+says),B(L("layout.row_more"),delegate {moreFor=moreFor==way?"":way;Draw();if(moreFor!="")FocusOn("Button|"+L("btn.export"));},"Plain",null,L("layout.row_more")+" "+says)));
         }
         rows.Insert(now==""?0:rows.Count,Entry(L("layout.ollama"),L("say.ollama_help"),now==""?L("say.current"):"",now==""?null:B(L("btn.use"),delegate {SetEngine(model,"ollama",delegate {speed=null;note=L("layout.engine_set");Refresh();});},"Plain",null,L("btn.use")+" "+L("layout.ollama"))));
@@ -483,7 +492,7 @@ sealed partial class Calibration {
         Run(new Job {Kind="layout",Title=L("run.measure")},"models.py","--layout \""+model+"\" --values \""+typed+"\"",delegate(Data r){if(Value(r,"event")=="layout_end")end=r;},delegate {
             var wrong=Value(end,"wrong");
             if(Yes(end,"saved")){
-                var after=Part(end,"after");speed=null;draft=null;Action done=delegate {Refresh();Back("engines");note=L("layout.hand_saved")+" "+String.Format(L("say.per_step"),Number(after,"step").ToString("0.#",CultureInfo.CurrentCulture));};
+                var after=Part(end,"after");speed=null;draft=null;Action done=delegate {Refresh();Back("engines");note=L("layout.hand_saved")+" "+Rates(after);};
                 if(hot==Value(Part(Own,"settings"),"temperature"))done();else Ask("models.py","--set \""+model+"\" --values \"temperature="+hot+"\"",true,delegate {},done);
             }else if(draft.ContainsKey(wrong)){Turn(NumbersCpu.Contains(wrong)?"manual.cpu":"manual.cards");note=String.Format(L("wizard.hand_wrong"),L("manual."+wrong));FocusOn("TextBox|Manual_"+wrong);}
             else {failed=end ?? new Data();Turn("manual.failed");}
@@ -519,8 +528,8 @@ sealed partial class Calibration {
         var s=Part(Own,"strain");row("strain",L("diag.strain"),s==null?L("say.not_tested"):String.Format(L("say.tokens"),Count(Number(s,"good"))),s==null?"":L("strain.ended_"+Value(s,"ended"))+" "+Value(s,"time"));
         var e=Part(Own,"sight");row("see",L("diag.see"),e==null?L(Yes(Own,"sees")?"say.not_tested":"say.blind"):Value(e,"score")+" / 100",e==null?"":L("see."+Letters(e))+" "+Value(e,"time"));
         if(Value(divided,"model")!=model)row("places",L("diag.places"),L("say.not_tested"),"");
-        else foreach(var r in Rows(divided,"rows").OrderBy(r=>Yes(r,"ok")?Number(r,"step"):9999))row("places",Where(Part(r,"layout"),r),Yes(r,"ok")?Seconds(Number(r,"step")):Why(Value(r,"why")),Yes(r,"ok")?L("say.passed"):"");
-        foreach(var far in Rows(Own,"shared")){var pcs=Part(far,"computer");row("others",L("diag.others")+": "+Machine(pcs),Seconds(Number(Part(far,"result"),"step")),Against(Number(Part(far,"result"),"step"),Machine(pcs)));}
+        else foreach(var r in Rows(divided,"rows").OrderBy(r=>Yes(r,"ok")?Number(r,"step"):9999))row("places",Where(Part(r,"layout"),r),Yes(r,"ok")?Rates(r):Why(Value(r,"why")),Yes(r,"ok")?L("say.passed"):"");
+        foreach(var far in Rows(Own,"shared")){var pcs=Part(far,"computer");row("others",L("diag.others")+": "+Machine(pcs),Rates(Part(far,"result")),Against(Number(Part(far,"result"),"step"),Machine(pcs)));}
         var view=Sheet(new[]{L("col.check"),L("col.result"),L("col.details")},new[]{2.2,1.3,2.7},lines,delegate(Line l){shownCheck=(string)l.Tag;},delegate(Line l){shownCheck=(string)l.Tag;Go("diagnostics.details");});view.SelectedIndex=Math.Max(0,lines.FindIndex(l=>(string)l.Tag==shownCheck));Put(Boxed(view));
         Put(Buttons(B(L("btn.details"),delegate {Go("diagnostics.details");})));Left(B(L("btn.to_diagnostics"),delegate {Go("diagnostics");}));
         Right(B(L("btn.run_check"),delegate {if(shownCheck=="strain")Strain();else if(shownCheck=="see"){if(Yes(Own,"sees"))See();else Say(L("see.blind"));}else if(shownCheck=="places")Places();else if(shownCheck=="others")OpenShared();else Verify("diagnostics");},"Primary"));
@@ -535,8 +544,8 @@ sealed partial class Calibration {
         else if(key=="strain"){heads=new[]{L("col.text"),L("col.wait"),L("col.input"),L("col.output"),L("col.result")};shares=new[]{1.2,1,1.4,1.4,1};foreach(var r in Rows(Part(Own,"strain"),"rows"))lines.Add(new[]{String.Format(L("say.tokens"),Count(Number(r,"tokens"))),Seconds(Number(r,"wait")),Value(r,"reading"),Value(r,"writing"),L(Value(r,"right")=="2"?"say.passed":"say.failed")});}
         else if(key=="see"){var e=Part(Own,"sight");if(e!=null){heads=new[]{L("col.measure"),L("col.result")};shares=new[]{1.0,2};lines.Add(new[]{L("col.score"),String.Format(L("see.score"),Value(e,"score"),Value(e,"passed"),Value(e,"tests"),Value(e,"seconds"))});lines.Add(new[]{L("col.letters"),L("see."+Letters(e))});if(Value(e,"points")!="")lines.Add(new[]{L("col.buttons"),L("see.points_"+Value(e,"points"))});
             foreach(var r in Rows(e,"sharp").Where(x=>Yes(x,"ok")).OrderByDescending(x=>Number(x,"right")))lines.Add(new[]{Value(Part(r,"way"),"see_min")==""?L("clear.usual"):String.Format(L("clear.at_least"),Value(Part(r,"way"),"see_min")),String.Format(L("clear.found"),Value(r,"sight"),Value(r,"grid"),Value(r,"pixels"),Value(r,"seconds"))+(Yes(r,"slow")?" "+L("clear.slow"):"")});}}
-        else if(key=="places"){heads=new[]{L("col.place"),L("col.time_step"),L("col.input"),L("col.output")};shares=new[]{2.6,1,1.2,1.2};foreach(var r in Rows(Value(divided,"model")==model?divided:null,"rows"))lines.Add(new[]{Where(Part(r,"layout"),r),Yes(r,"ok")?Seconds(Number(r,"step")):Why(Value(r,"why")),Value(r,"reading"),Value(r,"writing")});}
-        else {heads=new[]{L("col.computer"),L("col.place"),L("col.time_step")};shares=new[]{1.6,2,1};var now=Way(Own);if(now!=null)lines.Add(new[]{L("others.mine"),Where(Part(now,"layout"),null),Seconds(Number(Part(now,"result"),"step"))});foreach(var far in Rows(Own,"shared"))lines.Add(new[]{Machine(Part(far,"computer")),Extras(Part(far,"layout")),Seconds(Number(Part(far,"result"),"step"))});}
+        else if(key=="places"){heads=new[]{L("col.place"),L("col.first_word"),L("col.reading"),L("col.writing")};shares=new[]{2.6,1,1.2,1.2};foreach(var r in Rows(Value(divided,"model")==model?divided:null,"rows"))lines.Add(new[]{Where(Part(r,"layout"),r),Yes(r,"ok")?FirstWord(r):Why(Value(r,"why")),Value(r,"reading"),Value(r,"writing")});}
+        else {heads=new[]{L("col.computer"),L("col.place"),L("col.overall")};shares=new[]{1.6,2,1};var now=Way(Own);if(now!=null)lines.Add(new[]{L("others.mine"),Where(Part(now,"layout"),null),Rates(Part(now,"result"))});foreach(var far in Rows(Own,"shared"))lines.Add(new[]{Machine(Part(far,"computer")),Extras(Part(far,"layout")),Rates(Part(far,"result"))});}
         if(lines.Count==0)Put(T(L("say.not_tested")));else Put(Boxed(Sheet(heads,shares,lines.Select(c=>new Line {Cells=c}))));Left(B(L("wizard.back"),delegate {Back("diagnostics.results");}));
     }
 
@@ -657,7 +666,7 @@ sealed partial class Calibration {
         var r=Part(Way(Own),"result");var was=Part(r,"before");var p=Part(stored,model);bool on=p!=null && Value(p,"enabled")!="False";
         Put(Group(new[]{
             Entry(L("nav.model")+" · "+Short(model),local?L("tab.model")+" · "+Motor(EngineOf(Own)):L("say.online_short"),"",B(L("btn.change_model"),delegate {Go("model");})),
-            Entry(L("nav.speed")+" · "+(!local?L("say.by_provider"):r==null?L("say.not_tested"):String.Format(L("say.per_step"),Number(r,"step").ToString("0.#",CultureInfo.CurrentCulture))),was==null?"":String.Format(L("say.previously"),Seconds(Number(was,"step"))),"",local?B(L("btn.view_speed"),delegate {OpenPart("speed");}):null),
+            Entry(L("nav.speed")+" · "+(!local?L("say.by_provider"):r==null?L("say.not_tested"):Rates(r)),was==null?"":String.Format(L("say.previously"),Rates(was)),"",local?B(L("btn.view_speed"),delegate {OpenPart("speed");}):null),
             Entry(L("say.skills")+" · "+(Tested?String.Format(L("say.of_tasks"),Value(map,"passed"),Value(map,"tasks")):L("say.not_tested")),Value(map,"score")==""?"":String.Format(L("say.points"),Value(map,"score")),"",B(L("btn.view_skills"),delegate {OpenPart("skills");})),
             Entry(L("page.profile"),on?SettingsText(new Data(p.Where(x=>!NotSettings.Contains(x.Key)).ToDictionary(x=>x.Key,x=>x.Value))):L("say.default_settings"),"",B(L("nav.improve"),delegate {Go("improve");},"Plain","OpenImprove"))}));
         if(weak){Left(B(L("wizard.start_yak"),StartYak));Right(B(L("btn.another_model"),delegate {Go("model");},"Primary"));}else {Left(B(L("btn.another_model"),delegate {Go("model");}));Right(B(L("wizard.start_yak"),StartYak,"Primary"));}
