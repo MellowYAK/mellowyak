@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.781 A speed search starts again for a model without a chosen setup
+2026-12-29. From alpha.780. A speed search stopped at once with "Search stopped in count (640) KeyError: 'rows'" when the model had no result marked as chosen. The variable first was left over from the loop that builds the ways and held a set of settings, not a way. It is now always the first way before the starting point is worked out, and the loop has its own variable (plain). Checked: the code path was read and the build checks passed. Not checked: a real search in Studio, because the owner runs the searches himself.
+
 ### Alpha.780 A model with a word table shows its two sizes
 2026-12-29. From alpha.779. The owner asked why a model of about 20 GB is listed with 30.7 GB. The list of models added the word table, which stays in the memory of the PC, to the model itself. A model with such a table now says both: the size of the model with its reader of pictures and guesser, and the size of the table that stays in memory. Alpha.779 was opened in the installed product: its window stood after 2.6 s, and a model file on another drive was added through "Add a model file" with mouse and keyboard.
 

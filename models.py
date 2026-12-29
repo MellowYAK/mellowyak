@@ -610,13 +610,13 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         def within(layout):
             clean={k:v for k,v in layout.items() if k not in ("engine","backend","build")}
             return dict(clean,**params)
-        first=within(seeds[0]);zero=dict(context=context,cards=first.get("cards",[]),zero=True,zero_way=w,**params)
+        plain=within(seeds[0]);zero=dict(context=context,cards=plain.get("cards",[]),zero=True,zero_way=w,**params)
         arm=history.arm_of(about,zero)
         local=[r for r in known if r.get("arm")==arm["arm"]]
         previous=[r["layout"] for r in history.seeds(model,arm)]
         shared=[tuner.here(r["layout"],own_cards) for r in engine.read(tuner.SHARED).get(model,[])[:6]]
         queue=[("seed",within(l)) for l in previous]+[("shared",within(l)) for l in shared if l and l.get("engine","")==kind and tuner.way(l)==w]+[("way",within(l)) for l in seeds]
-        groups.append(dict(item,zero=zero,seed=first,queue=queue,rows=local,durations=[],index=len(groups)+1,failures=0))
+        groups.append(dict(item,zero=zero,seed=plain,queue=queue,rows=local,durations=[],index=len(groups)+1,failures=0))
     if not groups:return say(event="speed_end",model=model,saved=False,ended="engine",tried=0)
     # One way is finished before the next begins. The person chooses whether a way is run on every chosen engine first, or every way on one engine first.
     engines_seen=list(dict.fromkeys(g["engine"] for g in groups))
@@ -829,9 +829,10 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         for i,g in enumerate(groups):g["index"]=i+1
     # The rule of every search: before any setting is touched, the engine is measured exactly as it is installed. Everything later is compared with that.
     plain_first=stock_of(groups[0]) if continuing or any(count(g)<g["tries_planned"] for g in groups) else None
+    first=groups[0]
     if star and not (starred is groups[0]):
         # The way with the star was not chosen (or is not first): its stored numbers are the starting point, and nothing outside the chosen ways is measured.
-        first=groups[0];checks_open=False
+        checks_open=False
     elif star:first=starred;checks_open=True
     elif more() and (continuing or count(first)<first["tries_planned"]):
         began_with=plain_first if first is groups[0] else stock_of(first)
