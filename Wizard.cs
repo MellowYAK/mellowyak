@@ -679,7 +679,7 @@ sealed partial class Calibration {
             Put(Under(L("results.by_way")));var lines=new List<FrameworkElement>();string used=Value(tries.FirstOrDefault(r=>Yes(r,"star")),"arm");
             foreach(var w in ways){
                 string id=Value(w,"best_id"),name=Joined(" · ",PlainBuild(Value(w,"build")),WayName(Value(w,"way")),Yes(w,"experimental")?L("arm.not_declared"):"");bool measured=Value(w,"best_step")!="";
-                string text=!measured?(Value(w,"state")=="slow"?String.Format(L("way.slow"),Value(w,"tries")):Why(Value(w,"state")=="failed"?"failed":"no_room")):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Rates(w),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
+                string text=!measured?(Value(w,"state")=="slow"?String.Format(L(Number(w,"tries")==1?"way.slow_one":"way.slow"),Value(w,"tries")):Why(Value(w,"state")=="failed"?"failed":"no_room")):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Rates(w),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
                 if(Number(w,"grouped")>0)text+=" · "+String.Format(L("way.grouped"),(int)(Number(w,"tries")+Number(w,"grouped")),Value(w,"tries"));
                 if(Value(w,"way")=="localmaxxer"){
                     var reference=tries.Where(r=>Yes(r,"ok") && (Value(r,"engine")=="llama" || Value(r,"engine")=="base") && Number(Part(r,"layout"),"experts_out")>0).OrderByDescending(r=>Number(r,"right")).ThenBy(r=>Number(r,"step")).FirstOrDefault();

@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.749 Plan complete, final screen check
+2026-12-29. From alpha.748. One try text (after its first try instead of after 1 tries). Screen check of alpha.748 Studio by read-only accessibility script: Speed page shows Start: 30 new tries and 3 groups · 30 new tries · 49 stored before are kept · 79 in all afterwards; Configurations page shows The best of each way and the buttons Save my best settings to a file and Start from settings in a file. Phases 1-11 of STUDIO_TUNER_PLAN.md are implemented.
+
 ### Alpha.748 Seeds file hardware fields
 2026-12-29. From alpha.747. history.export now writes card memory (dedicated_mb) and physical cores; alpha.747 wrote 0. Read-only check: export from the stored rows wrote 3 best ways with no paths, import read 3 back as seeds.
 

@@ -3873,6 +3873,7 @@ mode.none_ticked|Tick at least one way.|Отметьте хотя бы один 
 mode.own_number|Or write a number of tries for each way|Или впишите число попыток на каждый способ
 way.no_more|no new configurations left after {0} tries|новых конфигураций не осталось после {0} попыток
 way.slow|cut short as slower after {0} tries; Continue the search tries other layouts of it|прервано как более медленное после {0} попыток; продолжение поиска попробует другие варианты
+way.slow_one|cut short as slower after its first try; Continue the search tries other layouts of it|прервано как более медленное после первой попытки; продолжение поиска попробует другие варианты
 layout.why_own|Only Yak engines run this model. There is no Ollama starting point.|Эта модель работает только в движках Yak. Нет исходного результата Ollama.
 layout.why_no_more|All nearby settings have been tried.|Все близкие варианты уже проверены.
 layout.why_old_server|The model needs a newer server.|Для модели нужна более новая версия сервера.
