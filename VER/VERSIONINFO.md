@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.748 Seeds file hardware fields
+2026-12-29. From alpha.747. history.export now writes card memory (dedicated_mb) and physical cores; alpha.747 wrote 0. Read-only check: export from the stored rows wrote 3 best ways with no paths, import read 3 back as seeds.
+
 ### Alpha.747 Studio tuner v2 phases 10 and 11
 2026-12-29. From 0.1.0-alpha.746. Files: catalogue.py, adapters.py, planner.py, models.py, tuner.py, history.py, Configs.cs, Wizard.cs, languages.txt.
 Phase 10: Foundry Local (ONNX), OpenVINO, TabbyAPI (ExLlamaV3) and vLLM listed as experimental engines with their own model files. Yak never installs them; when the person runs one locally (127.0.0.1 only) it is found through its OpenAI-compatible /v1/models and measured as its own way, never stopped by Yak. Fit comes from probed capabilities (compute capability 7.5+ or 8.0+, Intel devices or NPU), never card names. Neural processors are listed as uses less power, usually slower.

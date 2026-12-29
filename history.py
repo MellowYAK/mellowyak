@@ -157,7 +157,7 @@ def export(model,target):
     def clean(layout):return {k:v for k,v in layout.items() if k not in ("plain","env","build","file","path") and not (isinstance(v,str) and ("\\" in v or "/" in v and ":" in v))}
     info=hardware.probe()
     out=dict(kind="yak-speed-seeds",version=1,model=dict(arch=engine.head(Path(about["file"])).get("general.architecture","") if about.get("file") else "",mb=about.get("mb",0),layers=about.get("layers",0),experts=about.get("experts",0),quant=Path(about.get("file","")).stem.rsplit("-",1)[-1].lower()),
-             hardware=dict(gpus=[dict(vendor=g.get("vendor",""),mb=g.get("mb",0),compute=g.get("nvidia",{}).get("compute_cap","")) for g in info.get("gpus",[])],ram_mb=info.get("ram",{}).get("total_mb",0),cores=info.get("cpu",{}).get("cores",0)),
+             hardware=dict(gpus=[dict(vendor=g.get("vendor",""),mb=g.get("dedicated_mb",0),compute=g.get("nvidia",{}).get("compute_cap","")) for g in info.get("gpus",[])],ram_mb=info.get("ram",{}).get("total_mb",0),cores=info.get("cpu",{}).get("physical",0)),
              rows=[dict({k:r[k] for k in PLAIN if k in r},build=r.get("build","").split("@")[0],layout=clean(r["layout"])) for r in list(best.values())[:12]])
     Path(target).write_text(json.dumps(out,indent=1,ensure_ascii=False),encoding="utf-8")
     return len(out["rows"])
