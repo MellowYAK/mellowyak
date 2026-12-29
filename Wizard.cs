@@ -497,7 +497,7 @@ sealed partial class Calibration {
         return text; // the tries kept from earlier searches are told on the setup page and in the details
     }
     // Whether a card drives a screen: the probe lists the screens it is connected to.
-    static bool Drives(Data h){object v;if(!h.TryGetValue("display_luids",out v))return true;var e=v as System.Collections.IEnumerable;if(e==null || v is string)return true;foreach(var x in e)return true;return false;}
+    static bool Drives(Data h){object v;if(!h.TryGetValue("display_luids",out v))return true;if(v==null)return false;var e=v as System.Collections.IEnumerable;if(e==null || v is string)return true;foreach(var x in e)return true;return false;}
     void SeedsFile(string what){
         Data got=null;
         Ask("models.py",what+" --of \""+model+"\"",true,delegate(Data d){if(Value(d,"event")=="seeds")got=d;},delegate {
