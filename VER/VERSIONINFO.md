@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.787 Studio lists the models again
+2026-12-30. From alpha.786. Alpha.786 had a mistake: the new place command imported the engine list inside the main function, so Studio could not list any model. Removed.
+
 ### Alpha.786 A first run of Strata with an IQ model starts
 2026-12-30. From alpha.785. Seen in the owner's search: the first run without settings of Qwen 4 IQ4_XS in Strata failed, so the page said 9999 s before the search. Strata prepares an IQ model as a native pack, which starts only with a window of at least two tokens (--spec). Yak took --spec away whenever nothing guessed ahead, which every first run without settings does. A native pack now keeps its window of at least two tokens. The owner's tries of this model were cleared at his request, so the search starts again from a true first run.
 

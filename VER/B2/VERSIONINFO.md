@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.787 Studio lists the models again
+2026-12-30. From alpha.786. Alpha.786 had a mistake: the new place command imported the engine list inside the main function, so Studio could not list any model. Removed.
+
 ### Alpha.786 A first run of Strata with an IQ model starts
 2026-12-30. From alpha.785. Seen in the owner's search: the first run without settings of Qwen 4 IQ4_XS in Strata failed, so the page said 9999 s before the search. Strata prepares an IQ model as a native pack, which starts only with a window of at least two tokens (--spec). Yak took --spec away whenever nothing guessed ahead, which every first run without settings does. A native pack now keeps its window of at least two tokens. The owner's tries of this model were cleared at his request, so the search starts again from a true first run.
 

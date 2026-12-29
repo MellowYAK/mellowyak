@@ -1412,7 +1412,6 @@ def main():
             if line.strip()=="stop":stopping.set();return
     threading.Thread(target=listen,daemon=True).start()
     if a.engine_place:
-        import engines
         row=engines.found().get(a.engine_place) or {}
         if a.place_folder:return say(event="engine_place",ok=engines.set_place(a.engine_place,a.place_what,a.place_folder),**{k:row.get(k,"") for k in ("folder","files")})
         return say(event="engine_place",ok=bool(row),folder=row.get("folder",""),files=str(engines.Strata.root()) if a.engine_place=="strata" and row else row.get("files",""))
