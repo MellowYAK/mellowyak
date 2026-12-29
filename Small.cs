@@ -25,7 +25,10 @@ sealed partial class Yak {
     bool Steerable {get{return child!=null && chatRunning && !cooperativeStopping && !openingMic && speech==null && mood!=Mood.Ask && reviewToken==null;}}
 
     void BuildSmall(){
+        var beat=System.Diagnostics.Stopwatch.StartNew();
         glideWatch.Tick+=delegate {
+            // When the window itself stood still, the log says for how long. Otherwise nobody can tell a slow answer from a stuck window.
+            if(beat.ElapsedMilliseconds>1500)HostLog("window_stood_"+beat.ElapsedMilliseconds+"ms");beat.Restart();
             // A worker that ended cannot say that its scrolling ended too.
             if(child==null && (warmCore==null || warmCore.HasExited))glideOn.Reset();
             bool now=Gliding;if(now!=wasGliding && stop!=null){wasGliding=now;if(!now)smallSaid="";stop.IsEnabled=now || child!=null || speech!=null || openingMic || managedStarting || terminalActive;}

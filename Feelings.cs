@@ -23,7 +23,7 @@ partial class Yak {
         // No feeling outlasts two days, whatever the file says.
         if(temper.until>DateTime.UtcNow.AddDays(2))temper.until=DateTime.UtcNow.AddDays(2);
     }
-    void KeepTemper(){try{Directory.CreateDirectory(home);File.WriteAllText(TemperFile,new JavaScriptSerializer().Serialize(temper));}catch(Exception ex){HostLog(ex.GetType().Name);}}
+    void KeepTemper(){try{Later.Put(TemperFile,new JavaScriptSerializer().Serialize(temper));}catch(Exception ex){HostLog(ex.GetType().Name);}}
     static bool Holds(string said,string kind){
         foreach(var language in new[]{"he","en","ru"}){object found;if(Spoken.TryGetValue("feelings."+language+"."+kind,out found) && ((object[])found).Any(x=>said.Contains(" "+(string)x+" ")))return true;}
         return false;

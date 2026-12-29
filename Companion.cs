@@ -89,10 +89,9 @@ sealed partial class Yak : Window {
         try {
             var now=DateTimeOffset.Now;
             var folder=Path.Combine(home,"Logs");
-            Directory.CreateDirectory(folder);
             int pid=child==null?0:child.Id;
             var record=new {time=now.ToString("o"),worker=pid,run=stage.StartsWith("audio_",StringComparison.Ordinal)?audioTag:runTag,stage=stage,phase=workerPhase,approved=approved};
-            File.AppendAllText(Path.Combine(folder,"host-"+now.ToString("yyyyMMdd")+"-"+System.Diagnostics.Process.GetCurrentProcess().Id+".jsonl"),json.Serialize(record)+Environment.NewLine);
+            Later.Append(Path.Combine(folder,"host-"+now.ToString("yyyyMMdd")+"-"+System.Diagnostics.Process.GetCurrentProcess().Id+".jsonl"),json.Serialize(record)+Environment.NewLine);
         } catch(Exception) {}
     }
     /// <summary>An outside agent answers instead of the configured model. Set only by the environment that started Yak; the worker checks the address and token.</summary>
