@@ -585,7 +585,7 @@ sealed partial class Calibration {
         string workerError="";Data end=null;speed=null;speedPlan=livePhase=liveChange=liveEta=liveStart=liveBest=null;wayNow.Clear();liveRevision=0;
         var history=Rows(Own,"tries").Where(r=>Yes(r,"ok")).ToList();
         liveStart=history.FirstOrDefault(r=>Yes(r,"star"));
-        liveBest=history.OrderByDescending(r=>Number(r,"right")).ThenBy(r=>Number(r,"step")).FirstOrDefault();
+        liveBest=history.FirstOrDefault(); // The list comes with the best first (bench.order). No second rule here.
         Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Total=fresh},"models.py","--speed \""+model+"\""+how+(webTips?" --web":""),delegate(Data r){
                 string kind=Value(r,"event");if(kind=="speed_end")end=r;
                 if(kind=="speed_error")workerError=String.Format(L("run.worker_error"),Value(r,"location"),Value(r,"error"));

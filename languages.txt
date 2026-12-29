@@ -3956,11 +3956,11 @@ run.stage_refine|Step 3 of 3: fine-tuning only what helped|Шаг 3 из 3: то
 way.flat|finished: more tries no longer make a real difference|готово: новые попытки больше не дают заметной разницы
 way.ceiling|finished: it writes as fast as this computer allows|готово: скорость записи достигла предела этого компьютера
 report.seconds|{0} s|{0} с
-report.gain|{0}× faster than the engine as installed|В {0} раза быстрее, чем движок сразу после установки
+report.gain|{0}× faster than the first run without settings|В {0} раза быстрее, чем первый запуск без настроек
 report.gain_guess|The best result comes from an earlier test, so it cannot be compared fairly yet|Лучший результат получен в прежнем тесте, поэтому честно сравнить его пока нельзя
-report.no_gain|No measurable difference from the engine as installed. A difference below {0}% cannot be told from chance.|Измеримой разницы с движком сразу после установки нет. Разницу меньше {0}% нельзя отличить от случайной.
-report.plain_quicker|The engine as installed is faster than everything found so far.|Движок сразу после установки быстрее всего найденного.
-report.no_plain|The engine as installed was not measured in this search.|Движок сразу после установки в этом поиске не измерялся.
+report.no_gain|No measurable difference from the first run without settings. A difference below {0}% cannot be told from chance.|Измеримой разницы с движком сразу после установки нет. Разницу меньше {0}% нельзя отличить от случайной.
+report.plain_quicker|The first run without settings is faster than everything found so far.|Движок сразу после установки быстрее всего найденного.
+report.no_plain|The first run without settings was not measured in this search.|Движок сразу после установки в этом поиске не измерялся.
 report.split|{0}× from repairing what was wrong, {1}× from tuning|В {0} раза за счёт исправления, в {1} раза за счёт настройки
 report.all_repair|All of it comes from repairing what was wrong.|Всё ускорение получено за счёт исправления.
 report.best|Best found|Лучший результат

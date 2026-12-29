@@ -888,10 +888,12 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
                 if not more() or not fits_checks(30+statistics.mean(g["durations"] or [60])):break
                 measure_one(g,"check",leader(g)["layout"],True)
             ranked=leaders()
+    looked=set()
     for _ in range(3):
-        # The winner is named only from the test of today.
+        # The winner is named only from the test of today, and only after its answers were checked.
         top=champion();home=next((g for g in groups if top and g["arm"]==top.get("arm")),None)
-        if not top or not top.get("older") or not home or not more():break
+        if not top or top["key"] in looked or not (top.get("older") or checks and top.get("quality") is None) or not home or not more():break
+        looked.add(top["key"])
         measure_one(home,"check",top["layout"],True)
     ranked=leaders()
     best=champion()
