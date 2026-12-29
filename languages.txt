@@ -4184,3 +4184,4 @@ page.configs_short|Speed results|Результаты скорости
 run.out_of_box|Out of the box|Без настройки
 run.out_of_box_help|The engine as installed, nothing changed|Движок как после установки, ничего не изменено
 run.times_plain|{0}× faster than out of the box|в {0} раза быстрее, чем без настройки
+explain.numbers|Reading: how fast Yak takes in your screen and request. Writing: how fast it writes its answer. For both, higher is better. Yak step: the time of one whole step; lower is better, and it decides the order.|Чтение: как быстро Як воспринимает экран и запрос. Письмо: как быстро он пишет ответ. Для обоих больше — лучше. Шаг Яка: время одного шага целиком; меньше — лучше, и именно оно определяет порядок.

@@ -596,6 +596,7 @@ sealed partial class Calibration {
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
         var start=T("");var best=T("");
         pair.Children.Add(Frame(start,"Page","Line",14));pair.Children.Add(Frame(best,"Page","Line",14));Put(pair);
+        Put(T(L("explain.numbers"),13,"Soft",false,8));   // one quiet line: what reading, writing and the step time mean
         var inside=new StackPanel();
         inside.Children.Add(change);
         var chart=new Canvas {Height=145,ClipToBounds=true,Focusable=true};inside.Children.Add(chart);
@@ -724,7 +725,7 @@ sealed partial class Calibration {
                 boxes.Add(Box(L("run.before_search"),Joined("\n",wayOf(before),Rates(before)),false));
                 boxes.Add(Box(L("run.best_found"),Joined("\n",fromRaw>1.01?String.Format(L("run.times_plain"),fromRaw.ToString("0.##")):"",times>1.01?String.Format(L("run.times_before"),times.ToString("0.##")):"",wayOf(top),Rates(top),StepText(top))+Explain(raw>0?plain:before,top),true));
                 for(int i=0;i<boxes.Count;i++){pair.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetColumn(boxes[i],i);if(i>0)boxes[i].Margin=new Thickness(10,0,0,0);pair.Children.Add(boxes[i]);}
-                Put(pair);
+                Put(pair);Put(T(L("explain.numbers"),13,"Soft",false,10));
             }
             string pages=Yes(speed,"online_read") && Number(speed,"pages")>0?" "+String.Format(L("configs.pages"),Value(speed,"pages")):"";string counted=String.Format(L("configs.counted"),Value(speed,"tried"),Value(speed,"known"))+pages;
             Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("results.keep_"+(Value(speed,"keep_reason")==""?"none":Value(speed,"keep_reason"))),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));

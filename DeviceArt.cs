@@ -170,18 +170,52 @@ sealed class DeviceArt : Canvas {
         return c;
     }
     // Only what the try uses is shown; before the first try (nothing known yet) every card is shown.
+    // When the way changes, a device that joins slides up into place and grows in; one that leaves sinks and fades;
+    // the ones that stay glide to their new place. So the person sees Yak take out another card or add the memory.
+    readonly Dictionary<FrameworkElement,double> placed=new Dictionary<FrameworkElement,double>();
     void Arrange(){
         double x=6;bool any=active.Count>0;
-        foreach(var g in parts){
-            bool show=!any || active.Contains(g.D.Name);g.Frame.Visibility=show?Visibility.Visible:Visibility.Collapsed;
-            if(!show)continue;At(g.Frame,x,4);x+=g.W+44;
+        var wanted=new List<KeyValuePair<FrameworkElement,double>>();
+        foreach(var g in parts){bool show=!any || active.Contains(g.D.Name);if(show){wanted.Add(new KeyValuePair<FrameworkElement,double>(g.Frame,x));x+=g.W+44;}else Leave(g.Frame);}
+        if(useRam){wanted.Add(new KeyValuePair<FrameworkElement,double>(ram,x));x+=206;}else Leave(ram);
+        if(useCpu){wanted.Add(new KeyValuePair<FrameworkElement,double>(cpu,x));x+=140;}else Leave(cpu);
+        int joined=0;
+        foreach(var w in wanted){
+            var e=w.Key;double top=e==ram?14:e==cpu?24:4;Canvas.SetTop(e,top);
+            if(!placed.ContainsKey(e)){Join(e,w.Value,joined++*0.18);}
+            else if(Math.Abs(placed[e]-w.Value)>1)Glide(e,placed[e],w.Value);
+            else Canvas.SetLeft(e,w.Value);
+            placed[e]=w.Value;
         }
-        ram.Visibility=useRam?Visibility.Visible:Visibility.Collapsed;cpu.Visibility=useCpu?Visibility.Visible:Visibility.Collapsed;
-        if(useRam){At(ram,x,14);x+=206;}
-        if(useCpu){At(cpu,x,24);x+=140;}
         lens.Opacity=useRam?1:0;
         At(sign,x-4,70);   // the sign stands on its own to the right of the devices, never on a frame
         Width=Math.Max(200,x+50);   // the page fits the drawing to its width
+    }
+    static System.Windows.Media.Animation.DoubleAnimation Move(double from,double to,double seconds,double delay=0){
+        return new System.Windows.Media.Animation.DoubleAnimation(from,to,TimeSpan.FromSeconds(seconds)){BeginTime=TimeSpan.FromSeconds(delay),EasingFunction=new System.Windows.Media.Animation.BackEase {Amplitude=.35,EasingMode=System.Windows.Media.Animation.EasingMode.EaseOut}};
+    }
+    void Join(FrameworkElement e,double left,double delay){
+        e.BeginAnimation(Canvas.LeftProperty,null);e.BeginAnimation(OpacityProperty,null);e.Visibility=Visibility.Visible;Canvas.SetLeft(e,left);
+        if(still){e.Opacity=1;e.RenderTransform=null;return;}
+        var lift=new TranslateTransform(0,70);var grow=new ScaleTransform(.6,.6,e.ActualWidth/2,e.ActualHeight/2);
+        var both=new TransformGroup();both.Children.Add(grow);both.Children.Add(lift);e.RenderTransform=both;e.Opacity=0;
+        lift.BeginAnimation(TranslateTransform.YProperty,Move(70,0,.6,delay));
+        grow.BeginAnimation(ScaleTransform.ScaleXProperty,Move(.6,1,.6,delay));grow.BeginAnimation(ScaleTransform.ScaleYProperty,Move(.6,1,.6,delay));
+        e.BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(0,1,TimeSpan.FromSeconds(.35)){BeginTime=TimeSpan.FromSeconds(delay)});
+    }
+    void Glide(FrameworkElement e,double from,double to){
+        if(still){Canvas.SetLeft(e,to);return;}
+        e.BeginAnimation(Canvas.LeftProperty,Move(from,to,.5));
+    }
+    void Leave(FrameworkElement e){
+        if(!placed.ContainsKey(e)){e.Visibility=Visibility.Collapsed;return;}
+        placed.Remove(e);
+        if(still){e.Visibility=Visibility.Collapsed;return;}
+        var sink=new TranslateTransform(0,0);e.RenderTransform=sink;
+        sink.BeginAnimation(TranslateTransform.YProperty,new System.Windows.Media.Animation.DoubleAnimation(0,60,TimeSpan.FromSeconds(.4)));
+        var fade=new System.Windows.Media.Animation.DoubleAnimation(1,0,TimeSpan.FromSeconds(.4));
+        fade.Completed+=delegate {if(!placed.ContainsKey(e)){e.Visibility=Visibility.Collapsed;e.BeginAnimation(OpacityProperty,null);e.Opacity=1;}};
+        e.BeginAnimation(OpacityProperty,fade);
     }
     public void Show(IEnumerable<string> names,string way,string now){
         active=new HashSet<string>(names ?? new string[0]);phase=now ?? "";

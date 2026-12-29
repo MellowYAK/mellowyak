@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.761 Best by speed among passed rows; devices animate in and out; numbers explained
+2026-12-29. From alpha.760. Physical run on alpha.760: 10 + 10 tries, strict order, no repeats. Found: the best found was still 1,192 while 1,519 was stored, because choose ranked by the number of answer checks passed first (new rows were asked 2 questions, old rows 1) and speed second; now a row passed or not, then the quicker wins. Devices that join a way slide up and grow in, devices that leave sink and fade, the ones that stay glide to their new place. One quiet line explains reading, writing and the Yak step on the run card and the results page.
+
 ### Alpha.760 Out of the box comparison
 2026-12-29. From alpha.759. Owner: a person must see compared to what. The search end now carries plain: the zero try (the engine as installed, nothing changed) on the way of the best, else the quickest zero. The results page shows three boxes: Out of the box, Before this search, Best found (with x faster than out of the box and than before, and the why line against out of the box).
 

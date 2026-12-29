@@ -272,7 +272,9 @@ def choose(rows,objective,cv=0,right=0):
     for row in sorted(rows,key=lambda r:r.get("time","")):
         value=score(row,objective,floor)
         if not math.isfinite(value):continue
-        if not best or row.get("right",0)>best.get("right",0) or (row.get("right",0)==best.get("right",0) and value*(1+max(.02,2*cv))<score(best,objective,floor)):best=row
+        # The answer check is passed or not: a row checked with more questions does not beat a faster row that passed too.
+        passed=lambda r:1 if r.get("right",0)>0 else 0
+        if not best or passed(row)>passed(best) or (passed(row)==passed(best) and value*(1+max(.02,2*cv))<score(best,objective,floor)):best=row
     return best
 
 def counters(category,counter,instance="*"):
