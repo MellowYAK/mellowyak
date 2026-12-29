@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import contest,engine,engines,exam,studio,tuner,history
 import hardware as devices
+import planner,catalogue
 HOME=exam.HOME;stopping=exam.stopping
 _output=threading.RLock()
 def say(**row):
@@ -290,6 +291,8 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=un
         if not server.ready:
             if stopping.is_set():return None
             bad=dict(ok=False,why="no_room" if engine.ran_out(server) else "failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
+            bad["start_failed"]=True
+            if getattr(server,"log",None) and server.log.exists():bad["error"]=(server.log.read_text(encoding="utf-8",errors="replace").splitlines() or [""])[-1][-300:]
             if persist and not short:engine.remember(about["model"],layout,bad,note,source)
             return bad
         out=workload(server,bool(about["eyes"]) and not short,best,short,phase)
@@ -300,9 +303,11 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=un
                 out["quality"]=understands(server)
             if persist and not short:engine.remember(about["model"],layout,out,note,source)
         return out
-    except (OSError,ValueError,KeyError,RuntimeError):
+    except (OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as exc:
         # A card that fills up only during the work ends the engine. That way is remembered, so that no search tries it again.
         full=bool(server) and engine.ran_out(server);bad=dict(ok=False,why="no_room" if full else "failed",right=0,step=9999,reading=0,writing=0,look=0,places=server.places() if server else {})
+        bad.update(start_failed=not server,error=str(exc)[-300:])
+        if layout.get("engine")=="strata" and not engines.known_to_strata(about):bad["why"]="refused"
         if persist and full and not short:engine.remember(about["model"],layout,bad,note,source)
         return bad
     finally:
@@ -313,7 +318,7 @@ def layouts(about,cards,context,kind=""):
     if kind:
         if kind=="strata":
             # One card holds the experts that are used most, so the largest card comes first. The rest may lie in ordinary memory.
-            if not engines.suits(kind,about):return []
+            if engines.suits(kind,about)!="declared":return []
             return [("one_card",dict(context=context,batch=4096,cards=[c["id"]],guesser="built",ahead=3,engine=kind,**(dict(eyes=c["id"],see_max=2048) if about["eyes"] else {}),**(dict(dense=1) if engines.older(c["id"]) else {}))) for c in sorted(cards,key=lambda c:-c["total"]) if c["id"].startswith("CUDA") and c["free"]>=7000][:1]
         plan=layouts(about,cards,context)
         if kind=="lmstudio":
@@ -455,7 +460,7 @@ def ways_of(rows):
     """The best of each way among measured rows, quickest first. The quickest way is the leader."""
     out={}
     for r in rows:
-        w=tuner.way(r["layout"]);one=out.setdefault(w,dict(way=w,kind=tuner.kind(w),best_step=None,best_id="",best_right=0,reading=0,writing=0,tries=0,state="no_room"))
+        w=tuner.way(r["layout"]);one=out.setdefault(r.get("arm") or w,dict(way=w,arm=r.get("arm",w),build=r.get("build",""),experimental=r.get("experimental",False),kind=tuner.kind(w),best_step=None,best_id="",best_right=0,reading=0,writing=0,tries=0,state="no_room"))
         if not r.get("check_only"):one["tries"]+=1
         # The true reason a way has no result: it did not fit, it was cut short as slower, or the engine failed.
         if one["state"]!="measured":one["state"]={"no_room":"no_room","slow":"slow"}.get(r.get("why"),"failed")
@@ -507,7 +512,9 @@ def quicker(one,other,share):
 def fastest(*args,**kwargs):
     live=Live()
     try:return run_search(live,*args,**kwargs)
-    finally:live.close()
+    finally:
+        live.close()
+        if live.info.get("engine")=="lmstudio":engines.rest()
 
 def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way=0,adaptive=False,only_way="",greedy=False,options=None):
     """An ordered block owns the devices until all its tries finish."""
@@ -527,12 +534,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     advice=advise(model,about,cards,info)
     wanted=list(dict.fromkeys(only_way.split(",") if only_way else scope_ways(advice,scope)))
     context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT)
-    if only_ollama:
-        wanted=["ollama"]
-        plan=[("zero",dict(engine="ollama",context=context))]
-        plan.extend(("batch",dict(engine="ollama",context=context,batch=n)) for n in (256,512,1024,2048))
-        plan.extend(("threads",dict(engine="ollama",context=context,threads=n)) for n in set(cpu.values()))
-    else:plan=layouts(about,cards,context,kind)
+    if only_ollama:wanted=["ollama"]
+    builds=catalogue.choices(info,about)
     known=engine.tries(model)
     records=history.rows(model)
     saved_keys={r["key"] for r in records if r.get("key")}
@@ -541,28 +544,43 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     all_local={r["key"]:r for r in records if r.get("model_id")==model_id and engine.same_cards(r.get("cards"))}
     all_local.update({r["key"]:r for r in known})
     saved_keys.update(r["key"] for r in known if r.get("key"))
+    selected=options.engines or (before or {}).get("layout",{}).get("build") or history.installed(kind)[0]
+    planned=planner.arms(about,info,cards,wanted,builds,selected,options.experimental,options.retry_engines,known)
     groups=[]
-    for w in wanted:
-        seeds=[layout for _,layout in plan if tuner.way(layout)==w]
-        if not seeds:
-            layout=way_layout(about,cards,context,w,kind)
-            if not layout:continue
-            if kind:layout["engine"]=kind
-            seeds=[layout]
-        first=seeds[0]
-        zero=dict(context=context,cards=first.get("cards",[]),zero=True,zero_way=w)
-        if kind:zero["engine"]=kind
+    for item in planned:
+        if item["state"] in ("not_compatible","refused"):
+            say(event="speed_arm",**item)
+            continue
+        w=item["way"];motor=item["engine"];own_cards=item["devices"]
+        kind="" if motor=="base" else motor
+        params=dict(engine=kind) if kind else {}
+        if item["managed"]:params.update(build=item["build"],backend=item["backend"])
+        if kind=="ollama":
+            seeds=[dict(context=context,batch=n) for n in (256,512,1024,2048)]
+            seeds.extend(dict(context=context,threads=n) for n in set(cpu.values()))
+        else:
+            basic=layouts(about,own_cards,context,kind) if kind in ("lmstudio","strata") else layouts(about,own_cards,context)
+            seeds=[l for _,l in basic if tuner.way(l)==w]
+            if not seeds:
+                fallback=way_layout(about,own_cards,context,w)
+                if not fallback:continue
+                seeds=[fallback]
+        def within(layout):
+            clean={k:v for k,v in layout.items() if k not in ("engine","backend","build")}
+            return dict(clean,**params)
+        first=within(seeds[0]);zero=dict(context=context,cards=first.get("cards",[]),zero=True,zero_way=w,**params)
         arm=history.arm_of(about,zero)
         local=[r for r in known if r.get("arm")==arm["arm"]]
         previous=[r["layout"] for r in history.seeds(model,arm)]
-        shared=[tuner.here(r["layout"],cards) for r in engine.read(tuner.SHARED).get(model,[])[:6]]
-        queue=[("seed",l) for l in previous]+[("shared",l) for l in shared if l and l.get("engine","")==kind and tuner.way(l)==w]+[("way",l) for l in seeds]
-        groups.append(dict(arm=arm["arm"],way=w,zero=zero,seed=first,queue=queue,rows=local,durations=[],index=len(groups)+1))
+        shared=[tuner.here(r["layout"],own_cards) for r in engine.read(tuner.SHARED).get(model,[])[:6]]
+        queue=[("seed",within(l)) for l in previous]+[("shared",within(l)) for l in shared if l and l.get("engine","")==kind and tuner.way(l)==w]+[("way",within(l)) for l in seeds]
+        groups.append(dict(item,zero=zero,seed=first,queue=queue,rows=local,durations=[],index=len(groups)+1,failures=0))
     if not groups:return say(event="speed_end",model=model,saved=False,ended="engine",tried=0)
     adaptive=adaptive or greedy
     budget=max(1,options.budget or per_way or advice["per_way"])
     continuing=bool(options.until or options.forever)
-    per=budget if options.unit=="way" else math.ceil(budget/len(groups))
+    planner.schedule(groups,options.unit,budget)
+    per=groups[0]["tries_planned"]
     end=float("inf")
     if options.until:
         now=datetime.datetime.now()
@@ -579,16 +597,17 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         return {k:r.get(k) for k in ("arm","key","reading","writing","first_word","estimated","score","step","ok","right","quality","why")} if r else {}
     def status(g,state):
         top=leader(g)
-        say(event="speed_way",way=g["way"],state=state,tries=count(g),best_step=top["step"] if top else None,**metrics(top))
+        detail=metrics(top);detail["arm"]=g["arm"]
+        say(event="speed_way",way=g["way"],state=state,tries=count(g),best_step=top["step"] if top else None,error=g.get("error",""),**detail)
     def ident(layout):return history.fields(about,layout)["key"]
     def current(g):
         key=ident(g["zero"])
         return next((r for r in g["rows"] if r.get("key")==key),None)
     def next_layout(g):
         if ident(g["zero"]) not in saved_keys:return "zero",g["zero"]
-        queue=g["queue"];top=leader(g)
+        cards=g["devices"];queue=g["queue"];top=leader(g)
         queue[:]=[(stage,l) for stage,l in queue if ident(l) not in saved_keys]
-        if not queue and only_ollama:return None
+        if not queue and g["engine"]=="ollama":return None
         if not queue:
             ground=dict(top,layout=g["seed"]) if top and top["layout"].get("zero") else top
             if ground:
@@ -610,9 +629,12 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             for stage,l in tuner.round_of(len(g["rows"])+1,about,dict(top,layout=g["seed"]) if top["layout"].get("zero") else top,g["rows"],cards,cpu,50):
                 if not l.get("zero") and tuner.way(l)==g["way"] and ident(l) not in saved_keys:return stage,l
         return None
-    total=0 if continuing else most if adaptive else sum(max(0,per-count(g)) for g in groups)
+    total=0 if continuing else most if adaptive else sum(max(0,g["tries_planned"]-count(g)) for g in groups)
     say(event="speed_start",model=model,settings=(before or {}).get("layout",{}),cards=cards,mb=about["mb"],most=total,known=len(known))
-    say(event="speed_plan",case=advice["case"],scope=scope,mode="adaptive" if adaptive else "even",per_way=per,ways=[dict(way=g["way"],kind=tuner.kind(g["way"])) for g in groups],most=total,skipped=[w for w in wanted if all(g["way"]!=w for g in groups)])
+    def brief(g):
+        return {k:g.get(k) for k in ("arm","engine","build","backend","way","requested","state","experimental","tries_done","tries_planned","zero_key","devices","index","error")}
+    say(event="speed_arms",arms=list(map(brief,groups)),mode=options.unit,budget=budget,until=time.strftime("%H:%M",options.until) if options.until else "")
+    say(event="speed_plan",case=advice["case"],scope=scope,mode="adaptive" if adaptive else "even",per_way=per,ways=list(map(brief,groups)),most=total,skipped=[w for w in wanted if all(g["requested"]!=w for g in groups)])
     number=0;started=time.monotonic();check_time=0;last_arm=None;baseline=None;exhausted=set();pages=0
     checks=not options.no_checks
     engine.release()
@@ -621,6 +643,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if last_arm and arm!=last_arm:
             live.phase("settling",of_seconds=30)
             engine.release()
+            if last_arm.startswith("lmstudio@"):engines.rest()
             if stopping.wait(30):return False
             engine.settled(60,stopping.is_set)
         last_arm=arm
@@ -630,7 +653,9 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         key=ident(layout)
         if not check and key in saved_keys:return None
         if not more() or not switch(g["arm"]):return None
+        if not check:say(event="speed_arm",**dict(brief(g),state="running",of=len(groups),tries_done=count(g),tries_planned=g.get("target",g["tries_planned"])))
         then=time.monotonic();top=leader(g);w=g["way"]
+        names={d["id"]:d["name"] for d in g.get("devices",cards)}
         prior=(top or {}).get("layout",{})
         k=next((k for k in sorted(set(layout)|set(prior)) if k not in ("plain","zero","zero_way","engine","build","backend") and layout.get(k)!=prior.get(k)),"")
         def value(data):
@@ -639,7 +664,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         why="run.recheck" if check else "run.config_zero" if stage=="zero" else "run.seed" if not prior or stage=="seed" else "run.changing"
         say(event="speed_change",arm=g["arm"],setting=k,old=value(prior),new=value(layout),stage=stage,why_key=why)
         live.phase("checking" if check else "preparing",arm=g["arm"],way=w,engine=layout.get("engine") or "base",devices=[names.get(c,c) for c in layout.get("cards",[])],number=0 if check else count(g)+1,of=g.get("target",per),index=g["index"],groups=len(groups),overall=number+int(not check),total=total,check=check)
-        if not check:say(event="speed_try",setting=stage,value=layout,way=w,number=number+1,all=total)
+        if not check:say(event="speed_try",setting=stage,value=layout,way=w,number=number+1,all=total,arm=g["arm"])
         if layout.get("engine")=="ollama":
             try:
                 talk=Ollama(model,ollama_options(model,layout))
@@ -649,6 +674,10 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             finally:unload(model)
         else:result=lay(about,layout,None if check else top,note=stage,deep=not check,phase=live.phase,persist=False)
         if not result:return None
+        result["experimental"]=g.get("experimental",False)
+        if result.get("start_failed") and result.get("why")!="no_room":
+            g["failures"]=g.get("failures",0)+1
+            g["error"]=result.get("error","")
         row=history.add(model,layout,result,stage,check=check)
         saved_keys.add(key);all_local[key]=row
         g["rows"][:]=[r for r in g["rows"] if r.get("key")!=key]+[row]
@@ -669,7 +698,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
                 gain=100*(ref["step"]/max(.001,row["step"])-1) if ref and ref.get("ok") else 0
                 say(event="speed_best",scope=scope,gain_pct=round(gain,1),vs="zero" if scope=="arm" else "start_point",**metrics(row))
         left=max(0,total-number)
-        if not continuing:say(event="speed_eta",tries_left=left,seconds_left=round(statistics.mean(g["durations"])*left+30*sum(count(x)<per for x in groups[g["index"]:])))
+        if not continuing:say(event="speed_eta",tries_left=left,seconds_left=round(statistics.mean(g["durations"])*left+30*sum(count(x)<x["tries_planned"] for x in groups[g["index"]:])))
         status(g,"tuning")
         return row
     for g in groups:
@@ -683,7 +712,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         star.update(history.fields(about,before["layout"]))
     if star:
         first=next((g for g in groups if g["arm"]==star["arm"]),dict(way=star["way"],arm=star["arm"],rows=[star],index=0))
-    elif not current(first) and more() and (continuing or count(first)<per):
+    elif not current(first) and more() and (continuing or count(first)<first["tries_planned"]):
         measure_one(first,"zero",first["zero"])
     start=star or current(first) or leader(first)
     samples=[]
@@ -717,29 +746,36 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     while more():
         active=[g for g in groups if g["arm"] not in exhausted]
         if not active or (not continuing and number>=total):break
-        if continuing:
-            offset=turn%len(active);active=active[offset:]+active[:offset]
-        elif adaptive and turn:
-            active=sorted((g for g in active if leader(g)),key=lambda g:rank(leader(g)))[:1]
-            if not active:break
+        active=planner.ordered(active,turn,adaptive,continuing,leader,rank)
+        if not active:break
         previous=number
         for g in active:
-            target=count(g)+max(1,options.rounds_block)-int(turn==0 and g is groups[0] and not star and number==1) if continuing else (count(g)+total-number if turn else 3) if adaptive else per
+            target=count(g)+max(1,options.rounds_block)-int(turn==0 and g is groups[0] and not star and number==1) if continuing else (count(g)+min(10,total-number) if turn else 3) if adaptive else g["tries_planned"]
             g["target"]=target
+            if not more():break
+            say(event="speed_arm",**dict(brief(g),state="starting",of=len(groups),tries_done=count(g),tries_planned=target))
             while count(g)<target and more() and (continuing or number<total):
                 proposal=next_layout(g)
                 if not proposal:
                     exhausted.add(g["arm"]);status(g,"no_more");break
                 if not measure_one(g,*proposal):break
+                if g["failures"]>=3 or g["rows"][-1].get("why")=="refused":
+                    g["state"]="refused" if g["rows"][-1].get("why")=="refused" else "not_compatible"
+                    exhausted.add(g["arm"]);status(g,g["state"]);break
                 if checks and (number-at>=20 or time.monotonic()-last_check>=2700) and champion():
                     champ=champion()
                     if champ["arm"]==g["arm"] and check_time+statistics.mean(g["durations"])<=.05*(time.monotonic()-started):
                         measure_one(g,"check",champ["layout"],True)
                         last_check=time.monotonic();at=number
             if g["arm"] not in exhausted:status(g,"done")
+            elif g["state"] not in ("refused","not_compatible"):
+                g["state"]="no_room" if g["rows"] and all(r.get("why")=="no_room" for r in g["rows"]) else "exhausted"
+                status(g,g["state"])
+            say(event="speed_arm",**dict(brief(g),state=g["state"] if g["arm"] in exhausted else "done",of=len(groups),tries_done=count(g)))
         turn+=1
         if not continuing and not adaptive:break
         if previous==number and not (adaptive and turn==1):break
+    if last_arm and last_arm.startswith("lmstudio@"):engines.rest()
     ranked=leaders()
     if checks and more() and len(ranked)>1 and ranked[1]["step"]<=ranked[0]["step"]*1.05:
         finalists=[next(g for g in groups if g["arm"]==r["arm"]) for r in ranked[:2]]
@@ -1133,6 +1169,9 @@ def main():
     duration.add_argument("--until",type=lambda value:time.strptime(value,"%H:%M"))
     ap.add_argument("--hardware",action="store_true")
     ap.add_argument("--engines")
+    ap.add_argument("--arms")
+    ap.add_argument("--experimental",action="store_true")
+    ap.add_argument("--retry-engines",action="store_true")
     ap.add_argument("--space")
     ap.add_argument("--build-offer")
     ap.add_argument("--build-get")
@@ -1147,6 +1186,15 @@ def main():
         try:result=probe.inspect(a.space)
         except (OSError,ValueError,subprocess.SubprocessError):result=None
         return say(event="space",**(result or dict(build=a.space,settings=[],error="missing")))
+    if a.arms:
+        about=history.facts(a.arms)
+        if not about:return say(event="arms",arms=[])
+        info=devices.probe();advice=advise(a.arms,about,info=info)
+        ways=a.only_way.split(",") if a.only_way else [w["way"] for w in advice["possible"]]
+        builds=catalogue.choices(info,about)
+        arms=planner.arms(about,info,advice["cards"],ways,builds,a.engines,a.experimental,a.retry_engines)
+        total=planner.schedule(arms,a.unit,a.budget or a.per_way or PER_WAY)
+        return say(event="arms",arms=arms,builds=builds,total=total)
     if a.engines and not a.speed:
         info=devices.probe()
         rows=catalogue.choices(info,history.facts(a.engines))

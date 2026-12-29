@@ -171,7 +171,7 @@ def spoken(port,kind,body,limit):
 class Kobold(engine.Server):
     """KoboldCpp opens the same model files and knows nearly the same settings as llama.cpp."""
     def command(self,record):
-        found=engine.program("kobold")
+        found=engine.for_layout(self.layout)
         if not found:raise RuntimeError("no engine")
         about,layout=self.about,self.layout;cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:str(max(low,min(high,int(layout.get(key,standard)))))
         out=[str(found[0]),"--model",about["file"],"--host","127.0.0.1","--port",str(self.port),"--skiplauncher","--quiet","--contextsize",number("context",2048,262144,16384),"--batchsize",str(max(2048,int(number("batch",32,4096,512)))),"--ubatchsize",number("batch",32,4096,512),"--jinja","--jinja_kwargs",json.dumps(dict(enable_thinking=bool(layout.get("think"))))]
@@ -300,7 +300,7 @@ class Strata(engine.Server):
         python=engine.program("strata")
         if not python:raise RuntimeError("no engine")
         which=known_to_strata(about)
-        if not which:raise RuntimeError("not this model")
+        if not which:raise RuntimeError("general.architecture")
         root=self.root();env=self.around()
         if shutil.disk_usage(root.anchor).free/2**20<about["mb"]*1.1+4000:raise OSError("no room")
         control=python[0].parent.parent;tool=[str(python[0]),"-X","utf8",str(control/"strata.py"),"launch"];port=engine.free_port()
@@ -382,5 +382,10 @@ def known_to_strata(about):
 def older(card):
     """Cards of the generation of the Tesla P40 calculate large tables quicker in a wider form."""
     have=cards();number=re.fullmatch(r"CUDA(\d+)",card);return bool(number) and int(number[1])<len(have) and have[int(number[1])][0]<7
-def suits(kind,about):return kind!="strata" or bool(known_to_strata(about))
+def suits(kind,about):
+    if kind=="strata":return "declared" if known_to_strata(about) else "not_declared"
+    declared=catalogue.CATALOGUE.get(kind,{}).get("declares","any-gguf")
+    if declared=="any-gguf":return "declared"
+    arch=engine.head(Path(about["file"])).get("general.architecture","") if about.get("file") else ""
+    return "declared" if arch in declared else "not_declared"
 SERVERS=dict(kobold=Kobold,lmstudio=LmStudio,strata=Strata)

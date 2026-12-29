@@ -4043,3 +4043,21 @@ eng.note_strata|Prepares a copy for supported models and manages its own graphic
 eng.note_localmaxxer|Experimental. Requires the unofficial local API and an access key. The standard application has no server.|Экспериментально. Нужен неофициальный локальный API и ключ доступа. В стандартной программе нет сервера.
 eng.note_mistral|Runs compatible GGUF models with a separate local server. Check the publisher before installing.|Запускает совместимые модели GGUF через отдельный локальный сервер. Проверьте издателя перед установкой.
 eng.note_lemonade|Alternative builds for AMD graphics. Only compatible local GGUF engines are used here.|Альтернативные сборки для графики AMD. Здесь используются только совместимые локальные движки GGUF.
+arm.declared|Supports this model|Поддерживает эту модель
+arm.not_declared|Experimental — support is unknown|Экспериментально — поддержка неизвестна
+arm.refused|The engine refused this model.|Движок отказался загрузить эту модель.
+arm.not_compatible|Three different settings failed to start.|Не удалось запустить с тремя разными настройками.
+arm.no_room|The model did not fit.|Модель не поместилась.
+arm.exhausted|All nearby settings were tried.|Проверены все близкие варианты.
+arm.try_again|Try other settings on incompatible engines|Проверить другие настройки несовместимых движков
+arm.selection|Which engines should Yak compare?|Какие движки сравнить?
+arm.counts|{0} groups · {1} tries planned · {2} already counted · {3} new|Групп: {0} · попыток: {1} · уже учтено: {2} · новых: {3}
+arm.none|Select an engine and a way it can use.|Выберите движок и доступный ему способ.
+arm.install|Add another version|Добавить другую версию
+mode.combined|Divide the total equally|Разделить общее число поровну
+mode.per_engine|Same number for each engine|Поровну каждому движку
+mode.fastest_engines|Follow the fastest engine after a fair round|После равного раунда продолжить с самым быстрым движком
+mode.experimental|Also try engines that do not say they support this model (experimental)|Пробовать движки без заявленной поддержки этой модели (экспериментально)
+mode.experimental_help|These engines can refuse the model. Yak keeps the reason and moves on.|Движок может отказаться загрузить модель. Yak сохранит причину и продолжит.
+run.engine_error|Engine message|Сообщение движка
+layout.why_refused|The engine refused this model.|Движок отказался загрузить эту модель.

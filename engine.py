@@ -450,7 +450,7 @@ def alike(a,b):
     one,two=a.get("split") or [],b.get("split") or []
     return len(one)==len(two)>0 and sum(one)>0 and sum(two)>0 and mark(dict(a,split=0))==mark(dict(b,split=0)) and all(abs(x/sum(one)-y/sum(two))<=.03 for x,y in zip(one,two))
 def short(layout):return hashlib.sha1(mark(layout).encode()).hexdigest()[:8]
-SHOWN=("first_word","estimated","score","quality","ok","why","right","step","reading","writing","look","kept","places","load")
+SHOWN=("error","experimental","start_failed","first_word","estimated","score","quality","ok","why","right","step","reading","writing","look","kept","places","load")
 def remember(model,layout,result,setting="",source=""):
     import history
     return history.add(model,layout,result,setting,source)

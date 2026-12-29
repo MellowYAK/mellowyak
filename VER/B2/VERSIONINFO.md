@@ -5682,3 +5682,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 2026-12-29. From 0.1.0-alpha.735. Files: catalogue.py, probe.py, engine.py, engines.py, models.py, Wizard.cs, languages.txt and packaging.
 Add a catalogue and build manager with explicit release review, pinned checksums, versioned folders and device reporting. Read flags and alternatives from installed help. Validate a newly selected server in Yak and retain load errors. Community packages require the user to specify a trusted repository. Read-only engines and space reported installed devices, batch and split options. No downloads or loads verified. Additional adapters follow in phase 8.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 50c2e04 pushed to main. No installation or speed search by the assistant. Owner check: download a second llama.cpp build in Studio and verify its devices or a clear reason.
+
+### Alpha.737 Studio tuner v2 phase 6 — Ordered multi-engine comparisons
+
+2026-12-29. From 0.1.0-alpha.736. Files: planner.py, models.py, engine.py, engines.py, Wizard.cs, languages.txt and packaging.
+Plan engine, build and device groups, allocate by way, engine or total and rotate open rounds. Count history, report incompatible starts and preserve failed rows when trying other settings. Add experimental opt-in and provider error display. Read-only arms reported two installed engines times three ways and retained prior counts. Real scheduling and experimental errors await owner verification.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: choose two engines, three ways and ten tries each, verify ordering, visible settle pauses and real errors for experimental engines.
