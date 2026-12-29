@@ -46,7 +46,21 @@ def known_of(name):
     return dict(settings=stored(name),layout=engine.profiles(name),tries=engine.tries(name),shared=engine.read(tuner.SHARED).get(name,[]),sight=engine.read(SEEN).get(name))
 def installed():
     pc=hardware();out=[]
-    for m in ask("/api/tags").get("models",[]):
+    # Ollama may not run; the person's own model files are listed without it.
+    try:tags=ask("/api/tags",timeout=5).get("models",[])
+    except (OSError,ValueError):tags=[]
+    # A model file that lies in the folder of the models but was never added is added now, so that every model of the folder is in the list.
+    try:
+        known={str(Path(r.get("file","")).resolve()).casefold() for r in engine.read(engine.OWN).values()}
+        place=Path(engine.read(FOLDER).get("folder","") or "-")
+        for file in (sorted(place.glob("*/*.gguf"))+sorted(place.glob("*.gguf")) if place.is_dir() else [])[:200]:
+            low=file.name.lower()
+            if str(file.resolve()).casefold() in known or low.startswith(("mmproj","mtp","dflash")) or re.search(r"-0*(?:[2-9]|\d{2,})-of-\d+\.gguf$",low):continue
+            try:
+                if engine.kind(file) not in ("","clip") and engine.add_own(file):known.add(str(file.resolve()).casefold())
+            except (OSError,ValueError,KeyError):pass
+    except OSError:pass
+    for m in tags:
         size=round(m.get("size",0)/2**30,1);kinds=m.get("capabilities") or []
         out.append(dict(name=m["name"],gb=size,parameters=(m.get("details") or {}).get("parameter_size",""),pack=(m.get("details") or {}).get("quantization_level",""),sees="vision" in kinds,tools="tools" in kinds,context=(m.get("details") or {}).get("context_length") or 0,fit=fit(size,pc),**known_of(m["name"])))
     for name in engine.read(engine.OWN):
@@ -860,7 +874,8 @@ def main():
         try:name=engine.add_own(a.add_file)
         except (OSError,ValueError,KeyError):name=""
         return say(event="added",ok=bool(name),model=name)
-    if not engine.awake():return say(event="no_server",pc=hardware())
+    server=engine.awake()
+    if not server and a.get:return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
     if a.speed or a.see or a.clear or a.places or a.layout or a.engine or a.contest or a.strain or a.prove:
         lock=alone()
@@ -891,6 +906,11 @@ def main():
     pc,rows=installed()
     for row in rows:
         seen=studio.map_of(row["name"]);row["score"]=seen["score"] # Empty until enough tasks were done with it.
+        best=studio.best_run(row["name"]) or {};row.update(best_done=best.get("done",0),best_tasks=best.get("tasks",0),best_time=best.get("time",""))
+        measured=engine.tries(row["name"]);row["tried"]=len(measured) # Configurations that were measured on this computer.
+        # The configuration that is used (with the star), else the best measured one: its speed of reading and writing and how often it answered right, so that models can be compared at a glance.
+        top=next((r for r in measured if r.get("star") and r.get("ok")),None) or next((r for r in measured if r.get("ok")),None)
+        if top:row.update(best_reading=round(top.get("reading") or 0),best_writing=round(top.get("writing") or 0),best_right=top.get("right",0),best_of=len(TESTS),best_quality=top.get("quality",""))
         row["proof"]=engine.read(engine.PROOFS).get(row["name"]);row["strain"]=(contest.held().get("strain") or {}).get(row["name"])
         row["contest"]=[r for r in (contest.held().get("rows") or {}).values() if r.get("model")==row["name"]]
         done=[r for r in studio.history(row["name"]).values() if r["passed"] or r.get("verdict",r["cause"].split(" ")[0]) not in ("yak","program","practice")]
@@ -901,7 +921,7 @@ def main():
     good=[r for r in rows if r["sees"] and r["fit"]=="card" and not r["weak"]];best=max(good,key=lambda r:(r["score"] or 0,r["gb"]),default=None)
     if best:best["recommended"]=True
     rows.sort(key=lambda r:(not r.get("recommended"),r["weak"],r["fit"]!="card",not r["sees"],-r["gb"]))
-    say(event="models",pc=pc,models=rows,chosen=exam.chosen_model(),engines=[dict(name=n,installed=engines.ready(n),version=(engines.found().get(n) or {}).get("version",""),**k) for n,k in engines.KNOWN.items()])
+    say(event="models",ollama=server,pc=pc,models=rows,chosen=exam.chosen_model(),engines=[dict(name=n,installed=engines.ready(n),version=(engines.found().get(n) or {}).get("version",""),**k) for n,k in engines.KNOWN.items()])
 
 if __name__=="__main__":
     sys.stdout.reconfigure(encoding="utf-8");sys.stdin.reconfigure(encoding="utf-8")

@@ -44,9 +44,15 @@ sealed partial class Calibration {
         return String.Join(" + ",p.Keys.Select(k=>(k=="memory"?L("say.ram"):k=="cards"?L("strain.cards"):CardName(pc,k))+" "+(Number(p,k)/1024).ToString("0.0",CultureInfo.CurrentCulture)+" GB"));
     }
     static string Why(string why){return L("layout.why_"+(why==""?"failed":why));}
-    string Skilled(Data own){return Number(own,"tasks")>0?String.Format(L("say.completed"),Value(own,"done"),Value(own,"tasks")):L("say.not_tested");}
+    // The newest result of each task, and beside it the best whole run, so that a good run is not hidden by later tries.
+    string Skilled(Data own){
+        if(Number(own,"tasks")==0)return L("say.not_tested");
+        string now=String.Format(L("say.completed"),Value(own,"done"),Value(own,"tasks"));
+        if(Number(own,"best_tasks")>0 && (Value(own,"best_done")!=Value(own,"done") || Value(own,"best_tasks")!=Value(own,"tasks")))now+=" · "+String.Format(L("say.best_run"),Value(own,"best_done"),Value(own,"best_tasks"),Value(own,"best_time"));
+        return now;
+    }
     void ReadModels(Data row){
-        pc=Part(row,"pc") ?? pc;server=Value(row,"event")!="no_server";if(Value(row,"event")!="models")return;
+        pc=Part(row,"pc") ?? pc;if(Value(row,"event")=="no_server")server=false;if(Value(row,"event")!="models")return;server=Value(row,"ollama")!="False" && Value(row,"ollama")!="false";
         mine=Rows(row,"models");motors=Rows(row,"engines");if(!loaded || model==""){if(Value(row,"chosen")!="")model=Value(row,"chosen");local=Mine(model)!=null;}if(pick=="" || Mine(pick)==null)pick=local?model:"";
     }
     void ReadMap(Data row){if(Value(row,"event")=="map"){map=row;if(model==""){model=Value(row,"model");local=model!="" && !model.Contains("/");}}}
@@ -85,7 +91,7 @@ sealed partial class Calibration {
         var rows=new List<FrameworkElement>();
         foreach(var one in mine.OrderByDescending(m=>local && Value(m,"name")==model)){
             var m=one;string name=Value(m,"name");bool now=local && name==model;
-            var text=Value(m,"gb")+" GB · "+L(Yes(m,"sees")?"say.sees":"say.blind")+" · "+Skilled(m)+(Value(m,"fit")=="too_big"?" · "+L("say.too_big"):Value(m,"fit")!="card"?" · "+L("say.slow_here"):"");
+            var text=Value(m,"gb")+" GB · "+L(Yes(m,"sees")?"say.sees":"say.blind")+" · "+Skilled(m)+(Number(m,"tried")>0?" · "+String.Format(L("say.configs_measured"),Value(m,"tried")):"")+(Number(m,"best_writing")>0?"\n"+String.Format(L("say.best_speed"),Value(m,"best_reading"),Value(m,"best_writing"))+(Value(m,"best_quality")!=""?" · "+String.Format(L("say.best_quality"),Value(m,"best_quality")):" · "+String.Format(L("say.best_right"),Value(m,"best_right"),Value(m,"best_of"))):"")+(Value(m,"fit")=="too_big"?" · "+L("say.too_big"):Value(m,"fit")!="card"?" · "+L("say.slow_here"):"");
             rows.Add(Choice("models",Short(name),text,now?L("say.current"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();}));
         }
         if(rows.Count>0)Put(Group(rows));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));

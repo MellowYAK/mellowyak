@@ -203,7 +203,9 @@ def add_own(file):
     parts=[p for p in near if first and re.sub(r"-\d+-of-","-*-of-",p.name)==re.sub(r"-\d+-of-","-*-of-",body.name)]
     if first and len(parts)<int(first[2]):return ""
     table=str(max(parts,key=lambda p:p.name)) if len(parts)>1 and b"per_layer_token_embd" in open(max(parts,key=lambda p:p.name),"rb").read(1<<20) else ""
-    name=re.sub(r"(-\d+-of-\d+)?\.gguf$","",body.name);name=re.sub(r"[^A-Za-z0-9._-]","-",name).lower()
+    name=re.sub(r"(-\d+-of-\d+)?\.gguf$","",body.name)
+    if re.match(r"(?i)(ggml-)?model\b",name):name=body.parent.name+"-"+re.sub(r"(?i)^(ggml-)?model-?","",name) # A file named only "model" takes the name of its folder.
+    name=re.sub(r"[^A-Za-z0-9._-]","-",name).strip("-").lower()
     listed_=read(OWN);listed_[name]=dict(file=str(body),eyes=of(lambda p:kind(p)=="clip"),draft=(small:=[str(p) for k in ("mtp","dflash") for p in near if p!=body and re.match(k+r"[-_.]",p.name.lower())]+["",""])[0],draft2=small[1],table=table,layers=value(".block_count"),built=value(".nextn_predict_layers"),experts=value(".expert_count"),context=value(".context_length"),parameters=str(rows.get("general.size_label") or ""));write(OWN,listed_);return name
 def facts(model):
     """The files and the build of a model that Ollama has, or of one from a file of the person."""

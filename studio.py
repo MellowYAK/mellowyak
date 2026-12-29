@@ -58,6 +58,25 @@ def history(model):
             if row.get("mode")=="quiet" and newest.get(row["task"],row).get("mode")!="quiet":continue # Without the mouse some tasks cannot succeed. That says nothing about the model.
             newest[row["task"]]=row
     return newest
+def best_run(model):
+    """The best whole examination with this model: rows that followed one another within a quarter of an hour, with the same engine and way, count as one run. A run counts once it did most of the suite."""
+    import datetime
+    try:lines=(HOME/"exam-tasks.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:return None
+    runs=[];last=None
+    for line in lines:
+        try:row=json.loads(line)
+        except ValueError:continue
+        if row.get("model")!=model or row.get("suite")!=exam.SUITE or str(row.get("cause","")).startswith(("disturbed","environment")):continue
+        try:at=datetime.datetime.strptime(row.get("time",""),"%Y-%m-%d %H:%M")
+        except ValueError:continue
+        key=(row.get("engine"),row.get("mode"))
+        if not runs or last is None or (at-last).total_seconds()>900 or runs[-1]["key"]!=key or row["task"] in runs[-1]["tasks"]:runs.append(dict(key=key,tasks={},time=row.get("time","")))
+        runs[-1]["tasks"][row["task"]]=bool(row.get("passed"));last=at
+    whole=[r for r in runs if len(r["tasks"])>=12]
+    if not whole:return None
+    best=max(whole,key=lambda r:(sum(r["tasks"].values())/len(r["tasks"]),len(r["tasks"])))
+    return dict(done=sum(best["tasks"].values()),tasks=len(best["tasks"]),time=best["time"])
 def waste(rows):
     """Adds up what the examinations noticed. Shares of all tokens, the largest first."""
     out=dict(refused=0,looked_again=0,checking=0);everything=0;by_task={}

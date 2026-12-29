@@ -2105,7 +2105,7 @@ wizard.on_pc|Models on this computer|Модели на этом компьюте
 wizard.on_net|Models on the internet|Модели в интернете
 wizard.keep|Keep this model and go on|Оставить эту модель и продолжить
 wizard.take|Choose|Выбрать
-wizard.no_server|Ollama is not running here, so no local model can be shown. A model on the internet works without it.|Ollama здесь не запущена, поэтому локальные модели не показаны. Модель в интернете работает и без неё.
+wizard.no_server|Ollama is not running here. Model files of your own are shown and work without it; only models of the Ollama library need it.|Ollama здесь не запущена. Ваши собственные файлы моделей показаны и работают без неё; она нужна только моделям из библиотеки Ollama.
 wizard.pc|This computer: {0}, {1} GB on the card, {2} GB of memory. They are free and nothing leaves the computer.|Этот компьютер: {0}, {1} ГБ на видеокарте, {2} ГБ памяти. Они бесплатны, и данные не покидают компьютер.
 wizard.no_card|no suitable graphics card|нет подходящей видеокарты
 wizard.sees|sees pictures|видит изображения
@@ -3765,3 +3765,8 @@ he.seen.shots_help|המסגרות ולוח חדר המלחמה מופיעים ג
 local.page_help|A model that runs on this computer. To find and download models from Hugging Face or Ollama, open the model studio; it also measures which settings work best here.|Модель, которая работает на этом компьютере. Чтобы найти и скачать модели с Hugging Face или Ollama, откройте студию моделей; она же подбирает лучшие настройки для этого компьютера.
 local.find_models|Find and download models (Hugging Face, Ollama)|Найти и скачать модели (Hugging Face, Ollama)
 local.expert_help|For experts: run a model file directly with llama.cpp.|Для специалистов: запустить файл модели напрямую через llama.cpp.
+say.configs_measured|{0} configurations measured|измерено конфигураций: {0}
+say.best_run|best whole run {0} of {1} ({2})|лучший полный прогон {0} из {1} ({2})
+say.best_speed|Best configuration: reads {0} tokens/s, writes {1} tokens/s|Лучшая конфигурация: чтение {0} токенов/с, запись {1} токенов/с
+say.best_quality|sight right {0} of 10|зрение верно {0} из 10
+say.best_right|answers right {0} of {1}|верных ответов {0} из {1}

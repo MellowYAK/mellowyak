@@ -6611,3 +6611,14 @@ Date: 2026-12-28. Source before: alpha.723 (22ea351). Files: runtime_yak.py Mana
 - alpha.724: the folder chosen in the model studio (models-folder.json) is now the one folder of all models: the runtime downloads and Yak's own small model (Qwen3 4B) use it too, and a model still in the old folder is found there. On this computer the folder is set locally and the two downloaded models were moved into it. In the studio, Find and Add a file are always shown; Hugging Face search and download and adding a file work without Ollama, and the download folder shows as soon as Find opens. The local-model settings page starts with a short explanation and a button "Find and download models (Hugging Face, Ollama)" that opens the studio with the search open; Yak's own small model is named so, with its size, and only Repair shows once it is installed; the llama.cpp controls are marked as for experts.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.725 Studio lists own models without Ollama, adds the folder's models, shows measured configurations
+
+Date: 2026-12-28. Source before: alpha.724 (147bc88). Files: models.py engine.py Wizard.cs languages.txt
+
+- Owner (photo of the studio): the model page showed no list when Ollama did not run, and it should also show which configurations were measured.
+- alpha.725: the studio lists the person's own model files also without Ollama (Ollama is needed only for models of its library, and the notice says so); every model file in the models folder that was never added is added when the list is made, a file named only "model" taking the name of its folder; each model shows how many configurations were measured on this computer. The two moved models are now in the list (huihui-gpt-oss-20b-bf16-abliterated-v1-q4_k_m, qwen3-4b-q4_k_m).
+
+STATUS: built. The result in the real Yak follows.
+
+- alpha.725 also: beside the newest result of each task, the studio shows the best whole run of the examination (rows within a quarter of an hour, same engine and way, at least 12 tasks), so that a good run is not hidden by later tries. Owner noted that 19 of 19 was reached: that run (alpha.487, TestTools/work/full487.txt) was made by the test scripts and its rows are not in exam-tasks.jsonl, so the studio cannot show it; AGW-35B was tested only by single requests in Yak, never by the studio examination, so it shows as not tested.
