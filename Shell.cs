@@ -118,10 +118,16 @@ sealed partial class Calibration {
         ResourceDictionary look;using(var stream=typeof(Calibration).Assembly.GetManifestResourceStream("StudioTheme.xaml"))look=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
         Application.Current.Resources=look;Palette.Shape=button=>{button.Style=Look("Plain");};Palette.Begin(L);
     }
+    // The version stands under the menu on every page, so that nobody wonders which one is open.
+    static UIElement WithVersion(UIElement menu){
+        string number="";try{number=(File.ReadLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"VERSION.txt")).FirstOrDefault() ?? "").Split(' ')[0];}catch(IOException){}catch(UnauthorizedAccessException){}
+        var all=new DockPanel();if(number!=""){var line=T(String.Format(L("studio.version"),number),13,"Soft");line.Margin=new Thickness(24,8,12,14);AutomationProperties.SetAutomationId(line,"StudioVersion");DockPanel.SetDock(line,Dock.Bottom);all.Children.Add(line);}
+        all.Children.Add(menu);return all;
+    }
     void BuildShell(Window win){
         window=win;win.SetResourceReference(Control.BackgroundProperty,"Page");win.FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");win.FontSize=16;win.UseLayoutRounding=true;
         var all=new Grid();all.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});all.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});win.Content=all;
-        side=new StackPanel {Margin=new Thickness(12,14,12,14)};KeyboardNavigation.SetDirectionalNavigation(side,KeyboardNavigationMode.Cycle);sideFrame=new Border {Width=204,BorderThickness=new Thickness(0,0,1,0),Child=new ScrollViewer {Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false}};sideFrame.SetResourceReference(Border.BackgroundProperty,"Side");sideFrame.SetResourceReference(Border.BorderBrushProperty,"Line");all.Children.Add(sideFrame);
+        side=new StackPanel {Margin=new Thickness(12,14,12,14)};KeyboardNavigation.SetDirectionalNavigation(side,KeyboardNavigationMode.Cycle);sideFrame=new Border {Width=204,BorderThickness=new Thickness(0,0,1,0),Child=WithVersion(new ScrollViewer {Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false})};sideFrame.SetResourceReference(Border.BackgroundProperty,"Side");sideFrame.SetResourceReference(Border.BorderBrushProperty,"Line");all.Children.Add(sideFrame);
         Action<string> part=delegate(string key){var t=T(L(key),13,"Soft",true);t.Margin=new Thickness(12,side.Children.Count==0?8:18,12,12);side.Children.Add(t);};
         Action<string,int> place=delegate(string key,int number){
             var line=new DockPanel();FrameworkElement sign;
@@ -222,6 +228,12 @@ sealed partial class Calibration {
     void Say(string text){note=text;Draw();}
 
     // ---- the scripts behind the pages ----
+    // No script of this window outlives it. Each is asked to stop first, because it keeps what it measured; one that does not answer in time is ended, and its engine ends with it.
+    void EndScripts(){
+        var left=new List<Process>(helpers);if(exam!=null)left.Add(exam);var until=DateTime.UtcNow.AddSeconds(8);
+        foreach(var p in left)try{if(!p.HasExited){p.StandardInput.Write("stop\n");p.StandardInput.Flush();}}catch(InvalidOperationException){}catch(IOException){}
+        foreach(var p in left)try{if(!p.WaitForExit((int)Math.Max(0,(until-DateTime.UtcNow).TotalMilliseconds)))p.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+    }
     readonly List<Process> helpers=new List<Process>();int waiting=0;bool elsewhere;
     Process Script(string name,string arguments,Action<Dictionary<string,object>> show,Action ended){
         var program=PythonPath();var script=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name);if(program.Length==0 || !File.Exists(script))return null;

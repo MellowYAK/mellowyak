@@ -634,7 +634,7 @@ sealed partial class Yak {
             localFilling=true;localPick.Items.Clear();
             foreach(var r in rows){
                 string name=Convert.ToString(r["name"]);object v;var says=new List<string> {name};
-                if(r.TryGetValue("gb",out v) && v!=null)says.Add(String.Format(L("local.size"),Convert.ToDouble(v,System.Globalization.CultureInfo.InvariantCulture).ToString("0.0")));
+                if(r.TryGetValue("gb",out v) && v!=null)says.Add(Sizes.Of(r,L));
                 if(r.TryGetValue("sees",out v) && Object.Equals(v,true))says.Add(L("local.sees"));
                 localPick.Items.Add(new ComboBoxItem {Content=String.Join(" · ",says),Tag=name,IsSelected=name==now});
             }
@@ -654,7 +654,7 @@ sealed partial class Yak {
             installedList.Children.Clear();installedList.Children.Add(Words(L("local.on_computer"),16,InkMain,true));if(rows.Count==0)installedList.Children.Add(Words(L("local.no_models"),15,InkSoft));
             foreach(var r in rows){
                 string name=Convert.ToString(r["name"]);object v;var says=new List<string>();
-                if(r.TryGetValue("gb",out v) && v!=null)says.Add(String.Format(L("local.size"),Convert.ToDouble(v,CultureInfo.InvariantCulture).ToString("0.0")));
+                if(r.TryGetValue("gb",out v) && v!=null)says.Add(Sizes.Of(r,L));
                 if(r.TryGetValue("sees",out v) && Object.Equals(v,true))says.Add(L("local.sees"));
                 // Whether the settings of this model were measured on this computer.
                 int tried=r.TryGetValue("tried",out v) && v!=null?Convert.ToInt32(v,CultureInfo.InvariantCulture):0;says.Add(tried>0?String.Format(L("say.configs_measured"),tried):L("configs.none_short"));

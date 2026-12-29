@@ -837,7 +837,7 @@ sealed partial class Yak : Window {
                 } catch(Exception){HostLog("handshake_failed");}
             }
         };
-        Closed+=delegate { SystemParameters.StaticPropertyChanged-=MotionChanged; Stop(); clock.Stop(); tray.Dispose(); FreeLocalModel(); };
+        Closed+=delegate { SystemParameters.StaticPropertyChanged-=MotionChanged; Stop(); clock.Stop(); tray.Dispose(); CloseStudio(); FreeLocalModel(); };
         PreviewMouseDown+=delegate {MarkActive();};
         PreviewKeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e) {
             MarkActive();

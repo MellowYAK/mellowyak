@@ -104,7 +104,7 @@ def installed():
     for name in engine.read(engine.OWN):
         about=engine.own_facts(name)
         if about:
-            pack=re.search(r"(?i)(?:ud-)?(?:i?q\d\w*|bf16|f16)$",name);out.append(dict(name=name,gb=round((about["mb"]+about["table_mb"]+about["eyes_mb"]+about["draft_mb"])/1024,1),table_gb=round(about["table_mb"]/1024,1),parameters="",pack=pack[0].upper() if pack else "",sees=about["sees"],tools=True,context=about["context"],fit=fit((about["mb"]+about["eyes_mb"])/1024,pc),own=True,**known_of(name)))
+            pack=re.search(r"(?i)(?:ud-)?(?:i?q\d\w*|bf16|f16)$",name);out.append(dict(name=name,gb=round((about["mb"]+about["table_mb"]+about["eyes_mb"]+about["draft_mb"])/1024,1),**{part+"_gb":round(about[key]/1024,1) for part,key in (("model","mb"),("table","table_mb"),("eyes","eyes_mb"),("draft","draft_mb"))},parameters="",pack=pack[0].upper() if pack else "",sees=about["sees"],tools=True,context=about["context"],fit=fit((about["mb"]+about["eyes_mb"])/1024,pc),own=True,**known_of(name)))
     return pc,sorted(out,key=lambda m:({"card":0,"shared":1,"memory":1,"too_big":2}[m["fit"]],not m["sees"],-m["gb"]))
 
 # ---- settings, in the place where Yak reads them ----

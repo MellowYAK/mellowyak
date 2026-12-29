@@ -2490,6 +2490,7 @@ others.quicker|{0} is quicker than this computer by about {1} s for each action.
 others.slower|This computer is quicker than {0} by about {1} s for each action.|Этот компьютер быстрее, чем {0}, примерно на {1} с на каждое действие.
 others.same|{0} and this computer are about equally quick.|{0} и этот компьютер примерно одинаково быстры.
 wizard.speed_engine|Trying the engine {0}…|Проверяется движок {0}…
+studio.version|Yak Studio {0}|Yak Studio {0}
 nav.setup|SETUP|НАСТРОЙКА
 nav.tools|TOOLS|ИНСТРУМЕНТЫ
 nav.menu|Menu|Меню
@@ -3307,7 +3308,11 @@ brain.yak_style|Your own wishes for every drawing, for example the style or the 
 local.on_computer|Models on this computer|Модели на этом компьютере
 local.use|Use this model|Использовать эту модель
 local.in_use|in use now|используется сейчас
-local.size|{0} GB|{0} ГБ
+size.all|{0} GB|{0} ГБ
+size.model|model {0}|модель {0}
+size.table|word table {0} (stays in the PC's memory)|таблица слов {0} (остаётся в памяти компьютера)
+size.eyes|picture reader {0}|чтение картинок {0}
+size.draft|small guesser {0}|малая модель-помощник {0}
 local.sees|sees pictures|видит изображения
 local.gone|{0} · not found on this computer|{0} · не найдена на этом компьютере
 local.no_models|There is no model on this computer yet. Yak Studio can find and download one.|На этом компьютере ещё нет модели. Yak Studio может найти и скачать её.
@@ -3363,7 +3368,6 @@ may.self_wear|Change clothes?|Переодеться?
 doing.self_look|Looking at what he has|Смотрю, что у меня есть
 did.self_look|Looked at what he has|Посмотрел, что у меня есть
 may.self_look|Look at what he has?|Посмотреть, что у меня есть?
-say.size_parts|{0} GB model + {1} GB word table that stays in the PC's memory|модель {0} ГБ + таблица слов {1} ГБ, которая остаётся в памяти компьютера
 say.size_unknown|Size not known|Размер неизвестен
 say.divided|Fits when divided between the cards and memory|Помещается, если разделить между картами и памятью
 wizard.old_server|This model needs a newer Ollama. Nothing was loaded. A model file (GGUF) can be added without it.|Этой модели нужна более новая версия Ollama. Ничего не загружено. Файл модели (GGUF) можно добавить и без неё.

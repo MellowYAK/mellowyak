@@ -39,6 +39,11 @@ sealed partial class Yak {
     static extern bool PlaceActionRing(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     // The calibration is a program of its own, so that Yak can also practise on it like on any other program.
     void ShowClickLab(){OpenStudio("");}
+    // Studio waits for this sign and ends itself with everything that it started.
+    static void CloseStudio(){
+        try{using(var leaving=System.Threading.EventWaitHandle.OpenExisting("Local\\HeyYak-Leaving"))leaving.Set();}
+        catch(System.Threading.WaitHandleCannotBeOpenedException){}catch(UnauthorizedAccessException){}catch(System.IO.IOException){}
+    }
     void OpenStudio(string page){
         // The settings stay above every window, so they would hide the one that opens now.
         if(settingsWindow!=null)settingsWindow.Close();
