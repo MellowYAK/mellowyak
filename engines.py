@@ -120,6 +120,16 @@ def install(name,say,stopped):
     rows=found();old=rows.get(name) or {};rows[name]=dict(version=want["version"],program=str(program),folder=str(program.parent if name=="lmstudio" else folder),time=time.strftime("%Y-%m-%d %H:%M"));engine.write(STATE,rows)
     if name!="lmstudio" and old.get("folder") and old["folder"]!=str(folder):drop_folder(Path(old["folder"]))
     drop_folder(load);return rows[name]
+def set_place(name,what,folder):
+    """The person says where an engine, or Strata's prepared copies, lie. Nothing is moved or downloaded: Yak only looks there from now on."""
+    rows=found();row=rows.get(name);folder=Path(folder)
+    if not row or not folder.is_dir():return False
+    if what=="files":row["files"]=str(folder)
+    else:
+        program=folder/"python"/"python.exe" if name=="strata" else next(iter(folder.rglob("llama-server.exe" if name=="llama" else "koboldcpp*.exe" if name=="kobold" else Path(row.get("program","x")).name)),None)
+        if not program or not Path(program).is_file():return False
+        row["program"]=str(program);row["folder"]=str(folder)
+    rows[name]=row;engine.write(STATE,rows);return True
 def drop_folder(folder):
     """Removes a folder only when Yak's own mark lies in it."""
     if (folder/MARK).is_file():shutil.rmtree(folder,ignore_errors=True)

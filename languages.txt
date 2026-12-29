@@ -4207,6 +4207,13 @@ run.whole_step|Estimated Yak step · {0} for reading, writing and images when us
 run.worker_error|Search stopped in {0} · {1}|Поиск остановлен в {0} · {1}
 way.grouped|{0} recorded tries grouped into {1} distinct configurations during migration|При переносе {0} попыток объединены в {1} уникальных конфигураций
 eng.build_details|Build details|Сведения о сборке
+eng.place|Where it lies|Где находится
+eng.place_program|The engine's folder|Папка движка
+eng.place_files|The folder of its prepared model copies|Папка подготовленных копий моделей
+eng.place_ask|{0}: {1}\nChoose another folder?|{0}: {1}\nВыбрать другую папку?
+eng.place_none|not set|не задано
+eng.place_done|The engine's place is saved. Nothing was moved or downloaded.|Место движка сохранено. Ничего не перемещалось и не загружалось.
+eng.place_bad|No engine was found in that folder. Nothing was changed.|В этой папке движок не найден. Ничего не изменено.
 eng.local_version|Bundled version|Встроенная версия
 eng.llama_name|llama.cpp|llama.cpp
 results.no_first_word|not measured|не измерено

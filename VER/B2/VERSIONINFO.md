@@ -5727,8 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
-### Alpha.784 Strata's one-time preparation is its own step on the speed page
-2026-12-29. From alpha.783. The first time Strata meets a model in a new place it installs its engine package and prepares its own copy of the model, which can take tens of minutes on a slow disk. The speed page called this "Loading the model" with a running timer, while no card was used, so it looked stuck. Now it shows "Getting the model ready for this engine (once only)" with Strata's own latest progress line, and the timer counts that step alone. The preparation stays out of the measured load time. Cause seen on the owner's PC: Qwen 4 IQ4_XS moved to C:, where Strata's new folder held nothing yet, so Strata downloaded its engine package (1.2 GB) and checked 32 GB of model files.
+### Alpha.785 Strata's one-time preparation is its own step on the speed page
+2026-12-29. From alpha.784. The first time Strata meets a model in a new place it installs its engine package and prepares its own copy of the model, which can take tens of minutes on a slow disk. The speed page called this "Loading the model" with a running timer, while no card was used, so it looked stuck. Now it shows "Getting the model ready for this engine (once only)" with Strata's own latest progress line, and the timer counts that step alone. The preparation stays out of the measured load time. Cause seen on the owner's PC: Qwen 4 IQ4_XS moved to C:, where Strata's new folder held nothing yet, so Strata downloaded its engine package (1.2 GB) and checked 32 GB of model files.
+Also: on the engines page, an installed engine (llama.cpp, KoboldCpp, Strata) has "Where it lies". The person chooses the engine's folder and, for Strata, the folder of its prepared model copies. Yak checks that the engine's program is in that folder, saves the place and looks there from now on. Nothing is moved or downloaded.
 Verification: language validation and build; checked by the assistant in Studio during the owner's requested Strata run.
 
 ### Alpha.783 Every part of a model's size in Yak too, the version in Studio, and closing Yak closes Studio

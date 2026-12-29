@@ -1021,9 +1021,24 @@ sealed partial class Calibration {
             else if(Yes(row,"managed"))drop=B(L("btn.drop_engine"),delegate {
                 if(Sure(String.Format(L("layout.engine_drop_ask"),name),L("btn.drop_engine")))Ask("models.py","--build-remove \""+id+"\"",true,delegate(Data d){if(!Yes(d,"ok"))note=L("layout.engine_bad_failed");},delegate {armsFor=buildsFor="";ReadBuilds();});
             },"Plain",null,L("btn.drop_engine")+" "+name);
-            list.Add(Entry(name,BuildInfo(row),Yes(row,"recommended")?L("advice.recommended"):"",get,drop,B(L("eng.read"),delegate {MessageBox.Show(window,L("readme."+Value(row,"engine")),name);},"Plain",null,L("eng.read")+" "+name)));
+            string kindHere=Value(row,"engine");Button where=null;
+            if(Yes(row,"installed") && (kindHere=="strata" || kindHere=="kobold" || kindHere=="llama"))where=B(L("eng.place"),delegate {PlaceEngine(kindHere,name);},"Plain",null,L("eng.place")+" "+name);
+            list.Add(Entry(name,BuildInfo(row),Yes(row,"recommended")?L("advice.recommended"):"",get,drop,where,B(L("eng.read"),delegate {MessageBox.Show(window,L("readme."+Value(row,"engine")),name);},"Plain",null,L("eng.read")+" "+name)));
         }
         if(list.Count>0)Put(Group(list));
+    }
+    // Where an engine lies, chosen by the person: its own folder, and for Strata the folder of its prepared copies. Nothing is moved.
+    void PlaceEngine(string kind,string name){
+        Data now=null;Ask("models.py","--engine-place "+kind,false,delegate(Data d){if(Value(d,"event")=="engine_place")now=d;},delegate {
+            var parts=new List<string[]>{new[]{"program",L("eng.place_program"),Value(now,"folder")}};
+            if(kind=="strata")parts.Add(new[]{"files",L("eng.place_files"),Value(now,"files")});
+            foreach(var part in parts){
+                if(MessageBox.Show(window,String.Format(L("eng.place_ask"),part[1],part[2]==""?L("eng.place_none"):part[2]),name,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)continue;
+                using(var ask=new System.Windows.Forms.FolderBrowserDialog()){ask.Description=part[1];ask.ShowNewFolderButton=false;ask.SelectedPath=part[2];if(ask.ShowDialog()!=System.Windows.Forms.DialogResult.OK)continue;
+                    bool ok=false;string what=part[0],picked=ask.SelectedPath.TrimEnd('\\');
+                    Ask("models.py","--engine-place "+kind+" --place-what "+what+" --place-folder \""+picked+"\"",true,delegate(Data d){if(Value(d,"event")=="engine_place")ok=Yes(d,"ok");},delegate {note=L(ok?"eng.place_done":"eng.place_bad");armsFor=buildsFor="";ReadBuilds();Draw();});}
+            }
+        });
     }
     void EnginesPage(){
         Top(L("page.engines"),String.Format(L("page.engines_help"),Short(model)));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
