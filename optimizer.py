@@ -315,7 +315,7 @@ def choose(rows,objective,least=.03,right=0):
         value=score(row,objective,floor)
         if not math.isfinite(value):continue
         # The answer check is passed or not: a row checked with more questions does not beat a faster row that passed too.
-        passed=lambda r:1 if r.get("right",0)>0 else 0
+        passed=bench.passed
         if not best or passed(row)>passed(best) or (passed(row)==passed(best) and value*(1+least)<score(best,objective,floor)):best=row
     return best
 

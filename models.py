@@ -685,8 +685,10 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if g["engine"] not in STOCK and not custom.known(g["engine"]):return None
         layout=dict(context=context,stock=True,**{k:v for k,v in g["zero"].items() if k in ("engine","build","backend")});key=ident(layout)
         found=all_local.get(key)
-        if found or not more():return found
-        return measure_one(dict(g,arm=history.arm_of(about,layout)["arm"],way="stock",requested="stock",devices=g["devices"],rows=[],durations=[],failures=0),"stock",layout)
+        if found and found.get("bench")==bench.VERSION or not more():return found
+        saved_keys.discard(key)
+        measure_one(dict(g,arm=history.arm_of(about,layout)["arm"],way="stock",requested="stock",devices=g["devices"],rows=[],durations=[],failures=0),"stock",layout)
+        return all_local.get(key)
     def measure_one(g,stage,layout,check=False):
         nonlocal number,check_time
         key=ident(layout)
@@ -764,7 +766,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         z=current(g)
         if z:say(event="speed_zero",**metrics(z))
     star=next((r for r in known if r.get("star") and r.get("ok")),None)
-    first=groups[0];began_with=None
+    began_with=None
     if not star and before and before.get("result",{}).get("ok"):
         star=dict(before["result"],layout=before["layout"])
         star.update(history.fields(about,before["layout"]))
@@ -772,12 +774,14 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     if starred and starred is not groups[0] and options.order=="engine" and starred["engine"]==groups[0]["engine"]:
         groups.remove(starred);groups.insert(0,starred)
         for i,g in enumerate(groups):g["index"]=i+1
+    # The rule of every search: before any setting is touched, the engine is measured exactly as it is installed. Everything later is compared with that.
+    plain_first=stock_of(groups[0]) if continuing or any(count(g)<g["tries_planned"] for g in groups) else None
     if star and not (starred is groups[0]):
         # The way with the star was not chosen (or is not first): its stored numbers are the starting point, and nothing outside the chosen ways is measured.
         first=groups[0];checks_open=False
     elif star:first=starred;checks_open=True
     elif more() and (continuing or count(first)<first["tries_planned"]):
-        began_with=stock_of(first)
+        began_with=plain_first if first is groups[0] else stock_of(first)
         if not (began_with and began_with.get("ok")) and not current(first):measure_one(first,"zero",first["zero"])
     if not star:checks_open=True
     if began_with and not began_with.get("ok"):began_with=None
@@ -788,6 +792,9 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             if not more():break
             r=measure_one(first,"check",start["layout"],True)
             if r and r.get("ok"):samples.append(r)
+    if start and start.get("older") and starred and start.get("arm")==starred["arm"] and more():
+        # Numbers of an earlier test are never set against those of this one.
+        r=measure_one(starred,"check",start["layout"],True);start=all_local.get(start.get("key")) or start
     baseline=dict(metrics(start))
     if samples:
         for k in ("step","score","reading","writing","first_word"):
@@ -829,7 +836,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             if turn==0:
                 stock_of(g)
                 held_by=leader(g)
-                if checks and held_by and held_by.get("older") and more():measure_one(g,"check",held_by["layout"],True)
+                if held_by and held_by.get("older") and more():measure_one(g,"check",held_by["layout"],True)
             say(event="speed_arm",**dict(brief(g),state="starting",of=len(groups),tries_done=count(g),tries_planned=target))
             idle=tried=0
             while count(g)<target and more() and (continuing or number<total):
@@ -873,6 +880,12 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
                 if not more() or not fits_checks(30+statistics.mean(g["durations"] or [60])):break
                 measure_one(g,"check",leader(g)["layout"],True)
             ranked=leaders()
+    for _ in range(3):
+        # The winner is named only from the test of today.
+        top=champion();home=next((g for g in groups if top and g["arm"]==top.get("arm")),None)
+        if not top or not top.get("older") or not home or not more():break
+        measure_one(home,"check",top["layout"],True)
+    ranked=leaders()
     best=champion()
     for g in groups:
         if best and g["arm"]==best["arm"]:status(g,"leader")

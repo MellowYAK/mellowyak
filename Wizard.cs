@@ -515,7 +515,7 @@ sealed partial class Calibration {
         double raw=Number(plain,"step"),now=Number(top,"step"),was=Number(before,"step"),gain=Number(report,"gain"),repair=Number(report,"repair"),tuning=Number(report,"tuning");
         if(raw>0){
             bool sure=Yes(report,"sure"),guess=Yes(report,"older") && gain>1;string split=sure && repair>1.01 && tuning>1.01?String.Format(L("report.split"),repair.ToString("0.0#"),tuning.ToString("0.0#")):sure && repair>1.01?L("report.all_repair"):"";
-            Put(T(sure?String.Format(L("report.gain"),gain.ToString("0.0#")):guess?String.Format(L("report.gain_guess"),gain.ToString("0.0#")):gain>0 && gain<1-Number(report,"least")/100?L("report.plain_quicker"):String.Format(L("report.no_gain"),Value(report,"least")),19,"Text",true,split==""?10:2));
+            Put(T(sure?String.Format(L("report.gain"),gain.ToString("0.0#")):guess?L("report.gain_guess"):gain>0 && gain<1-Number(report,"least")/100?L("report.plain_quicker"):String.Format(L("report.no_gain"),Value(report,"least")),19,"Text",true,split==""?10:2));
             if(split!="")Put(T(split,15,"Soft",false,10));
         }else Put(T(L("report.no_plain"),15,"Soft",false,10));
         var boxes=new List<Border>();
@@ -631,11 +631,10 @@ sealed partial class Calibration {
         foreach(var t in new FrameworkElement[]{title,device,artFit,counts,progress,phase,eta})box.Children.Add(t);
         Put(Frame(box,"Page","Line",16));
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
-        var start=T("");var best=T("");
-        pair.Children.Add(Frame(start,"Page","Line",14));pair.Children.Add(Frame(best,"Page","Line",14));Put(pair);
+        var start=new Border();var best=new Border();var reason=T("",15,"Soft",false,8);pair.Children.Add(start);pair.Children.Add(best);Put(pair);
         Put(T(L("explain.numbers"),13,"Soft",false,8));   // one quiet line: what reading, writing and the step time mean
         var inside=new StackPanel();
-        inside.Children.Add(change);
+        inside.Children.Add(reason);inside.Children.Add(change);
         var chart=new Canvas {Height=145,ClipToBounds=true,Focusable=true};inside.Children.Add(chart);
         inside.Children.Add(T(L("run.legend"),14,"Soft",false,12));
         var tables=new StackPanel();inside.Children.Add(tables);
@@ -677,9 +676,10 @@ sealed partial class Calibration {
             revision=liveRevision;
             double score=Number(liveBest,"step"),ratio=score>0?Number(liveStart,"step")/score:0;
             string startArm=Value(liveStart,"arm"),startWay=startArm.Contains("|")?startArm.Substring(startArm.LastIndexOf('|')+1):"";
-            start.Text=L("run.before_search")+"\n"+(startWay==""?"":String.Format(L("run.start_of"),WayName(startWay))+"\n")+Rates(liveStart);
+            start.Child=StepBox(L("run.before_search"),Number(liveStart,"step"),Joined("\n",startWay==""?"":WayName(startWay),Rates(liveStart)),false);
             string bestArm=Value(liveBest,"arm"),bestWay=bestArm.Contains("|")?bestArm.Substring(bestArm.LastIndexOf('|')+1):"";
-            best.Text=L("run.best_found")+(ratio>1.01?" · "+String.Format(L("run.times_before"),ratio.ToString("0.##")):"")+"\n"+(bestWay==""?"":String.Format(L("run.found_on"),WayName(bestWay))+"\n")+Rates(liveBest)+"\n"+StepText(liveBest)+Explain(liveStart,liveBest);
+            best.Child=StepBox(L("run.best_found"),score,Joined("\n",ratio>1.01?String.Format(L("run.times_before"),ratio.ToString("0.##")):"",bestWay==""?"":WayName(bestWay),Rates(liveBest)),true);
+            reason.Text=Explain(liveStart,liveBest).Trim();
             SpeedChart(chart);tables.Children.Clear();SpeedTables(tables);
         };
         tickJob();
@@ -741,78 +741,123 @@ sealed partial class Calibration {
             var left=Texts(speedPlan,"skipped");if(left.Count>0)tables.Children.Add(T(String.Format(L("way.skipped"),String.Join(" · ",left.Select(WayName))),15,"Soft"));
         }
     }
-    // Every configuration that was measured, the quickest first. The one with the star is loaded with the model.
+    // ---- the results: choose where the model ran, and see only the tests of that place, the winner always first ----
+    string resultSort="best";
+    // One card has a tile of its own. All tests on several cards share one, and so do all with the memory of the computer.
+    static string SetupOf(Data r){
+        string way=Value(r,"way"),kind=way.Contains(":")?way.Substring(0,way.IndexOf(':')):way;
+        return kind=="card"?way:kind=="cards" || kind=="cpu"?kind:kind=="card_ram" || kind=="cards_ram"?"ram":"own";
+    }
+    static List<string> CardsOf(Data r){string way=Value(r,"way");return way.Contains(":")?way.Substring(way.IndexOf(':')+1).Split('+').Where(c=>c!="auto").ToList():new List<string>();}
+    DeviceArt.Device Drawable(string id){
+        var from=advice ?? pc;var c=Rows(from,"cards").FirstOrDefault(x=>Value(x,"id")==id);
+        var gpus=Rows(Part(from,"hardware"),"gpus");var h=c==null?null:gpus.FirstOrDefault(x=>Value(x,"name")==Value(c,"name"));
+        return new DeviceArt.Device {Id=id,Name=c==null?id:Value(c,"name"),Vendor=Value(c,"vendor"),Mb=c==null?8192:Number(c,"total"),Integrated=Yes(c,"integrated"),Display=h==null || Drives(h)};
+    }
+    FrameworkElement SetupPicture(string setup,List<Data> rows,double height){
+        var ids=rows.SelectMany(CardsOf).Distinct().ToList();
+        if(setup=="own" || ids.Count==0 && setup!="cpu"){var sign=T("\u2699",height*.7,"Soft");sign.FontFamily=new System.Windows.Media.FontFamily("Segoe UI Symbol");sign.HorizontalAlignment=HorizontalAlignment.Center;sign.Height=height;return sign;}
+        // A card beside the memory stands for all of them, so that the picture stays easy to read.
+        var art=DeviceArt.Picture((setup=="cpu"?new List<string>():setup=="ram"?ids.Take(1).ToList():ids).Select(Drawable),setup=="ram" || setup=="cpu",setup=="cpu",L);
+        art.Height=height;art.HorizontalAlignment=HorizontalAlignment.Center;return art;
+    }
+    string SetupName(string setup){return setup.StartsWith("card:")?CardName(advice ?? pc,setup.Substring(5)):L("setup."+setup);}
+    Button Tile(string setup,List<Data> all,bool on){
+        var rows=setup=="all"?all:all.Where(r=>SetupOf(r)==setup).ToList();var top=rows.FirstOrDefault(r=>Yes(r,"ok"));
+        var st=new StackPanel {Width=150};
+        if(setup=="all"){
+            var first=all.Where(r=>CardsOf(r).Count>0).ToList();var pic=DeviceArt.Picture(first.SelectMany(CardsOf).Distinct().Select(Drawable),true,true,L);pic.Height=64;pic.HorizontalAlignment=HorizontalAlignment.Center;st.Children.Add(pic);
+        }else st.Children.Add(SetupPicture(setup,rows,64));
+        var name=T(SetupName(setup),15,on?"Accent":"Text",true);name.TextAlignment=TextAlignment.Center;name.Margin=new Thickness(0,8,0,0);st.Children.Add(name);
+        string line=Joined(" · ",top==null?"":String.Format(L("report.seconds"),Number(top,"step").ToString("0.0",CultureInfo.CurrentCulture)),String.Format(L("setup.tests"),rows.Count));
+        var small=T(line,13,"Soft");small.TextAlignment=TextAlignment.Center;st.Children.Add(small);
+        var b=B("",delegate {if(resultKind==setup)return;resultKind=setup;starring="";Draw();},"Plain","Setup_"+setup.Replace(':','_'),SetupName(setup)+", "+line+(on?", "+L("setup.shown"):""));
+        b.Content=st;b.Padding=new Thickness(10,12,10,10);b.Margin=new Thickness(0,0,10,10);b.VerticalContentAlignment=VerticalAlignment.Top;
+        if(on){b.BorderThickness=new Thickness(2);b.SetResourceReference(Control.BorderBrushProperty,"Accent");b.SetResourceReference(Control.BackgroundProperty,"Chosen");}
+        return b;
+    }
+    // What is special about one test, without what the page already says.
+    string Special(Data r,bool place,bool builds){
+        var layout=Part(r,"layout");bool stock=Yes(layout,"stock");
+        string where=place || Texts(layout,"split").Count>0?(Texts(layout,"split").Count>0?Where(layout,r):WayName(Value(r,"way"))):"";
+        string extra=stock?"":Yes(layout,"zero")?L("results.config_zero"):Extras(layout);
+        return Joined(" · ",where,extra==""?(stock && place?"":stock?WayName("stock"):L("configs.usual")):extra,builds?PlainBuild(Value(r,"build")):"",!Yes(r,"ok")?Why(Value(r,"why")):Yes(r,"old_check")?L("results.old_check"):"");
+    }
     void SpeedResults(){
-        Top(L("page.configs_short"),Short(model)+" · "+L("page.configs_help"));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
-        var allTries=Rows(Own,"tries");
-        Func<Data,string> kindOf=r=>{string wy=Value(r,"way");int at=wy.IndexOf(':');return at<0?wy:wy.Substring(0,at);};
-        var tries=resultKind=="all"?allTries:allTries.Where(r=>kindOf(r)==resultKind).ToList();
-        if(speed!=null && Value(speed,"model")==model && Part(speed,"after")!=null){
+        Top(L("page.configs_short"),Short(model)+" · "+L("page.results_short"));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
+        var allTries=Rows(Own,"tries");if(local)Advise();
+        var setups=allTries.GroupBy(SetupOf).OrderBy(g=>g.Key.StartsWith("card:")?0:g.Key=="cards"?1:g.Key=="ram"?2:g.Key=="cpu"?3:4).ThenBy(g=>g.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"step")).DefaultIfEmpty(9999).First()).Select(g=>g.Key).ToList();
+        if(resultKind!="all" && !setups.Contains(resultKind))resultKind="all";
+        bool every=resultKind=="all";
+        if(every && speed!=null && Value(speed,"model")==model && Part(speed,"after")!=null){
             if(Yes(speed,"empty"))Put(T(L("say.everything_tried"),16,"Text",true));
-            if(Part(speed,"start_point")!=null){
-                SpeedReport();
-            }
+            if(Part(speed,"start_point")!=null)SpeedReport();
             string pages=Yes(speed,"online_read") && Number(speed,"pages")>0?" "+String.Format(L("configs.pages"),Value(speed,"pages")):"";string counted=String.Format(L("configs.counted"),Value(speed,"tried"),Value(speed,"known"))+pages;
             Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("results.keep_"+(Value(speed,"keep_reason")==""?"none":Value(speed,"keep_reason"))),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));
         }
-        if(tries.Count==0)Put(Notice("info",L("say.not_tested"),L("say.find_fastest_help")));
-        var ways=Rows(Own,"ways");if(local)Advise();
-        // Only ways the person chose (or Yak recommends) are compared for fairness; a way left unticked on purpose is not a reason to warn.
-        var chosenWays=new HashSet<string>(picked.Concat(Rows(advice,"ways").Select(x=>Value(x,"way"))));
-        // One row per way: the engine that tried it most stands for it, so a refused try of another engine does not count as the way.
-        var measuredWays=ways.Where(w=>w.ContainsKey("way") && Value(w,"way")!="ollama" && chosenWays.Contains(Value(w,"way")) && Value(w,"state")!="refused" && Value(w,"state")!="not_compatible")
-            .GroupBy(w=>Value(w,"way")).Select(x=>x.OrderByDescending(w=>Number(w,"tries")).First()).ToList();
-        // Warn only on a real gap: the smaller way has under three quarters of the tries of the bigger one, or fewer than 10.
-        double mostTries=measuredWays.Count>1?measuredWays.Max(w=>Number(w,"tries")):0,leastTries=measuredWays.Count>1?measuredWays.Min(w=>Number(w,"tries")):0;
-        if(measuredWays.Count>1 && mostTries>leastTries && (leastTries<0.75*mostTries || leastTries<10)){
-            var most_=measuredWays.OrderByDescending(w=>Number(w,"tries")).First();var least_=measuredWays.OrderBy(w=>Number(w,"tries")).First();
-            Put(Notice("warn",L("results.unfair"),String.Format(L("results.unfair_help"),WayName(Value(most_,"way")),Value(most_,"tries"),WayName(Value(least_,"way")),Value(least_,"tries"))));
+        if(allTries.Count==0)Put(Notice("info",L("say.not_tested"),L("say.find_fastest_help")));
+        if(setups.Count>1){
+            Put(Under(L("setup.title")));var tiles=new WrapPanel {Margin=new Thickness(0,0,0,8)};
+            foreach(var s in new[]{"all"}.Concat(setups))tiles.Children.Add(Tile(s,allTries,s==resultKind));
+            Put(tiles);
         }
-        if(ways.Count>0){
-            Put(Under(L("results.by_way")));var lines=new List<FrameworkElement>();string used=Value(tries.FirstOrDefault(r=>Yes(r,"star")),"arm");
-            foreach(var w in ways){
-                string id=Value(w,"best_id"),name=Joined(" · ",PlainBuild(Value(w,"build")),WayName(Value(w,"way")),Yes(w,"experimental")?L("arm.not_declared"):"");bool measured=Value(w,"best_step")!="";
-                string text=!measured?(Value(w,"state")=="slow"?String.Format(L(Number(w,"tries")==1?"way.slow_one":"way.slow"),Value(w,"tries")):Why(Value(w,"state")=="failed"?"failed":"no_room")):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Rates(w),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
-                if(Value(w,"way")=="localmaxxer"){
-                    var reference=tries.Where(r=>Yes(r,"ok") && (Value(r,"engine")=="llama" || Value(r,"engine")=="base") && Number(Part(r,"layout"),"experts_out")>0).OrderByDescending(r=>Number(r,"right")).ThenBy(r=>Number(r,"step")).FirstOrDefault();
-                    text+=Environment.NewLine+L("results.local_compare")+" · "+(reference==null?L("results.not_measured"):Rates(reference)+" · "+StepText(reference));
-                }
-                string badge=Joined(" · ",Value(w,"state")=="leader"?L("results.quickest"):"",Value(w,"arm")==used?L("results.in_use"):"");
-                lines.Add(Entry(name,text,badge,measured && !Yes(w,"session_only") && Value(w,"arm")!=used?B(L("btn.star"),delegate {starring=id;Star();},"Plain",null,L("btn.star")+", "+name):null));
+        var tries=every?allTries:allTries.Where(r=>SetupOf(r)==resultKind).ToList();
+        if(tries.Count>0){
+            var winner=tries.FirstOrDefault(r=>Yes(r,"ok"));Button use=null;
+            if(winner!=null){
+                bool used=Yes(winner,"star");var row=new DockPanel();var pic=SetupPicture(SetupOf(winner),new List<Data>{winner},84);pic.MaxWidth=190;pic.Margin=new Thickness(0,0,20,0);DockPanel.SetDock(pic,Dock.Left);row.Children.Add(pic);
+                var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
+                words.Children.Add(T(every?L("setup.winner"):String.Format(L("setup.winner_of"),SetupName(resultKind)),15,"Accent",true));
+                words.Children.Add(T(String.Format(L("setup.step"),Number(winner,"step").ToString("0.0",CultureInfo.CurrentCulture)),24,"Text",true));
+                words.Children.Add(T(Special(winner,true,false),15,"Text"));
+                words.Children.Add(T(Rates(winner)+(Yes(winner,"older")?" · "+L("setup.older"):""),14,"Soft"));
+                // Beside it the same place with nothing set. The gain is said only when both were measured with the same test.
+                var bare=tries.Where(r=>Yes(r,"ok") && (every?Yes(Part(r,"layout"),"stock"):Yes(Part(r,"layout"),"zero") || resultKind=="own")).OrderBy(r=>Value(r,"build")!=Value(winner,"build")).ThenBy(r=>Value(r,"way")!=Value(winner,"way")).FirstOrDefault();
+                if(bare==null)words.Children.Add(T(L("setup.plain_missing"),14,"Soft"));
+                else if(bare!=winner){double times=Number(bare,"step")/Math.Max(.01,Number(winner,"step"));string bareStep=Number(bare,"step").ToString("0.0",CultureInfo.CurrentCulture);
+                    words.Children.Add(T(times>=1.03 && !Yes(bare,"older") && !Yes(winner,"older")?String.Format(L("setup.plain_gain"),bareStep,times.ToString("0.0#")):String.Format(L("setup.plain"),bareStep)+(Yes(bare,"older")!=Yes(winner,"older")?" · "+L("setup.not_same"):""),14,"Soft"));}
+                if(used)words.Children.Add(T("★ "+L("results.in_use"),14,"Accent",true));
+                else if(!Yes(winner,"session_only")){string id=Value(winner,"id");var take=B(L("btn.star"),delegate {starring=id;Star();},"Primary","UseWinner");take.HorizontalAlignment=HorizontalAlignment.Left;take.Margin=new Thickness(0,10,0,0);take.IsEnabled=job==null;words.Children.Add(take);}
+                row.Children.Add(words);var card=Frame(row,"Page","Accent",18);card.BorderThickness=new Thickness(2);Put(card);
             }
-            if(advice!=null && adviceFor==model)foreach(var w in Rows(advice,"ways").Select(x=>Value(x,"way")).Where(x=>!ways.Any(y=>Value(y,"way")==x)))lines.Add(Entry(WayName(w),L("results.not_measured"),""));
-            Put(Group(lines));
+            // The winner stays first in the usual order. The person can also order by one number.
+            var sorted=resultSort=="best"?tries:tries.OrderBy(r=>!Yes(r,"ok")).ThenBy(r=>resultSort=="first_word"?(Number(r,resultSort)>0?Number(r,resultSort):9999):-Number(r,resultSort)).ToList();
+            Put(Labelled(String.Format(L(every?"setup.list_all":"setup.list"),tries.Count),Pick(new[]{"best","reading","writing","first_word"}.Select(k=>new KeyValuePair<string,string>(k,L("sort."+k))),resultSort,delegate(string v){if(v!=resultSort){resultSort=v;Draw();}})));
+            if(!sorted.Any(r=>Value(r,"id")==starring))starring=Value(sorted[0],"id");
+            var about=T("",14,"Soft");about.Margin=new Thickness(2,0,0,12);
+            Action show=delegate {
+                var r=sorted.First(x=>Value(x,"id")==starring);bool fine=Yes(r,"ok");
+                about.Text=!fine?Joined(" · ",Why(Value(r,"why")),Value(r,"error")==""?"":String.Format(L("eng.failure"),Value(r,"error"))):Joined(" · ",PlainBuild(Value(r,"build")),Special(r,true,false),Value(r,"quality")!=""?String.Format(L("configs.right_ten"),Value(r,"quality")):String.Format(L("configs.right"),Value(r,"right")),L("strain.memory")+": "+Memory(r),String.Format(L("configs.measured"),Math.Max(1,Number(r,"runs")),Value(r,"time")),Yes(r,"older")?L("setup.older"):"",Yes(r,"experimental")?L("arm.not_declared"):"",Yes(r,"session_only")?L("results.keep_session"):"");
+                if(use!=null)use.IsEnabled=fine && !Yes(r,"session_only") && !Yes(r,"star") && job==null;
+            };
+            bool builds=tries.Select(r=>Value(r,"build")).Distinct().Count()>1,place=every || tries.Select(r=>Value(r,"way")).Distinct().Count()>1;
+            var view=Sheet(new[]{"",L("col.config"),L("col.step_time"),L("col.reading"),L("col.writing")},new[]{.7,4.6,1.1,1.3,1.3},sorted.Select((r,i)=>new Line {Tag=r,Cells=new[]{Yes(r,"star")?"★ "+(i+1):(i+1).ToString(),Special(r,place,builds),Yes(r,"ok")?String.Format(L("report.seconds"),Number(r,"step").ToString("0.0",CultureInfo.CurrentCulture)):L("configs.no_time"),Rate(r,"reading"),Rate(r,"writing")}}),
+                delegate(Line l){starring=Value((Data)l.Tag,"id");show();},delegate(Line l){if(!Yes((Data)l.Tag,"session_only")){starring=Value((Data)l.Tag,"id");Star();}});
+            view.SelectedIndex=sorted.FindIndex(r=>Value(r,"id")==starring);AutomationProperties.SetName(view,L("page.configs_list"));
+            use=B(L("btn.star"),Star,"Primary");show();Put(about);Put(Boxed(view));Right(B(L("btn.next_tests"),delegate {Go("speed");}));Right(use);
+        }else Right(B(L("btn.next_tests"),delegate {Go("speed");},"Primary"));
+        ResultsMore();
+        Left(B(L("wizard.back"),delegate {Back("model");}));Left(B(L("btn.to_skills"),delegate {Go("skills");}));
+    }
+    // What is needed only now and then, folded away.
+    void ResultsMore(){
+        var more=new StackPanel {Margin=new Thickness(0,8,0,0)};
+        var ways=Rows(Own,"ways").Where(w=>Value(w,"way")!="ollama" && Value(w,"way")!="stock" && Value(w,"state")!="refused" && Value(w,"state")!="not_compatible").GroupBy(w=>Value(w,"way")).Select(x=>x.OrderByDescending(w=>Number(w,"tries")).First()).OrderBy(w=>Number(w,"tries")).ToList();
+        // Said only on a real gap: the smaller way has under three quarters of the tries of the bigger one, or fewer than 10.
+        if(ways.Count>1){
+            var least=ways[0];var most_=ways[ways.Count-1];double a=Number(least,"tries"),b=Number(most_,"tries");
+            if(b>a && (a<.75*b || a<10))more.Children.Add(Notice("info",L("results.unfair"),String.Format(L("results.unfair_help"),WayName(Value(most_,"way")),Value(most_,"tries"),WayName(Value(least,"way")),Value(least,"tries"))));
         }
-        if(local)Put(Buttons(B(L("seeds.export"),delegate {
+        if(local)more.Children.Add(Buttons(B(L("seeds.export"),delegate {
                 var d=new Microsoft.Win32.SaveFileDialog {Title=L("seeds.export"),FileName="Yak-speed-"+Short(model),DefaultExt=".json",AddExtension=true,OverwritePrompt=true,Filter=L("seeds.filter").Replace('¦','|')};
                 if(d.ShowDialog(window)!=true)return;SeedsFile("--export-seeds \""+d.FileName+"\"");
             },"Plain","SeedsExport"),B(L("seeds.import"),delegate {
                 var d=new Microsoft.Win32.OpenFileDialog {Title=L("seeds.import"),CheckFileExists=true,Filter=L("seeds.filter").Replace('¦','|')};
                 if(d.ShowDialog(window)!=true)return;SeedsFile("--import-seeds \""+d.FileName+"\"");
             },"Plain","SeedsImport")));
-        if(allTries.Count>0){
-            var kinds=new[]{"all","card","cards","card_ram","cards_ram","cpu"}.Where(k=>k=="all" || allTries.Any(r=>kindOf(r)==k)).ToList();
-            if(kinds.Count>2)Put(Labelled(L("filter.title"),Pick(kinds.Select(k=>new KeyValuePair<string,string>(k,L("filter."+k)+(k=="all"?"":" ("+allTries.Count(r=>kindOf(r)==k)+")"))),resultKind,delegate(string v){if(v!=resultKind){resultKind=v;Draw();}})));
-        }
-        if(tries.Count>0){
-            double right=tries.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"right")).DefaultIfEmpty(0).Max();
-            if(!tries.Any(r=>Value(r,"id")==starring))starring=Value(tries.FirstOrDefault(r=>Yes(r,"star")) ?? tries[0],"id");
-            var about=T("",15,"Text");about.Margin=new Thickness(2,0,0,12);Button use=null;
-            Action show=delegate {
-                var r=tries.First(x=>Value(x,"id")==starring);bool fine=Yes(r,"ok");
-                about.Text=!fine?Joined(" · ",Why(Value(r,"why")),Value(r,"error")==""?"":String.Format(L("eng.failure"),Value(r,"error"))):Joined(" · ",Motor(Value(Part(r,"layout"),"engine")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),String.Format(L("configs.right"),Value(r,"right")),L("strain.memory")+": "+Memory(r),String.Format(L("configs.measured"),Math.Max(1,Number(r,"runs")),Value(r,"time")));
-                if(Yes(r,"session_only"))about.Text+=" · "+L("results.keep_session");
-                if(use!=null)use.IsEnabled=fine && !Yes(r,"session_only") && !Yes(r,"star") && job==null;
-            };
-            var view=Sheet(new[]{L("configs.star"),L("col.config"),L("col.reading"),L("col.writing"),L("col.first_word")},new[]{.7,4.5,1.45,1.1,1.1},tries.Select(r=>new Line {Tag=r,Cells=new[]{Yes(r,"star")?"★":"",Joined(" · ",Yes(r,"experimental")?L("arm.not_declared"):"",PlainBuild(Value(r,"build")),Yes(Part(r,"layout"),"zero")?L("results.config_zero"):"",WayName(Value(r,"way")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),Configs.Motor(L,Part(r,"layout")),!Yes(r,"ok")?Why(Value(r,"why")):Yes(r,"old_check")?L("results.old_check"):Number(r,"right")<right?L("configs.wrong"):""),Rate(r,"reading"),Rate(r,"writing"),FirstWord(r)}}),
-                delegate(Line l){starring=Value((Data)l.Tag,"id");show();},delegate(Line l){if(!Yes((Data)l.Tag,"session_only")){starring=Value((Data)l.Tag,"id");Star();}});
-            view.SelectedIndex=tries.FindIndex(r=>Value(r,"id")==starring);AutomationProperties.SetName(view,L("page.configs_list"));
-            use=B(L("btn.star"),Star,"Primary");show();Put(Under(L("configs.chosen_row")));Put(about);Put(Boxed(view));Right(B(L("btn.next_tests"),delegate {Go("speed");}));Right(use);
-        }
-        Put(Under(L("configs.more")));Put(T(L("results.next_help"),15,"Soft"));
-        Put(Buttons(B(L("btn.next_tests"),delegate {Go("speed");},"Plain"),B(L("page.manual"),delegate {draft=null;Go("manual.cpu");}),B(L("page.engines"),delegate {Go("engines");})));
-        var p=Part(Own,"proof");Put(Group(new[]{Entry(L("say.active"),p==null?L("say.active_help"):ProofText(p),"",B(L("proof.go"),delegate {Verify("speed.results");},"Plain","CheckActive"))}));
-        Left(B(L("wizard.back"),delegate {Back("model");}));Left(B(L("btn.to_skills"),delegate {Go("skills");}));
+        more.Children.Add(Buttons(B(L("page.manual"),delegate {draft=null;Go("manual.cpu");}),B(L("page.engines"),delegate {Go("engines");})));
+        var p=Part(Own,"proof");more.Children.Add(Group(new[]{Entry(L("say.active"),p==null?L("say.active_help"):ProofText(p),"",B(L("proof.go"),delegate {Verify("speed.results");},"Plain","CheckActive"))}));
+        Put(new Expander {Header=T(L("setup.more"),15,"Text",true),Content=more,Margin=new Thickness(0,0,0,12)});
     }
     void Star(){
         bool done=false;var row=Rows(Own,"tries").FirstOrDefault(r=>Value(r,"id")==starring);if(!Yes(row,"ok") || Yes(row,"star") || job!=null)return;

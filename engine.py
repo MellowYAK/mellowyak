@@ -491,7 +491,7 @@ def remember(model,layout,result,setting="",source=""):
     import history
     return history.add(model,layout,result,setting,source)
 def tries(model):
-    """Every configuration that was measured with the cards of now. First those that answer rightly, and among them the quickest. The one with the star is loaded together with the model."""
+    """Every configuration that was measured with the cards of now. First those that pass the answer check, and among them the quickest. The one with the star is loaded together with the model."""
     import bench,history
     about=history.facts(model)
     kept=profiles(model);out={}
@@ -518,10 +518,7 @@ def tries(model):
         r["own"]=r["star"] and bool(kept.get("held") or (one.get("result") or {}).get("picked"))
     if not one and usual:
         batch=ollama_batch(model);(next((r for r in usual if r["layout"].get("batch")==batch),None) or usual[0])["star"]=True
-    def grade(r):
-        part=r["quality"]/10 if r.get("quality") is not None else (r.get("right") or 0)/2
-        return 0 if part>=.9 else 1 if part>=.7 else 2
-    return sorted(rows,key=lambda r:(not r.get("ok"),grade(r),r.get("step") or 9999))
+    return sorted(rows,key=lambda r:(not r.get("ok"),not bench.passed(r),r.get("step") or 9999))
 def tried():
     """The models on which something was measured with the cards of now."""
     return [m for m in read(TRIES) if any(r.get("ok") for r in tries(m))]

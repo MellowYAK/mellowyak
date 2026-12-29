@@ -90,6 +90,12 @@ def local_endpoint(kind):
         try:text=subprocess.run([exe,"service","status"],capture_output=True,text=True,timeout=10,creationflags=0x08000000).stdout
         except (OSError,subprocess.SubprocessError):return ""
         ports=[int(p) for p in re.findall(r"127\.0\.0\.1:(\d+)",text)]
+    if not ports:return ""
+    try:
+        import psutil
+        heard={c.laddr.port for c in psutil.net_connections("tcp") if c.status==psutil.CONN_LISTEN} # Windows waits two seconds for every port where nobody listens.
+        ports=[p for p in ports if p in heard]
+    except (psutil.Error,OSError):pass
     for port in ports:
         try:
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{port}/v1/models",timeout=2) as reply:

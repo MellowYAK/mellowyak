@@ -34,6 +34,19 @@ sealed class DeviceArt : Canvas {
         timer.Tick+=delegate {Frame();};
         Loaded+=delegate {timer.Start();};Unloaded+=delegate {timer.Stop();};
     }
+    // A still picture for a tile: at most three cards, one behind the other, with memory or a processor beside them. No names in it.
+    internal static FrameworkElement Picture(IEnumerable<Device> devices,bool memory,bool processor,Func<string,string> say){
+        var a=new DeviceArt(devices.Take(3),say);var sheet=new Canvas();double w=0,h=0;int n=a.parts.Count;
+        Action<Border,double,double,double,double> put=delegate(Border from,double x,double y,double wide,double high){
+            var root=(Canvas)from.Child;from.Child=null;foreach(var t in root.Children.OfType<TextBlock>())t.Visibility=Visibility.Collapsed;
+            At(root,x,y);sheet.Children.Add(root);w=Math.Max(w,x+wide);h=Math.Max(h,y+high);
+        };
+        for(int i=n-1;i>=0;i--)put(a.parts[i].Frame,i*70,(n-1-i)*44,a.parts[i].W+16,a.parts[i].H+20);
+        if(memory)put(a.ram,n>0?w+10:0,n>0?Math.Max(0,h-70):0,148,64);
+        if(processor)put(a.cpu,w>0?w+10:0,0,104,82);
+        sheet.Width=Math.Max(1,w);sheet.Height=Math.Max(1,h);sheet.IsHitTestVisible=false;
+        return new Viewbox {Child=sheet,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both};
+    }
     static Color Of(string v){
         switch((v??"").ToLowerInvariant()){
             case "nvidia":return Color.FromRgb(0x76,0xB9,0x00);

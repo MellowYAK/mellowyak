@@ -42,9 +42,13 @@ def expected(row):
     read=max(.1,row.get("reading") or 0);write=(row.get("wrote") or WROTE)/max(.1,row.get("writing") or 0)
     warm=(FRESH*max(1,row.get("again") or 1) if row.get("kept",True) else STABLE+FRESH)/read
     return round(step_of((STABLE+FRESH)/read+write,warm+write)+(row.get("look") or 0),2)
+def passed(row):
+    """Whether the answers were good enough. The larger check decides where there is one."""
+    return row["quality"]>=7 if row.get("quality") is not None else (row.get("right") or 0)>0
 def scaled(row,wrote=None):
     if row.get("bench")==VERSION or not row.get("ok") or not row.get("reading") or not row.get("writing"):return row
-    row=dict(row,older=True,wrote=wrote or WROTE,quality=row.get("quality") or None);row["step"]=row["score"]=expected(row);return row
+    row=dict(row,older=True,wrote=wrote or WROTE,quality=None if (wrote or WROTE)>WROTE else row.get("quality") or None); # The earlier questions cut a thinking model off, so their result says nothing.
+    row["step"]=row["score"]=expected(row);return row
 
 def one(answer,talk,system,number,done,size):
     """One request. Returns what it took: seconds to the first token, reading and writing speed, the share of the prompt that came from the cache."""
