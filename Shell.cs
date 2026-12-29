@@ -139,7 +139,7 @@ sealed partial class Calibration {
         foot=new Border {BorderThickness=new Thickness(0,1,0,0),Padding=new Thickness(36,14,26,14),MinHeight=82};foot.SetResourceReference(Border.BorderBrushProperty,"Line");DockPanel.SetDock(foot,Dock.Bottom);right.Children.Add(foot);
         var below=new StackPanel {VerticalAlignment=VerticalAlignment.Center};foot.Child=below;noteLine=T("",15,"Text",true);noteLine.Margin=new Thickness(0,0,10,10);AutomationProperties.SetAutomationId(noteLine,"StudioNote");AutomationProperties.SetLiveSetting(noteLine,AutomationLiveSetting.Assertive);below.Children.Add(noteLine);
         var acts=new DockPanel();below.Children.Add(acts);footLeft=new WrapPanel();footRight=new WrapPanel {HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(footLeft,Dock.Left);acts.Children.Add(footLeft);acts.Children.Add(footRight);
-        host=new Grid();right.Children.Add(host);longBody=new StackPanel {Margin=new Thickness(36,30,36,12)};scroller=new ScrollViewer {Content=longBody,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false};fullBody=new DockPanel {Margin=new Thickness(36,30,36,4)};host.Children.Add(scroller);host.Children.Add(fullBody);
+        host=new Grid();right.Children.Add(host);longBody=new StackPanel {Margin=new Thickness(36,30,36,12)};scroller=new ScrollViewer {Content=longBody,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false};scroller.PreviewMouseWheel+=Wheel;fullBody=new DockPanel {Margin=new Thickness(36,30,36,4)};host.Children.Add(scroller);host.Children.Add(fullBody);
         win.SizeChanged+=delegate {bool now=win.ActualWidth<840;if(now==narrow)return;narrow=now;sideFrame.Visibility=now?Visibility.Collapsed:Visibility.Visible;menuButton.Visibility=now?Visibility.Visible:Visibility.Collapsed;longBody.Margin=fullBody.Margin=new Thickness(now?20:36,now?16:30,now?20:36,12);foot.Padding=new Thickness(now?20:36,14,now?10:26,14);};
         clock=new DispatcherTimer {Interval=TimeSpan.FromSeconds(1)};clock.Tick+=delegate {if(tickJob!=null)tickJob();};StopKey(win);
     }
@@ -176,6 +176,15 @@ sealed partial class Calibration {
         if(to==page){Draw();return;}
         past.Add(new KeyValuePair<string,string>(page,KeyOf(Keyboard.FocusedElement)));if(past.Count>40)past.RemoveAt(0);note="";Turn(to);
         if(heading!=null && window.IsActive)heading.Focus();
+    }
+    // One notch of the wheel moves the page by a visible step, wherever the pointer stands. A list that scrolls by itself keeps its own wheel.
+    void Wheel(object s,MouseWheelEventArgs e){
+        if(filling)return;
+        for(var at=e.OriginalSource as DependencyObject;at!=null;at=at is Visual?VisualTreeHelper.GetParent(at):LogicalTreeHelper.GetParent(at)){
+            var view=at as ScrollViewer;if(view==null)continue;
+            if(view==scroller){scroller.ScrollToVerticalOffset(scroller.VerticalOffset-e.Delta);e.Handled=true;return;}
+            if(view.ScrollableHeight>0)return;
+        }
     }
     void Turn(string to){if(elsewhere)return;page=to;scroller.ScrollToTop();if(narrow)sideFrame.Visibility=Visibility.Collapsed;Draw();}
     // Back to where the person came from, with the focus on the button that led away.

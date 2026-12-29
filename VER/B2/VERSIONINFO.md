@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.766 Results of one place only, named cards, a wheel that moves
+2026-12-29. From alpha.765. Goal: the owner's remarks on the tiles, and what a check with a real mouse found. Tiles: equal size in one row. All tests shows its number instead of a drawing. Up to three cards are named, more are counted. The run that the engine places by itself is no longer a tile, it stands in the table of first runs. One place shows only its own tests. The comparison of places and engines is only under all tests. List: the first 12 tests, the rest on request. One button to use a result instead of two. A chosen tile has one frame after a mouse click, the keyboard ring stays for the keyboard. Found with the mouse and fixed: one notch of the wheel moved the pages by less than one row; a technical name stood in a row in place of words; the star broke into two lines; the speed page showed only dots while it loaded.
+
 ### Alpha.765 A first run without settings for every place
 2026-12-29. From alpha.764. Goal: the owner's rule that out of the box belongs to each place, not to the whole computer. Search: the first run of every way (one card, several cards, card with memory, processor) has no setting at all, only the engine, the model and the place. A first run from an earlier test is measured once more with the test of today before that way is tuned. The gain in the summary is against the first run in the same place. Results page: under all tests a table shows for each place its first run without settings, the best reached there and the improvement. Inside one place the winner stands beside the first run of that place. No improvement is written between two different tests.
 

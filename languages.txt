@@ -2465,6 +2465,7 @@ wizard.tip|Advice from the internet:|Совет из интернета:
 wizard.from_other|From another computer:|С другого компьютера:
 layout.keep|remembers its place every|запоминает место каждые
 layout.flash_on|quick attention on|быстрое внимание включено
+layout.flash_auto|quick attention left to the engine|быстрое внимание выбирает движок
 layout.flash_off|quick attention off|быстрое внимание выключено
 layout.way|every layer divided between the cards|каждый слой разделён между картами
 layout.share|Save as a file for others|Сохранить файл для других
@@ -3917,6 +3918,10 @@ page.results_short|Choose where the model ran. The winner is always at the top.|
 setup.title|Where the model runs|Где работает модель
 setup.all|All tests|Все проверки
 setup.cards|Several cards|Несколько карт
+setup.cards_many|{0} cards|Карт: {0}
+setup.ram_one|{0} + memory|{0} + память
+setup.show_all|Show all {0} tests|Показать все проверки: {0}
+speed.loading|Looking at this computer and at the tests so far. This takes a few seconds.|Смотрю на компьютер и на прежние проверки. Это займёт несколько секунд.
 setup.ram|Card + memory|Карта + память
 setup.cpu|Processor|Процессор
 setup.own|Placed by the engine|Размещает движок
@@ -4044,7 +4049,7 @@ budget.start_forever|Search until I stop it|Искать, пока я не ос�
 budget.checks|Check the best again (recommended)|Перепроверять лучший результат (рекомендуется)
 budget.checks_help|Under 20 new tries Yak uses stored results without repeat checks. Three opening checks are reserved for long searches. Checks aim for 5% of search time and do not count as tries.|Если новых попыток меньше 20, Як использует сохранённые результаты без повторных проверок. Три начальные проверки проводятся при долгом поиске. На проверки отводится около 5% времени, они не считаются попытками.
 results.start_point|Starting point|Исходный результат
-results.config_zero|Placed by the engine itself|Размещено самим движком
+results.config_zero|First run, no settings|Первый запуск, без настроек
 results.gain|Best recorded Yak step speed vs. starting point · {0}%|Скорость лучшего записанного шага Яка по сравнению с начальной · {0}%
 results.exhausted|Everything near the best result has been tried.|Все варианты вблизи лучшего результата проверены.
 configs.delete_arm|Delete this group|Удалить эту группу
