@@ -43,7 +43,8 @@ def axes(g,about,experimental):
             values=[[n,100-n] for n in range(5,100,5)] if len(devices)==2 else [[1]*len(devices),[max(1,d["free"]) for d in devices]]
         if k=="main_gpu":values=list(range(len(devices)))
         if k=="overrides":
-            if not devices or not about.get("experts"):continue
+            # Experts go to the computer memory only in a way that uses it; a card-only way keeps the model on its cards.
+            if not devices or not about.get("experts") or not partial:continue
             values=["blk\\.\\d+\\.ffn_.*_exps=CPU",f"blk\\.[0-3]\\.ffn_.*_exps={devices[0]['id']}"]
         if k in ("pack_v","keep"):continue
         if k=="pack" and not any(x in flags for x in ("-ctv","--cache-type-v")):continue

@@ -135,7 +135,7 @@ sealed class DeviceArt : Canvas {
     static void Pattern(Canvas root,Look k,double w,double h){
         var a=k.Accent;
         switch(k.Pattern){
-            case "stripes":for(int i=0;i<3;i++){var r=new Rectangle {Width=10,Height=h,Fill=new SolidColorBrush(Color.FromArgb(110,a.R,a.G,a.B)),RenderTransform=new SkewTransform(-25,0)};At(r,22+i*16,8);root.Children.Add(r);}break;
+            case "stripes":for(int i=0;i<3;i++){var r=new Rectangle {Width=10,Height=h,Fill=new SolidColorBrush(Color.FromArgb(110,a.R,a.G,a.B)),RenderTransform=new SkewTransform(-25,0)};At(r,22+h*.5+i*16,8);root.Children.Add(r);}break;
             case "xribs":foreach(var pts in new[]{new[]{0.0,0.0,1.0,1.0},new[]{0.0,1.0,1.0,0.0}}){var l=new System.Windows.Shapes.Line {X1=14+pts[0]*(w-8),Y1=10+pts[1]*(h-4),X2=14+pts[2]*(w-8),Y2=10+pts[3]*(h-4),StrokeThickness=6,Stroke=new SolidColorBrush(Color.FromArgb(150,0xD8,0xDC,0xE2))};root.Children.Add(l);}
                 {var bar=new Rectangle {Width=w*.3,Height=4,Fill=new SolidColorBrush(a)};At(bar,10+w*.35,8+h-6);root.Children.Add(bar);}break;
             case "frame":{var f=new Rectangle {Width=w-14,Height=h-12,RadiusX=9,RadiusY=9,Stroke=new SolidColorBrush(a),StrokeThickness=3};At(f,17,14);root.Children.Add(f);}break;
@@ -180,8 +180,8 @@ sealed class DeviceArt : Canvas {
         if(useRam){At(ram,x,14);x+=206;}
         if(useCpu){At(cpu,x,24);x+=140;}
         lens.Opacity=useRam?1:0;
-        At(sign,Math.Max(6,x-40),2);
-        Width=Math.Max(200,x);   // the page fits the drawing to its width
+        At(sign,x-30,70);   // the sign stands on its own to the right of the devices, never on a frame
+        Width=Math.Max(200,x+30);   // the page fits the drawing to its width
     }
     public void Show(IEnumerable<string> names,string way,string now){
         active=new HashSet<string>(names ?? new string[0]);phase=now ?? "";
@@ -228,9 +228,11 @@ sealed class DeviceArt : Canvas {
         }
         if(useRam && !still){double rx=Canvas.GetLeft(ram);Canvas.SetLeft(lens,rx+20+(Math.Sin(t*1.3)+1)*45);Canvas.SetTop(lens,40+Math.Cos(t*2)*8);}
         // moving marks over the sign: words rise while writing, air leaves the compute cards while they work
-        var first=parts.FirstOrDefault(g=>active.Contains(g.D.Name) && g.Frame.Visibility==Visibility.Visible);
+        // words leave the last device on the right (open space after it); air leaves a compute card through its end
+        var shown=parts.Where(g=>active.Contains(g.D.Name) && g.Frame.Visibility==Visibility.Visible).ToList();
+        var first=phase=="writing"?shown.LastOrDefault():shown.FirstOrDefault(g=>!g.D.Display && !g.D.Integrated);
         spawn+=.033;
-        if(first!=null && !still && (phase=="writing" || (Busy && parts.Any(g=>active.Contains(g.D.Name) && !g.D.Display)))){
+        if(first!=null && !still && (phase=="writing" || Busy)){
             if(spawn>.12 && flying.Count<18){
                 spawn=0;FrameworkElement mark;
                 if(phase=="writing"){var e=new Ellipse {Width=7,Height=7};e.SetResourceReference(Shape.FillProperty,"Accent");mark=e;}
@@ -240,7 +242,7 @@ sealed class DeviceArt : Canvas {
         }
         foreach(var m in flying.ToList()){
             var s=(double[])m.Tag;double age=t-s[0];if(age>1.4 || still){fx.Children.Remove(m);flying.Remove(m);continue;}
-            bool dot=m is Ellipse;At(m,s[1]+age*(dot?50:80),dot?s[2]-age*30+Math.Sin(age*7)*3:s[2]);m.Opacity=1-age/1.4;
+            bool dot=m is Ellipse;At(m,s[1]+age*(dot?20:22),dot?s[2]-age*45+Math.Sin(age*7)*3:s[2]);m.Opacity=1-age/1.4;
         }
         sign.Opacity=still?1:.7+.3*Math.Sin(t*4);
         if(phase=="cooling")sign.RenderTransform=new RotateTransform((t*40)%360,20,18);else sign.RenderTransform=null;

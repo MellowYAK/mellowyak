@@ -710,7 +710,9 @@ sealed partial class Calibration {
         // One row per way: the engine that tried it most stands for it, so a refused try of another engine does not count as the way.
         var measuredWays=ways.Where(w=>w.ContainsKey("way") && Value(w,"way")!="ollama" && chosenWays.Contains(Value(w,"way")) && Value(w,"state")!="refused" && Value(w,"state")!="not_compatible")
             .GroupBy(w=>Value(w,"way")).Select(x=>x.OrderByDescending(w=>Number(w,"tries")).First()).ToList();
-        if(measuredWays.Count>1 && measuredWays.Max(w=>Number(w,"tries"))>measuredWays.Min(w=>Number(w,"tries"))){
+        // Warn only on a real gap: the smaller way has under three quarters of the tries of the bigger one, or fewer than 10.
+        double mostTries=measuredWays.Count>1?measuredWays.Max(w=>Number(w,"tries")):0,leastTries=measuredWays.Count>1?measuredWays.Min(w=>Number(w,"tries")):0;
+        if(measuredWays.Count>1 && mostTries>leastTries && (leastTries<0.75*mostTries || leastTries<10)){
             var most_=measuredWays.OrderByDescending(w=>Number(w,"tries")).First();var least_=measuredWays.OrderBy(w=>Number(w,"tries")).First();
             Put(Notice("warn",L("results.unfair"),String.Format(L("results.unfair_help"),WayName(Value(most_,"way")),Value(most_,"tries"),WayName(Value(least_,"way")),Value(least_,"tries"))));
         }

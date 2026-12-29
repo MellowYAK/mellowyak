@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.758 Card-only ways stay on cards; drawing and warning fixes
+2026-12-29. From alpha.757. Physical run on alpha.757: 10 new tries on Only on Tesla P40, then 10 on the split, in strict order; 20 new configurations, 75 known, no repeat. Found and fixed: (1) the optimizer could offer the experts-to-computer-memory placement in a card-only way (seen once in an earlier run); it is now offered only in ways that use computer memory. (2) The not measured equally warning appeared for 37 against 33 tries; it now warns only when the smaller way has under three quarters of the bigger one or fewer than 10. (3) Drawing: the phase sign stood on a frame corner, now beside the devices; air from a compute card crossed into the next card frame, now stays in the gap; words rise from the last device; cooler stripes leaked out of the cooler.
+
 ### Alpha.757 Memory box fits its text
 2026-12-29. From alpha.756. Screen check: the explanation in the Memory and processor box ran past its frame; the box is wider and taller now.
 
