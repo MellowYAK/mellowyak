@@ -192,9 +192,27 @@ def export(model,target):
     Path(target).write_text(json.dumps(out,indent=1,ensure_ascii=False),encoding="utf-8")
     return len(out["rows"])
 
+def export_test(model,key,target):
+    """One measured test, whole, so that it can come back later as it was. For this computer or another one of the same person."""
+    row=next((r for r in load().get(model,[]) if key in (r.get("key"),engine.short(r["layout"]))),None)
+    if not row:return 0
+    Path(target).write_text(json.dumps(dict(kind="yak-speed-test",version=1,name=model,rows=[row]),indent=1,ensure_ascii=False),encoding="utf-8");return 1
+def take_tests(model,data):
+    """A saved test comes back as a measured one, but only for the same model file. A test that is already there stays."""
+    about=facts(model)
+    if not about:raise ValueError("no model")
+    store=load();mine=store.setdefault(model,[]);there={r.get("key") for r in mine};count=0
+    for r in data.get("rows",[])[:200]:
+        if not isinstance(r,dict) or not isinstance(r.get("layout"),dict) or not isinstance(r.get("samples"),list) or not isinstance(r.get("step"),(int,float)):raise ValueError("not a test")
+        if r.get("model_id")!=fields(about,r["layout"])["model_id"]:raise ValueError("another model")
+        if r["key"] in there:continue
+        mine.append(r);there.add(r["key"]);count+=1
+    if count:engine.write(engine.TRIES,store)
+    return count
 def take(model,source):
     """Read a shared file. Its rows only seed future searches; they are never counted as tries measured here."""
     data=json.loads(Path(source).read_text(encoding="utf-8"))
+    if data.get("kind")=="yak-speed-test":return take_tests(model,data)
     if data.get("kind")!="yak-speed-seeds" or not isinstance(data.get("rows"),list):raise ValueError("not a seeds file")
     keep=[dict({k:r[k] for k in PLAIN if k in r and isinstance(r[k],(int,float,str))},build=str(r.get("build",""))[:40],layout={k:v for k,v in r.get("layout",{}).items() if isinstance(v,(int,float,str,bool,list))}) for r in data["rows"][:50] if isinstance(r,dict) and isinstance(r.get("layout"),dict)]
     store=engine.read(SHARED);store[model]=keep;engine.write(SHARED,store)

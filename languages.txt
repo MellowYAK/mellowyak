@@ -4267,3 +4267,124 @@ run.out_of_box|Out of the box, no settings|Без всяких настроек
 run.out_of_box_help|The engine as installed, nothing changed|Движок как после установки, ничего не изменено
 run.times_plain|{0}× faster than out of the box|в {0} раза быстрее, чем без настройки
 explain.numbers|Reading: how fast Yak takes in your screen and request. Writing: how fast it writes its answer. For both, higher is better. Yak step: the time of one whole step; lower is better, and it decides the order.|Чтение: как быстро Як воспринимает экран и запрос. Письмо: как быстро он пишет ответ. Для обоих больше — лучше. Шаг Яка: время одного шага целиком; меньше — лучше, и именно оно определяет порядок.
+improve.go|Make it faster|Сделать быстрее
+improve.start|Start improving|Начать улучшение
+improve.go_help|Yak keeps your best result as the base and changes one setting at a time. What helps stays.|Як берёт лучший результат за основу и меняет по одной настройке. Что помогло, остаётся.
+improve.title|One setting at a time|По одной настройке за раз
+improve.how|Yak changes only this setting and measures one step of work with each value. A gain counts only when a second measurement confirms it. You can stop at any time; everything found is kept.|Як меняет только эту настройку и измеряет один шаг работы с каждым значением. Выигрыш засчитывается, только если его подтвердит второе измерение. Остановить можно в любой момент, всё найденное сохранится.
+improve.first|First Yak measures the base|Сначала Як измеряет основу
+improve.at|Setting {0} of {1} · {2}|Настройка {0} из {1} · {2}
+improve.testing|Testing now|Проверяется
+improve.again|Better. Measuring once more to be sure|Лучше. Измеряем ещё раз для уверенности
+improve.helped|{0}% faster, kept|Быстрее на {0}%, оставлено
+improve.same|No real gain, left as it was|Заметного выигрыша нет, оставлено как было
+improve.stopped|Stopped here|Остановлено здесь
+improve.nothing|Nothing to try here|Здесь нечего пробовать
+improve.base|now|сейчас
+improve.best|best|лучшее
+improve.now|testing|проверка
+improve.round|Another round around the new best|Ещё один круг вокруг нового лучшего
+improve.next|Still to come: {0}|Дальше: {0}
+improve.next_more|Still to come: {0} and {1} more|Дальше: {0} и ещё {1}
+improve.sum|Settings that helped: {0}. One step went from {1} s to {2} s.|Помогло настроек: {0}. Один шаг: было {1} с, стало {2} с.
+improve.none|No single setting made it faster. This result is already very good for this place.|Ни одна настройка не ускорила работу. Для этого места результат уже очень хороший.
+why.title|Why this result?|Почему такой результат?
+why.cards_read|Splitting wins here because of reading. The text is read in portions: while one card works on a portion, the other already works on the next, like a production line. Reading went from {0} on {4} alone to {1}. Writing does not gain this way ({2} alone, {3} split), because every word passes through the cards one after the other. A Yak step has much to read, so the split is faster in total.|Разделение выигрывает здесь за счёт чтения. Текст читается порциями: пока одна карта обрабатывает порцию, другая уже берёт следующую, как на конвейере. Чтение выросло с {0} на одной {4} до {1}. Запись так не ускоряется ({2} на одной, {3} вместе), потому что каждое слово проходит через карты по очереди. В шаге Яка много чтения, поэтому в сумме быстрее вместе.
+why.cards_write|Splitting wins here because of writing: {2} on {4} alone, {3} split. A larger part of the model now lies on the card with the quicker memory. Reading: {0} alone, {1} split.|Разделение выигрывает здесь за счёт записи: {2} на одной {4}, {3} вместе. Большая часть модели теперь лежит на карте с более быстрой памятью. Чтение: {0} на одной, {1} вместе.
+why.cards_both|Together the cards need a little less time for a step than {4} alone. Reading: {0} alone, {1} split. Writing: {2} alone, {3} split.|Вместе карты тратят на шаг немного меньше времени, чем одна {4}. Чтение: {0} на одной, {1} вместе. Запись: {2} на одной, {3} вместе.
+why.cards_same|Splitting makes hardly any difference here. Reading: {0} on {4} alone, {1} split. Writing: {2} alone, {3} split. One card is simpler and leaves the other one free.|Разделение здесь почти ничего не меняет. Чтение: {0} на одной {4}, {1} вместе. Запись: {2} на одной, {3} вместе. Одна карта проще и оставляет другую свободной.
+why.cards_slower|Splitting is slower here than {4} alone. Every word passes through all the cards one after the other, and the slower one holds the others back. Reading: {0} alone, {1} split. Writing: {2} alone, {3} split.|Разделение здесь медленнее, чем одна {4}. Каждое слово проходит через все карты по очереди, и более медленная задерживает остальные. Чтение: {0} на одной, {1} вместе. Запись: {2} на одной, {3} вместе.
+why.cards_alone_unknown|The model is divided between the cards. No single card was measured with this model yet, so nobody can say here whether the split helps. Test one card as well to compare.|Модель разделена между картами. Ни одна карта отдельно с этой моделью ещё не измерена, поэтому нельзя сказать, помогает ли разделение. Для сравнения проверьте и одну карту.
+why.card|The whole model fits on one card, so nothing has to travel between devices. Reading depends on how fast the card calculates, writing on how fast its memory is.|Вся модель помещается на одной карте, поэтому ничего не нужно передавать между устройствами. Чтение зависит от скорости вычислений карты, запись — от скорости её памяти.
+why.card_better|One card alone needs {0} s for a step, the cards together {1} s. Every word would have to pass through all the cards one after the other, and here that costs more than it brings.|Одной карте нужно на шаг {0} с, картам вместе — {1} с. Каждое слово проходило бы через все карты по очереди, и здесь это отнимает больше, чем даёт.
+why.memory|A part of the model lies in the computer memory, because the card does not hold all of it or because this place was chosen. That memory is much slower than the memory of a card, so it sets the pace. The more fits on the card, the faster it gets.|Часть модели лежит в памяти компьютера, потому что карта не вмещает её целиком или потому что выбрано это место. Эта память намного медленнее памяти карты, поэтому темп задаёт она. Чем больше помещается на карту, тем быстрее.
+why.cpu|The processor does everything here. Writing depends on how fast the computer memory is, reading on how many cores work at once. A smaller model helps most.|Здесь всё делает процессор. Запись зависит от скорости памяти компьютера, чтение — от числа ядер, работающих одновременно. Больше всего помогает модель поменьше.
+tests.save|Save this test to a file|Сохранить этот тест в файл
+tests.load|Bring back a saved test|Вернуть сохранённый тест
+tests.exported|The test is saved. Bring it back at any time with "Bring back a saved test".|Тест сохранён. Его можно вернуть в любое время кнопкой «Вернуть сохранённый тест».
+tests.imported|Tests brought back: {0}. They stand in the list as they were measured.|Возвращено тестов: {0}. Они стоят в списке так, как были измерены.
+knob.untouched|not set|не задано
+knob.mix|Mix {0}|Набор {0}
+knob.other|Fine setting: {0}|Тонкая настройка: {0}
+knob.other_help|A setting of this engine that Yak knows only by its technical name. Yak tries it because it can change the speed.|Настройка движка, известная Яку только по техническому имени. Як пробует её, потому что она может изменить скорость.
+knob.together|Settings together|Настройки вместе
+knob.together_help|Small gains that were too small alone can count when they are joined. Yak also tries to free some memory and use it for a larger part of the model.|Выигрыши, слишком малые по отдельности, вместе могут быть заметны. Як также пробует освободить память и отдать её под большую часть модели.
+knob.split|Share of each card|Доля каждой карты
+knob.split_help|How much of the model lies on each card. A quicker card should carry more, as far as its memory allows.|Какая часть модели лежит на каждой карте. Более быстрая карта должна нести больше, насколько хватает её памяти.
+knob.layers|Part of the model on the card|Часть модели на карте
+knob.layers_help|The model is made of layers. Each layer on the card instead of the computer memory saves time, until the card is full.|Модель состоит из слоёв. Каждый слой на карте вместо памяти компьютера экономит время, пока карта не заполнится.
+knob.experts_out|Expert parts kept in memory|Части-эксперты в памяти компьютера
+knob.experts_out_help|This model uses only a few of its expert parts for each word. The fewer of them wait in the slow computer memory, the faster it gets, as long as the card has room.|Эта модель для каждого слова использует лишь немногие части-эксперты. Чем меньше их ждёт в медленной памяти компьютера, тем быстрее, пока на карте есть место.
+knob.cards|Order of the cards|Порядок карт
+knob.cards_help|Which card gets the beginning of the model. The first one has a little extra work.|Какая карта получает начало модели. У первой немного больше работы.
+knob.batch|Portion of text read at once|Порция текста за один раз
+knob.batch_help|Yak reads the screen in portions. Larger portions use the card better, but need more memory.|Як читает экран порциями. Большие порции лучше загружают карту, но требуют больше памяти.
+knob.logical_batch|Text prepared ahead|Текст, готовый заранее
+knob.logical_batch_help|How much text the engine lines up before it cuts it into portions. With several cards it keeps all of them busy.|Сколько текста движок готовит, прежде чем делить на порции. При нескольких картах это не даёт им простаивать.
+knob.guess|Guessing repeated text|Угадывание повторов
+knob.guess_help|The engine guesses the next words from text it has already seen, and the model only checks them. When the guess is right, several words come at once.|Движок угадывает следующие слова по уже виденному тексту, а модель их только проверяет. Если угадал, сразу появляется несколько слов.
+knob.ahead|Words guessed at once|Слов угадывается сразу
+knob.ahead_help|More words bring more when the guess is right, and cost more when it is wrong.|Больше слов — больше выигрыш, если угадано верно, и больше потеря, если нет.
+knob.draft_min|Shortest guess|Самая короткая догадка
+knob.draft_min_help|Shorter guesses than this are not even tried, because checking them costs more than it brings.|Более короткие догадки не пробуются: их проверка стоит больше, чем даёт.
+knob.draft_p|How sure a guess must be|Насколько уверенной должна быть догадка
+knob.draft_p_help|A higher value means fewer guesses, but more of them are right.|Чем выше значение, тем меньше догадок, но тем чаще они верны.
+knob.pack|How the conversation is stored|Как хранится разговор
+knob.pack_help|A packed conversation needs less memory. That can make room for more of the model on a card, but packing costs a little time.|Сжатый разговор занимает меньше памяти. На карте может поместиться больше модели, но сжатие отнимает немного времени.
+knob.flash|Quick attention|Быстрое внимание
+knob.flash_help|A shorter way to calculate how words belong together. Most cards are faster with it, some old ones are not.|Более короткий расчёт связи слов. Большинство карт с ним быстрее, некоторые старые — нет.
+knob.ffn|Size of a calculation piece|Размер куска расчёта
+knob.ffn_help|Large calculations can be cut into pieces. It saves memory, and on some cards also time.|Большие расчёты можно делить на куски. Это экономит память, а на некоторых картах и время.
+knob.threads|Processor cores for writing|Ядра процессора для записи
+knob.threads_help|How many processor cores work while the model writes. Too many get in the way of each other.|Сколько ядер процессора работает, пока модель пишет. Лишние мешают друг другу.
+knob.threads_batch|Processor cores for reading|Ядра процессора для чтения
+knob.threads_batch_help|How many processor cores work while the model reads. Reading usually likes more cores than writing.|Сколько ядер процессора работает, пока модель читает. Чтению обычно нужно больше ядер, чем записи.
+knob.offload|Send single calculations to the card|Отдавать отдельные расчёты карте
+knob.offload_help|Parts in the computer memory can be sent to the card just for reading. It pays when the connection to the card is quick.|Части из памяти компьютера можно на время чтения отправлять карте. Это выгодно, если связь с картой быстрая.
+knob.cache|Card memory for busy expert parts|Память карты для частых экспертов
+knob.cache_help|Expert parts that are needed often are kept on the card, so that they do not travel every time.|Части-эксперты, которые нужны часто, остаются на карте и не пересылаются каждый раз.
+knob.cpu_share|Share of the processor|Доля процессора
+knob.cpu_share_help|How much of the work with expert parts the processor does itself instead of sending it to the card.|Какую часть работы с экспертами процессор делает сам, не отправляя её карте.
+knob.way|How the cards divide the work|Как карты делят работу
+knob.way_help|Either each card gets its own part of the model, or all cards calculate every part together. Together needs a very quick connection between them.|Либо у каждой карты своя часть модели, либо все карты считают каждую часть вместе. Для второго нужна очень быстрая связь между ними.
+knob.main_gpu|Leading card|Главная карта
+knob.main_gpu_help|One card collects the results of the others. Yak tries which one does it best.|Одна карта собирает результаты остальных. Як проверяет, какая справляется лучше.
+knob.prio|Priority in Windows|Приоритет в Windows
+knob.prio_help|A higher priority lets the engine go before other programs, so that they hold it up less.|С более высоким приоритетом движок идёт впереди других программ, и они меньше его задерживают.
+knob.poll|How eagerly the processor waits|Как процессор ждёт
+knob.poll_help|The processor can keep looking for new work or rest in between. Looking reacts faster but uses more power.|Процессор может всё время проверять новую работу или отдыхать. Проверка быстрее, но тратит больше энергии.
+knob.reuse|Reading less again|Меньше читать повторно
+knob.reuse_help|When only a part of the text changed, the engine can keep the unchanged pieces instead of reading them again.|Если изменилась только часть текста, движок может оставить неизменные куски и не читать их снова.
+knob.load_mode|How the model is loaded|Как загружается модель
+knob.load_mode_help|Whether the model is read into memory at once or piece by piece. It mostly changes the start, sometimes also the work.|Читается ли модель в память сразу или по частям. Обычно влияет на запуск, иногда и на работу.
+knob.host|Shared memory for transfers|Общая память для передачи
+knob.host_help|A special piece of computer memory from which cards read faster.|Особая часть памяти компьютера, из которой карты читают быстрее.
+knob.repack|Rearranged for the processor|Перестановка для процессора
+knob.repack_help|The model is put into an order that suits this processor. It helps where the processor calculates.|Модель переставляется в порядок, удобный этому процессору. Помогает там, где считает процессор.
+knob.swa|Keeping the whole recent text|Хранить весь недавний текст
+knob.swa_help|The engine keeps more of what it read, so that less has to be read again. It needs more memory.|Движок хранит больше прочитанного, чтобы меньше читать заново. Нужно больше памяти.
+knob.GGML_CUDA_DISABLE_GRAPHS|Prepared work lists of the card driver|Готовые списки работ драйвера
+knob.GGML_CUDA_DISABLE_GRAPHS_help|The driver can prepare a list of work and repeat it. On some cards it is faster without.|Драйвер может подготовить список работ и повторять его. На некоторых картах без этого быстрее.
+knob.CUDA_SCALE_LAUNCH_QUEUES|Longer queue for the cards|Более длинная очередь для карт
+knob.CUDA_SCALE_LAUNCH_QUEUES_help|With several cards more work can wait in line, so that no card runs dry.|При нескольких картах больше работы может стоять в очереди, и ни одна карта не простаивает.
+knob.GGML_OP_OFFLOAD_MIN_BATCH|From when the card helps with reading|Когда карта помогает читать
+knob.GGML_OP_OFFLOAD_MIN_BATCH_help|How much text there must be before it pays to send parts from the computer memory to the card.|Сколько текста должно быть, чтобы стоило отправлять части из памяти компьютера на карту.
+knob.value_on|on|вкл.
+knob.value_off|off|выкл.
+knob.value_auto|automatic|авто
+knob.value_none|none|нет
+knob.value_layer|by parts|по частям
+knob.value_row|together, simple|вместе, просто
+knob.value_tensor|together, full|вместе, полностью
+knob.value_f16|full, 16 bit|полный, 16 бит
+knob.value_bf16|full, other form|полный, другой вид
+knob.value_q8_0|packed, 8 bit|сжатый, 8 бит
+knob.value_q4_0|packed, 4 bit|сжатый, 4 бита
+knob.value_ngram_simple|simple|простое
+knob.value_ngram_mod|with long memory|с долгой памятью
+knob.value_ngram_map_k|with a table|с таблицей
+knob.value_ngram_cache|with a cache|с кэшем
+knob.value_mmap|piece by piece|по частям
+knob.value_mlock|locked in memory|закреплена в памяти
+knob.value_mmap_mlock|piece by piece, locked|по частям, закреплена
+knob.value_dio|straight from the drive|прямо с диска

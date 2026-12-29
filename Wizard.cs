@@ -290,6 +290,11 @@ sealed partial class Calibration {
     }
     void SpeedPage(){
         Top(L("page.speed"),local?String.Format(L("say.on_pc"),Short(model)):Short(model));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
+        var known=local?Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"ok") && Value(r,"way")!="ollama" && Value(r,"way")!="stock"):null;
+        if(known!=null){
+            string id=Value(known,"id");var st=new StackPanel();st.Children.Add(T(L("improve.go"),18,"Accent",true,4));st.Children.Add(T(L("improve.go_help"),15,"Text",false,4));st.Children.Add(T(String.Format(L("setup.step"),Number(known,"step").ToString("0.0",CultureInfo.CurrentCulture))+" · "+Rates(known),14,"Soft",false,10));
+            var go=B(L("improve.start"),delegate {StartImprove(id);},"Primary","ImproveBest");go.HorizontalAlignment=HorizontalAlignment.Left;go.IsEnabled=job==null;st.Children.Add(go);Put(Frame(st,"Page","Accent",16));
+        }
         Advise();ReadArms();Action back=delegate {Back("model");};
         if(advice==null || armsFor!=model){Put(T(L("speed.loading"),16,"Soft"));Left(B(L("wizard.back"),back));return;}
         var cards=Rows(advice,"cards");var cpu=Part(advice,"cpu");string gb=(Number(advice,"ram_total_mb")/1024).ToString("0",CultureInfo.CurrentCulture);
@@ -551,7 +556,8 @@ sealed partial class Calibration {
     void SeedsFile(string what){
         Data got=null;
         Ask("models.py",what+" --of \""+model+"\"",true,delegate(Data d){if(Value(d,"event")=="seeds")got=d;},delegate {
-            Say(!Yes(got,"ok")?L("seeds.failed"):String.Format(L(Value(got,"way")=="export"?"seeds.exported":"seeds.imported"),Value(got,"count")));
+            Say(!Yes(got,"ok")?L("seeds.failed"):String.Format(L((Yes(got,"test")?"tests.":"seeds.")+(Value(got,"way")=="export"?"exported":"imported")),Value(got,"count")));
+            if(Yes(got,"test") && Value(got,"way")=="import")Refresh();
         });
     }
     string WayName(string way){return Configs.WayName(L,way,id=>CardName(advice ?? pc,id));}
@@ -582,11 +588,16 @@ sealed partial class Calibration {
             how+=" --battery";
         }
         if(!recheck)how+=" --no-checks";
+        StartSpeed(how+(webTips?" --web":""),fresh,false);
+    }
+    void StartSpeed(string how,int fresh,bool climbing){
+        climb=climbing?new List<Data>():null;climbPlan=null;climbOpen.Clear();
         string workerError="";Data end=null;speed=null;speedPlan=livePhase=liveChange=liveEta=liveStart=liveBest=null;wayNow.Clear();liveRevision=0;
         var history=Rows(Own,"tries").Where(r=>Yes(r,"ok")).ToList();
         liveStart=history.FirstOrDefault(r=>Yes(r,"star"));
         liveBest=history.FirstOrDefault(); // The list comes with the best first (bench.order). No second rule here.
-        Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Total=fresh},"models.py","--speed \""+model+"\""+how+(webTips?" --web":""),delegate(Data r){
+        Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Total=fresh},"models.py","--speed \""+model+"\""+how,delegate(Data r){
+                if(ClimbEvent(r))liveRevision++;
                 string kind=Value(r,"event");if(kind=="speed_end")end=r;
                 if(kind=="speed_error")workerError=String.Format(L("run.worker_error"),Value(r,"location"),Value(r,"error"));
                 if(kind=="speed_plan"){speedPlan=r;if(job!=null)job.Total=(int)Number(r,"most");}
@@ -633,6 +644,7 @@ sealed partial class Calibration {
         Put(Frame(box,"Page","Line",16));
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
         var start=new Border();var best=new Border();var reason=T("",15,"Soft",false,8);pair.Children.Add(start);pair.Children.Add(best);Put(pair);
+        var ladder=new StackPanel();if(climb!=null){Put(Under(L("improve.title")));Put(T(L("improve.how"),15,"Soft",false,8));Put(Frame(ladder,"Page","Line",14));}
         Put(T(L("explain.numbers"),13,"Soft",false,8));   // one quiet line: what reading, writing and the step time mean
         var inside=new StackPanel();
         inside.Children.Add(reason);inside.Children.Add(change);
@@ -659,6 +671,7 @@ sealed partial class Calibration {
                 Yes(p,"check")?(shownNumber>0?String.Format(L("run.check_after"),shownNumber,shownOf):""):
                 shownNumber>0?(shownOf>0?NewTryText(shownNumber,shownOf,group):String.Format(L("run.try_number"),shownNumber)):"",
                 Number(p,"overall")>0 && Number(p,"total")>0 && order.Count>1?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
+            if(climb!=null)counts.Text=ClimbCount();
             if(name=="busy")action+=" · "+String.Format(L("run.load_reason"),Value(p,"cpu"),Value(p,"gpu"));
             if(name=="idle")action+=" · "+String.Format(L("run.input_reason"),Value(p,"input_age"));
             {var cur=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==Value(p,"arm"));
@@ -674,7 +687,7 @@ sealed partial class Calibration {
                 said=action;announced=liveBest;ShowStrip();
             }
             if(revision==liveRevision)return;
-            revision=liveRevision;
+            revision=liveRevision;if(climb!=null)ShowClimb(ladder,true);
             double score=Number(liveBest,"step"),ratio=score>0?Number(liveStart,"step")/score:0;
             string startArm=Value(liveStart,"arm"),startWay=startArm.Contains("|")?startArm.Substring(startArm.LastIndexOf('|')+1):"";
             start.Child=StepBox(L("run.before_search"),Number(liveStart,"step"),Joined("\n",startWay==""?"":WayName(startWay),Rates(liveStart)),false);
@@ -815,7 +828,7 @@ sealed partial class Calibration {
         bool every=resultKind=="all";
         if(every && speed!=null && Value(speed,"model")==model && Part(speed,"after")!=null){
             if(Yes(speed,"empty"))Put(T(L("say.everything_tried"),16,"Text",true));
-            if(Part(speed,"start_point")!=null)SpeedReport();
+            if(Part(speed,"start_point")!=null)SpeedReport();ClimbReport();
             string pages=Yes(speed,"online_read") && Number(speed,"pages")>0?" "+String.Format(L("configs.pages"),Value(speed,"pages")):"";string counted=String.Format(L("configs.counted"),Value(speed,"tried"),Value(speed,"known"))+pages;
             Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("results.keep_"+(Value(speed,"keep_reason")==""?"none":Value(speed,"keep_reason"))),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));
         }
@@ -840,7 +853,9 @@ sealed partial class Calibration {
                 else if(bare!=winner)words.Children.Add(T(String.Format(L("setup.plain"),StepOf(bare))+" · "+Gained(bare,winner),15,"Text",true));
                 if(used)words.Children.Add(T("★ "+L("results.in_use"),14,"Accent",true));
                 else if(!Yes(winner,"session_only")){string id=Value(winner,"id");var take=B(L("btn.star"),delegate {starring=id;Star();},"Primary","UseWinner");take.HorizontalAlignment=HorizontalAlignment.Left;take.Margin=new Thickness(0,10,0,0);take.IsEnabled=job==null;words.Children.Add(take);}
+                if(local && Value(winner,"way")!="ollama" && Value(winner,"way")!="stock"){string id=Value(winner,"id");var more=B(L("improve.go"),delegate {StartImprove(id);},"Plain","ImproveWinner");more.HorizontalAlignment=HorizontalAlignment.Left;more.Margin=new Thickness(0,10,0,6);more.IsEnabled=job==null;words.Children.Add(more);words.Children.Add(T(L("improve.go_help"),13,"Soft"));}
                 row.Children.Add(words);var card=Frame(row,"Page","Accent",18);card.BorderThickness=new Thickness(2);Put(card);
+                string reason=WhyPlace(winner,every);if(reason!="")Put(Notice("info",L("why.title"),reason));
             }
             // Every place has a first run of its own, with nothing set. Beside it the best that was reached there.
             var places=tries.Where(r=>Yes(r,"ok")).GroupBy(r=>Value(r,"way")).Select(g=>g.First()).ToList();
@@ -882,6 +897,7 @@ sealed partial class Calibration {
             var least=ways[0];var most_=ways[ways.Count-1];double a=Number(least,"tries"),b=Number(most_,"tries");
             if(b>a && (a<.75*b || a<10))more.Children.Add(Notice("info",L("results.unfair"),String.Format(L("results.unfair_help"),WayName(Value(most_,"way")),Value(most_,"tries"),WayName(Value(least,"way")),Value(least,"tries"))));
         }
+        if(local)more.Children.Add(Buttons(B(L("tests.save"),delegate {TestFile(true);},"Plain","TestSave"),B(L("tests.load"),delegate {TestFile(false);},"Plain","TestLoad")));
         if(local)more.Children.Add(Buttons(B(L("seeds.export"),delegate {
                 var d=new Microsoft.Win32.SaveFileDialog {Title=L("seeds.export"),FileName="Yak-speed-"+Short(model),DefaultExt=".json",AddExtension=true,OverwritePrompt=true,Filter=L("seeds.filter").Replace('¦','|')};
                 if(d.ShowDialog(window)!=true)return;SeedsFile("--export-seeds \""+d.FileName+"\"");

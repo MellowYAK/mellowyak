@@ -16,7 +16,7 @@ One JSON line for each event on stdout. "stop" on stdin ends it. Nothing is dele
 import argparse,itertools,json,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-import bench,ceiling,contest,custom,engine,health,engines,exam,studio,tuner,history
+import bench,improve,ceiling,contest,custom,engine,health,engines,exam,studio,tuner,history
 import hardware as devices
 import planner,catalogue,optimizer,adapters
 HOME=exam.HOME;stopping=exam.stopping
@@ -81,7 +81,7 @@ def known_of(name):
     active=(engine.chosen(name) or {}).get("layout",{}).get("engine","llama" if about.get("own") else "")
     if about.get("only_ollama") or (not about.get("own") and not engine.program()):active="ollama"
     counts=ways_of([r for r in rows if r["layout"].get("engine","")==active])
-    return dict(settings=stored(name),layout=engine.profiles(name),tries=rows,ways=ways_of(rows),budget_ways=counts,shared=engine.read(tuner.SHARED).get(name,[]),sight=engine.read(SEEN).get(name))
+    return dict(settings=stored(name),layout=engine.profiles(name),tries=rows,ways=ways_of(rows),why=[dict(w,way=r["way"]) for r in {r["way"]:r for r in reversed(rows) if r.get("ok")}.values() if (w:=improve.why(r,rows))],budget_ways=counts,shared=engine.read(tuner.SHARED).get(name,[]),sight=engine.read(SEEN).get(name))
 def installed():
     pc=hardware();out=[]
     # Ollama may not run; the person's own model files are listed without it.
@@ -534,6 +534,12 @@ def reachable(about,g,info):
     return round(max(1/(1/top+_learned[mark]*about["layers"]),reached(g["rows"])),1)
 MINIMUM=6;IDLE=8 # Tries that every way gets, and how many in a row without a real gain end it.
 STOCK=("base","llama","ik","lemonade","kobold","lmstudio","ollama") # Engines that place a model by themselves when nothing is told.
+def improvable(model,key):
+    """The result that is to be made faster: the one that the person chose, else the best one."""
+    rows=[r for r in engine.tries(model) if r.get("ok") and not r["layout"].get("stock") and r.get("way") not in ("stock","ollama")]
+    row=next((r for r in rows if key in (r.get("id"),r.get("key"))),None) or min(rows,key=bench.order,default=None)
+    if row and row["layout"].get("zero"):row=next((r for r in rows if r.get("arm")==row.get("arm") and not r["layout"].get("zero")),None) or row
+    return row
 def fastest(*args,**kwargs):
     live=Live()
     try:return run_search(live,*args,**kwargs)
@@ -551,6 +557,11 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     import datetime,math
     about=history.facts(model)
     if not about:return say(event="speed_end",model=model,saved=False,ended="engine",tried=0)
+    # Making one result faster keeps its engine and its place. Only the settings around it move.
+    lift=improvable(model,options.improve) if options.improve else None
+    if options.improve:
+        if not lift:return say(event="speed_end",model=model,saved=False,ended="engine",tried=0)
+        only_way=lift["way"];options.engines=lift.get("build") or options.engines;options.budget=1;scope="auto"
     only_ollama=about.get("only_ollama") or (not about.get("own") and not engine.program())
     if not only_ollama:about["guessers"]=engine.guessers(about)
     before=engine.chosen(model);held=bool(engine.profiles(model).get("held"))
@@ -651,7 +662,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             if r.get("ok") and not r.get("older") and r.get("arm")!=g["arm"] and str(r.get("arm")).split("|")[0]==g["arm"].split("|")[0] and not (r["layout"].get("zero") or r["layout"].get("stock")) and bench.passed(r):homes.setdefault(r["arm"],[]).append(r)
         g["others"]=[min(rows,key=bench.order)["layout"] for rows in sorted(homes.values(),key=lambda rows:min(map(bench.order,rows)))][:3]
         return optimizer.propose(g,about,leader(g),rank,lambda l:ident(l) in saved_keys,options,continuing,floor())
-    total=0 if continuing else most if adaptive else sum(max(0,g["tries_planned"]-count(g)) for g in groups)
+    total=0 if continuing or lift else most if adaptive else sum(max(0,g["tries_planned"]-count(g)) for g in groups)
     rates=ceiling.rates(info)
     for g in groups:
         g["rates"]={d["id"]:rates.get(d["name"]) for d in g.get("devices",())}
@@ -668,6 +679,35 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     def fits_checks(seconds):
         return checks and check_time+seconds<=.05*(time.monotonic()-started) and time.time()+seconds<end
     engine.release()
+    def climb(g):
+        """One setting after another around the result that the person chose."""
+        nonlocal total
+        first=all_local.get(lift["key"]) or lift
+        stock_of(g)
+        bare=current(g)
+        if more() and g["engine"]!="localmaxxer" and not g.get("conflict") and (not bare or bare.get("older") and bare.get("ok")):measure_one(g,"check" if bare else "zero",g["zero"],bool(bare))
+        # One lucky run is no base. It is measured until there are two of them with the test of today.
+        for _ in range(2):
+            if more() and sum(1 for s in first.get("samples",[]) if s.get("ok") and s.get("bench")==bench.VERSION)<2:
+                measure_one(g,"check",first["layout"],True);first=all_local.get(first["key"]) or first
+        if not more() or not first.get("ok"):return first
+        if "space" not in g:optimizer.configure(g,about,options)
+        def measure(layout,again):
+            key=ident(layout);known_=all_local.get(key)
+            if again or known_ and known_.get("older"):measure_one(g,"check",layout,True)
+            elif not known_:measure_one(g,"improve",layout)
+            return all_local.get(key) if not stopping.is_set() else None
+        def tell(**row):
+            nonlocal total
+            # What is left: the rest of this setting and a few values of each setting after it.
+            if row["event"]=="speed_improve":
+                spent=statistics.mean(g["durations"]) if g["durations"] else 75
+                if row["state"] in ("helped","same","nothing"):say(event="speed_eta",tries_left=0,seconds_left=round(spent*(4*climber.left+3)))
+                if row["state"]=="helped":say(event="speed_best",scope="champion",gain_pct=0,vs="start_point",**metrics(climber.base))
+            say(**row)
+        climber=improve.Climb(g,about,first,measure,more,tell);total=10**6
+        if not g.get("conflict"):climber.run()
+        status(g,"done");return climber.base
     def switch(arm):
         nonlocal last_arm
         if last_arm and arm!=last_arm:
@@ -769,7 +809,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
                 gain=100*(ref["step"]/max(.001,row["step"])-1) if ref and ref.get("ok") else 0
                 say(event="speed_best",scope=scope,gain_pct=round(gain,1),vs="zero" if scope=="arm" else "start_point",**metrics(row))
         left=max(0,total-number)
-        if not continuing:say(event="speed_eta",tries_left=left,seconds_left=round(statistics.mean(g["durations"])*left+30*sum(count(x)<x["tries_planned"] for x in groups[g["index"]:])))
+        if not continuing and not lift:say(event="speed_eta",tries_left=left,seconds_left=round(statistics.mean(g["durations"])*left+30*sum(count(x)<x["tries_planned"] for x in groups[g["index"]:])))
         status(g,"tuning")
         return row
     for g in groups:
@@ -781,6 +821,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     if not star and before and before.get("result",{}).get("ok"):
         star=dict(before["result"],layout=before["layout"])
         star.update(history.fields(about,before["layout"]))
+    if lift:star=lift # The base stands for "before", whatever the model uses now.
     starred=next((g for g in groups if star and g["arm"]==star["arm"]),None)
     if starred and starred is not groups[0] and options.order=="engine" and starred["engine"]==groups[0]["engine"]:
         groups.remove(starred);groups.insert(0,starred)
@@ -803,7 +844,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             if not more():break
             r=measure_one(first,"check",start["layout"],True)
             if r and r.get("ok"):samples.append(r)
-    if start and start.get("older") and starred and start.get("arm")==starred["arm"] and more():
+    if not lift and start and start.get("older") and starred and start.get("arm")==starred["arm"] and more():
         # Numbers of an earlier test are never set against those of this one.
         r=measure_one(starred,"check",start["layout"],True);start=all_local.get(start.get("key")) or start
     baseline=dict(metrics(start))
@@ -834,7 +875,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if options.forever or not top or tried<MINIMUM:return ""
         if g["limit"] and not guesses(top) and top.get("bench")==bench.VERSION and (top.get("writing") or 0)>=.9*g["limit"] and (top.get("cached") or 0)>=.5 and idle>=3:return "ceiling"
         return "flat" if idle>=IDLE else ""
-    while more():
+    lifted=climb(groups[0]) if lift and more() else None
+    while more() and not lift:
         active=[g for g in groups if g["arm"] not in exhausted and g["arm"] not in enough]
         if not active or (not continuing and number>=total):break
         active=planner.ordered(active,turn,adaptive,continuing,leader,rank)
@@ -905,6 +947,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         measure_one(home,"check",top["layout"],True)
     ranked=leaders()
     best=champion()
+    # The new base was measured twice. A single lucky run does not stand above it.
+    if lifted and lifted.get("ok") and (not best or best.get("arm")==lifted.get("arm") or lifted["step"]<=best["step"]):best=lifted
     for g in groups:
         if best and g["arm"]==best["arm"]:status(g,"leader")
     reason=""
@@ -1297,6 +1341,7 @@ def main():
     ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","hub","hub-get","folder","add-file","drop","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","clear","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
     ap.add_argument("--advise");ap.add_argument("--scope",default="auto",choices=("auto","one_card","cards","cards_ram","cpu"));ap.add_argument("--cards",default="");ap.add_argument("--per-way",type=int,default=0);ap.add_argument("--adaptive",action="store_true");ap.add_argument("--only-way","--ways",dest="only_way",default="");ap.add_argument("--greedy",action="store_true")
     ap.add_argument("--budget",type=int)
+    ap.add_argument("--improve",default="")
     ap.add_argument("--unit",choices=("way","engine","total"),default="way")
     ap.add_argument("--order",choices=("engine","way"),default="engine")
     ap.add_argument("--rounds-block",type=int,default=10)
@@ -1326,8 +1371,9 @@ def main():
     if a.hardware:return say(**devices.probe())
     if a.export_seeds or a.import_seeds:
         try:
-            n=history.export(a.of,a.export_seeds) if a.export_seeds else history.take(a.of,a.import_seeds)
-            return say(event="seeds",ok=True,count=n,way="export" if a.export_seeds else "import")
+            n=(history.export_test(a.of,a.name,a.export_seeds) if a.name else history.export(a.of,a.export_seeds)) if a.export_seeds else history.take(a.of,a.import_seeds)
+            test=bool(a.name) if a.export_seeds else json.loads(Path(a.import_seeds).read_text(encoding="utf-8")).get("kind")=="yak-speed-test"
+            return say(event="seeds",ok=n>0 or test and not a.export_seeds,count=n,way="export" if a.export_seeds else "import",test=test)
         except (OSError,ValueError,KeyError) as e:return say(event="seeds",ok=False,error=type(e).__name__)
     import catalogue,probe
     if a.space:
