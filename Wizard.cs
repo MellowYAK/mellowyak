@@ -327,7 +327,7 @@ sealed partial class Calibration {
     string WayState(Data now){
         if(now==null)return L("way.waiting");string state=Value(now,"state");
         if(state=="slower")return String.Format(L("way.slower"),Value(now,"percent"));if(state=="no_room")return L("way.no_room");if(state=="slow")return String.Format(L("way.slow"),Value(now,"tries"));if(state=="no_more")return String.Format(L("way.no_more"),Value(now,"tries"));if(state=="failed")return Why("failed");
-        return state=="leader"?L("way.leader"):L("way.measuring");
+        return state=="leader"?L("way.leader"):state=="done"?L("run.done"):L("way.measuring");
     }
     FrameworkElement HowMany(Action changed=null){int advised=advice==null?0:(int)Number(advice,"recommended_tries");return Labelled(L("say.how_many"),Pick(Counts.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L(n==advised?"say.up_to_recommended":"say.up_to"),n,n*2))),most.ToString(),delegate(string v){most=Int32.Parse(v);if(changed!=null)changed();}));}
     void FindFastest(){
@@ -337,25 +337,114 @@ sealed partial class Calibration {
         else if(testMode=="fastest")how=" --greedy --most "+most+" --minutes "+most*2+limit;
         // Tries of one way: the earlier tries of that way count, so the target is what it has plus the new ones.
         else {TestPlan(out fresh);how=" --ways "+String.Join(",",Rows(advice,"possible").Select(w=>Value(w,"way")).Where(picked.Contains))+" --per-way "+perWay+" --minutes "+(fresh+2)*2;}
-        Data end=null;speedPlan=null;wayNow.Clear();
+        Data end=null;speedPlan=livePhase=liveChange=liveEta=liveStart=liveBest=null;wayNow.Clear();liveRevision=0;
         Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Total=fresh+2},"models.py","--speed \""+model+"\""+how+(webTips?" --web":""),delegate(Data r){
                 string kind=Value(r,"event");if(kind=="speed_end")end=r;
                 if(kind=="speed_plan"){speedPlan=r;if(job!=null)job.Total=(int)Number(r,"most");}
-                if(kind=="speed_way")wayNow[Value(r,"way")]=r;
+                if(kind=="speed_way"){wayNow[Value(r,"way")]=r;liveRevision++;}
+                if(kind=="speed_phase")livePhase=r;
+                if(kind=="speed_change")liveChange=r;
+                if(kind=="speed_eta")liveEta=r;
+                if(kind=="speed_plan")liveRevision++;
+                if(kind=="speed_base" || kind=="speed_result"){
+                    liveRevision++;
+                    if(Yes(r,"ok")){
+                        if(liveStart==null)liveStart=r;
+                        if(liveBest==null || Number(r,"right")>Number(liveBest,"right") || (Number(r,"right")==Number(liveBest,"right") && Number(r,"step")<Number(liveBest,"step")))liveBest=r;
+                    }
+                }
             },
             delegate {starring="";if(end!=null && (Part(end,"before")!=null || Tuned)){speed=end;Turn("speed.results");if(Value(end,"ended")=="stopped")note=L("say.stopped_kept");}else {Turn("speed");note=L(end==null?"say.ended_early":"say.stopped_kept");}Refresh();});
     }
+    Data livePhase,liveChange,liveEta,liveStart,liveBest;
+    int liveRevision;
+    string ChangeText(){
+        string key=Value(liveChange,"setting");
+        if(liveChange==null)return "";
+        if(Value(liveChange,"why_key")!="run.changing")return L(Value(liveChange,"why_key"));
+        var known=" batch layers experts_out cards split threads threads_batch flash keep pack guess guesser draft eyes ahead cache prio way lock talk context ";
+        Func<string,string> format=delegate(string side){
+            string v=Value(liveChange,side);int n;
+            if(v=="")return L("run.default");
+            return Int32.TryParse(v,out n) || v.Contains("/")?SettingValue(key,v):v;
+        };
+        return String.Format(L("run.changing"),known.Contains(" "+key+" ")?SettingName(key):L("run.setting")+" "+key,format("new"),format("old"));
+    }
     void SpeedRun(){
-        Top(L("page.speed_run"),String.Format(L("say.on_pc"),Short(model)));if(job==null){Left(B(L("wizard.back"),delegate {Turn("speed");}));return;}
-        RunningCard(job.Detail==""?L("wizard.starting"):job.Detail,"");var lines=new List<Line>();
+        Top(L("page.speed_run"),String.Format(L("say.on_pc"),Short(model)));
+        if(job==null){Left(B(L("wizard.back"),delegate {Turn("speed");}));return;}
+        var box=new StackPanel();var title=T(L("run.now_testing"),18,"Accent",true);var device=T("",18,"Text",true);
+        var counts=T("");var phase=T("");var change=T("",15,"Soft");var eta=T("",15,"Soft");
+        foreach(var t in new[]{title,device,counts,phase,change,eta})box.Children.Add(t);
+        Put(Frame(box,"Page","Line",16));
+        var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
+        var start=T("");var best=T("");
+        pair.Children.Add(Frame(start,"Page","Line",14));pair.Children.Add(Frame(best,"Page","Line",14));Put(pair);
+        var chart=new Canvas {Height=145,ClipToBounds=true,Focusable=true};Put(chart);
+        Put(T(L("run.legend"),14,"Soft",false,12));
+        var tables=new StackPanel();Put(tables);
+        int revision=-1;string said="";Data announced=null;
+        chart.SizeChanged+=delegate {if(job!=null && page=="speed.run")SpeedChart(chart);};
+        tickJob=delegate {
+            var p=livePhase;string name=Value(p,"phase"),w=Value(p,"way");
+            string action=name==""?L("wizard.starting"):L("run.phase_"+name);
+            device.Text=w==""?job.Detail:Joined(" · ",Motor(Value(p,"engine")),WayName(w),String.Join(" + ",Texts(p,"devices")));
+            counts.Text=Joined(" · ",Number(p,"index")>0?String.Format(L("run.way_of"),Value(p,"index"),Value(p,"groups")):"",
+                Number(p,"number")>0?String.Format(L(Number(p,"of")>0?"run.try_of":"run.try_number"),Value(p,"number"),Value(p,"of")):"",
+                Number(p,"overall")>0?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
+            phase.Text=action+" · "+Seconds(Number(p,"seconds"))+(Number(p,"of_seconds")>0?" / "+Seconds(Number(p,"of_seconds")):"");
+            change.Text=name=="settling"?"":ChangeText();
+            eta.Text=liveEta==null?"":String.Format(L("run.time_left"),Math.Ceiling(Number(liveEta,"seconds_left")/60));
+            if(said!=name || announced!=liveBest){
+                job.Detail=Joined(" · ",action,w==""?"":WayName(w),announced!=liveBest?L("run.best_so_far")+" "+Rates(liveBest):"");
+                said=name;announced=liveBest;ShowStrip();
+            }
+            if(revision==liveRevision)return;
+            revision=liveRevision;
+            double score=Number(liveBest,"step"),ratio=score>0?Number(liveStart,"step")/score:0;
+            start.Text=L("run.start_point")+"\n"+Rates(liveStart);
+            best.Text=L("run.best_so_far")+(ratio>1.01?" · "+String.Format(L("say.times_faster"),ratio.ToString("0.##")):"")+"\n"+Rates(liveBest);
+            SpeedChart(chart);tables.Children.Clear();SpeedTables(tables);
+        };
+        tickJob();
+    }
+    void SpeedChart(Canvas chart){
+        chart.Children.Clear();
+        var samples=job.Rows.Where(r=>Value(r,"event")=="speed_result").ToList();
+        var rows=samples.Where(r=>Yes(r,"ok")).ToList();
+        if(rows.Count==0 || chart.ActualWidth<20)return;
+        var arms=rows.Select(r=>Value(r,"way")).Distinct().ToList();
+        var colours=new[]{System.Windows.Media.Brushes.DeepPink,System.Windows.Media.Brushes.DarkCyan,System.Windows.Media.Brushes.DodgerBlue,System.Windows.Media.Brushes.DarkOrange,System.Windows.Media.Brushes.MediumPurple};
+        foreach(string metric in new[]{"reading","writing"}){
+            var line=new System.Windows.Shapes.Polyline {StrokeThickness=1.6};
+            line.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,metric=="writing"?"Accent":"Soft");
+            if(metric=="reading")line.StrokeDashArray=new System.Windows.Media.DoubleCollection {4,3};
+            var stairs=new System.Windows.Shapes.Polyline {StrokeThickness=2};
+            stairs.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"Text");
+            chart.Children.Add(line);if(metric=="writing")chart.Children.Add(stairs);
+            double scale=Math.Max(1,rows.Max(r=>Number(r,metric))),high=0;
+            for(int i=0;i<samples.Count;i++){
+                var r=samples[i];if(!Yes(r,"ok"))continue;
+                double x=6+i*(chart.ActualWidth-12)/Math.Max(1,samples.Count-1),y=138-Number(r,metric)*130/scale;
+                line.Points.Add(new Point(x,y));
+                if(high>0)stairs.Points.Add(new Point(x,138-high*130/scale));
+                high=Math.Max(high,Number(r,metric));stairs.Points.Add(new Point(x,138-high*130/scale));
+                var dot=new System.Windows.Shapes.Ellipse {Width=7,Height=7,Fill=colours[arms.IndexOf(Value(r,"way"))%colours.Length],ToolTip=WayName(Value(r,"way"))+" · "+Rates(r)};
+                Canvas.SetLeft(dot,x-3.5);Canvas.SetTop(dot,y-3.5);chart.Children.Add(dot);
+            }
+        }
+        AutomationProperties.SetName(chart,String.Format(L("run.chart_summary"),Rate(rows[0],"writing"),rows.Max(r=>Number(r,"writing")),samples.Count));
+    }
+    void SpeedTables(StackPanel tables){
+        var lines=new List<Line>();
         foreach(var g in job.Rows.GroupBy(r=>Value(r,"event")=="speed_base"?"ollama":Value(Part(r,"value"),"engine"))){
             var good=g.Where(r=>Yes(r,"ok")).OrderBy(r=>Number(r,"step")).FirstOrDefault();lines.Add(new Line {Cells=new[]{Motor(g.Key),Rate(good,"reading"),Rate(good,"writing"),FirstWord(good),Yes(g.Last(),"ok")?L("say.passed"):Why(Value(g.Last(),"why")),g.Count().ToString()}});
         }
-        if(lines.Count>0)Put(Boxed(Sheet(new[]{L("col.engine"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.answers"),L("col.tries")},new[]{1.6,1.3,1.3,1.2,2.3,.8},lines)));
+        if(lines.Count>0)tables.Children.Add(Boxed(Sheet(new[]{L("col.engine"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.answers"),L("col.tries")},new[]{1.6,1.3,1.3,1.2,2.3,.8},lines)));
         if(speedPlan!=null && Rows(speedPlan,"ways").Count>0){
-            Put(Under(L("way.title")));
-            Put(Boxed(Sheet(new[]{L("col.way"),L("col.state"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.tries")},new[]{2.6,1.8,1.3,1.3,1.2,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"way"),out now);return new Line {Cells=new[]{WayName(Value(w,"way")),WayState(now),Rate(now,"reading"),Rate(now,"writing"),FirstWord(now),now==null?"0":Value(now,"tries")}};}))));
-            var left=Texts(speedPlan,"skipped");if(left.Count>0)Put(T(String.Format(L("way.skipped"),String.Join(" · ",left.Select(WayName))),15,"Soft"));
+            tables.Children.Add(Under(L("way.title")));
+            tables.Children.Add(Boxed(Sheet(new[]{L("col.way"),L("col.state"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.tries")},new[]{2.6,1.8,1.3,1.3,1.2,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"way"),out now);return new Line {Cells=new[]{WayName(Value(w,"way")),WayState(now),Rate(now,"reading"),Rate(now,"writing"),FirstWord(now),now==null?"0":Value(now,"tries")}};}))));
+            var left=Texts(speedPlan,"skipped");if(left.Count>0)tables.Children.Add(T(String.Format(L("way.skipped"),String.Join(" · ",left.Select(WayName))),15,"Soft"));
         }
     }
     // Every configuration that was measured, the quickest first. The one with the star is loaded with the model.

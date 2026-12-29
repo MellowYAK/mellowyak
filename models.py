@@ -17,7 +17,36 @@ import argparse,itertools,json,re,sqlite3,statistics,subprocess,sys,threading,ti
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import contest,engine,engines,exam,studio,tuner
-HOME=exam.HOME;say=exam.say;stopping=exam.stopping
+HOME=exam.HOME;stopping=exam.stopping
+_output=threading.RLock()
+def say(**row):
+    with _output:exam.say(**row)
+
+class Live:
+    def __init__(self):
+        self.done=threading.Event()
+        self.info=dict(arm="",devices=[],number=0,of=0)
+        self.phase("preparing")
+        self.thread=threading.Thread(target=self.pulse,daemon=True)
+        self.thread.start()
+    def pulse(self):
+        while not self.done.wait(1.5):self.emit()
+    def emit(self):
+        with _output:
+            elapsed=int(time.monotonic()-self.since)
+            say(event="speed_phase",seconds=elapsed,**self.info)
+    def phase(self,name,**fields):
+        with _output:
+            self.since=time.monotonic()
+            self.info.pop("of_seconds",None)
+            self.info.update(phase=name,**fields)
+            self.emit()
+    def close(self):
+        self.done.set()
+        self.thread.join()
+
+def unchanged(*args,**kwargs):pass
+
 SERVER="http://127.0.0.1:11434"
 # What a request of Yak really needs: its rules, the screen and the last steps.
 NEEDED_CONTEXT=24576;SEEN=HOME/"model-sight.json"
@@ -241,9 +270,10 @@ def timed_answer(talk,messages,form):
     # Non-streaming providers supply the prompt duration through their token counts.
     return talk.chat(messages,600,180,**form)
 
-def workload(talk,sees,best=None,short=False):
+def workload(talk,sees,best=None,short=False,phase=unchanged):
     """What one step of Yak needs, measured the same way for every setting: reading a long description, writing a decision, looking at a picture."""
     text=FILLER[:len(FILLER)//5] if short else FILLER;form=dict(response_format=dict(type="json_object"));rows=[];right=0;ask="Answer only with JSON that has one numeric field named result. "
+    phase("warming")
     talk.chat([dict(role="user",content=ask+"One plus one.")],24,240,**form) # Loading is not measured.
     # As in the work of Yak: rules and tools that stay the same, and in every step a new description after them. A model reads the more slowly the more it already holds, so a short text alone would promise too much.
     same=dict(role="system",content=f"Request {time.time_ns()}. {text} {text}")
@@ -251,6 +281,7 @@ def workload(talk,sees,best=None,short=False):
         if stopping.is_set():return None
         # Room for a model that thinks before it answers, such as gpt-oss: with too few tokens its answer is cut before it is written and counts as wrong.
         messages=[same,dict(role="user",content=f"Step {time.time_ns()}. {text} {ask}{question}")]
+        phase("reading",request=len(rows)+1)
         reply=timed_answer(talk,messages,form) if rows else talk.chat(messages,600,180,**form)
         rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
         if best and (5000 if best.get("kept") else 12000)/max(.1,rows[-1]["prompt_per_second"])>best["step"]*1.5:return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
@@ -260,9 +291,11 @@ def workload(talk,sees,best=None,short=False):
     # Ollama counts what it kept as read. Only one of the three parts of the text was new.
     if kept and rows[1]["prompt_n"]>rows[0]["prompt_n"]*.8:rows[1]=dict(rows[1],prompt_per_second=rows[1]["prompt_per_second"]/3,prompt_n=rows[1]["prompt_n"]/3)
     # New text, because repeated text can be guessed ahead and would look quicker than the decisions of Yak are.
+    phase("writing")
     long=talk.chat([dict(role="user",content=f"{time.time_ns()} Tell a long story about a lighthouse and a lost boat. Never repeat a sentence.")],48 if short else 128,120)["timings"]
     look=0
     if sees:
+        phase("looking")
         frame=picture(lambda d:[button(d,(60+i%6*200,60+i//6*110,220+i%6*200,110+i//6*110),f"Item {i}") for i in range(30)]);times=[]
         for n in range(2):
             began=time.monotonic();talk.chat([dict(role="user",content=[dict(type="text",text=f"{time.time_ns()} Is this a screen? Answer yes or no."),frame])],3,120);times.append(time.monotonic()-began)
@@ -307,21 +340,22 @@ def understands(talk):
         right+=str(got).strip().strip(".").lower()==answer
     return right
 
-def lay(about,layout,best=None,short=False,note="",source="",deep=False):
+def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=unchanged):
     """Starts the model with this layout, measures, and frees the cards again."""
     server=None;engine.settled(45,stopping.is_set);ready=fitted(about,layout)
     if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
     try:
-        server=engine.start(about,ready,240,stopping.is_set,record=True)
+        server=engine.start(about,ready,240,stopping.is_set,record=True,on_wait=lambda seconds,name:phase(name) if not seconds else None)
         if not server.ready:
             if stopping.is_set():return None
             bad=dict(ok=False,why="no_room" if engine.ran_out(server) else "failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
             if not short:engine.remember(about["model"],layout,bad,note,source)
             return bad
-        out=workload(server,bool(about["eyes"]) and not short,best,short)
+        out=workload(server,bool(about["eyes"]) and not short,best,short,phase)
         if out is not None:
             out.update(places=server.places(),load=server.seconds,ignored=ignored(server))
             if deep and out["ok"] and (not best or (-out["right"],out["step"])<(-best["right"],best["step"])):
+                phase("checking")
                 out["quality"]=understands(server)
             if not short:engine.remember(about["model"],layout,out,note,source)
         return out
@@ -331,6 +365,7 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False):
         if full and not short:engine.remember(about["model"],layout,bad,note,source)
         return bad
     finally:
+        phase("unloading")
         if server:server.close()
 def layouts(about,cards,context,kind=""):
     """What is worth trying on these cards. Each card alone comes first, because two unequal cards are often slower than the better one."""
@@ -510,10 +545,15 @@ def processor():
 def quicker(one,other,share):
     """Clearly less time for a step, or as good as the same time and clearly quicker in writing, which counts in every longer answer."""
     return one["step"]<other["step"]*share or one["step"]<=other["step"]*1.01 and one["writing"]>other["writing"]*1.15
-def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way=0,adaptive=False,only_way="",greedy=False):
+def fastest(*args,**kwargs):
+    live=Live()
+    try:return run_search(live,*args,**kwargs)
+    finally:live.close()
+
+def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way=0,adaptive=False,only_way="",greedy=False):
     """Compares every way to divide the model that makes sense here (one card, several cards, cards with ordinary memory, the processor), each with tries of its own, so that a way that looked slower in its first raw try still gets tuned.
     Mode even (default): every way gets the same number of tries. Mode adaptive: every way gets a guaranteed floor, then the ways still close to the leader get the rest.
-    A later search goes on where this one ended. The best of the two best ways are measured once more, and the better one is stored only when it beats the usual way."""
+    A later search goes on where this one ended. Quality is checked during the original load."""
     about=engine.facts(model);own=bool(about and about.get("own"));found=engine.program("llama" if own else "")
     if own and found:about["guessers"]=engine.guessers(about)
     if not about or not found:return say(event="speed_end",model=model,saved=False,ended="engine",tried=0) if own or not about and model in engine.read(engine.OWN) else speed(model,minutes)
@@ -530,13 +570,14 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
     def before_now(options):return next((dict(r) for r in known if r.get("ok") and engine.mark(r["layout"])==engine.mark(as_layout(options))),None)
     def by_ollama(options):
         try:
-            talk=Ollama(model,options);row=workload(talk,about["sees"])
+            live.phase("loading",arm="ollama|ollama",way="ollama",engine="ollama",devices=[],number=number,of=most,index=0,overall=number,total=most)
+            talk=Ollama(model,options);row=workload(talk,about["sees"],phase=live.phase)
             if row:
                 row.update(places=talk.places());engine.remember(model,as_layout(options),row)
                 known.append(dict(row,layout=as_layout(options)))
             return row
         except (OSError,ValueError,KeyError):return dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
-        finally:unload(model)
+        finally:live.phase("unloading");unload(model)
     number=0;first=dict(ok=False,why="own",right=0,step=9999,reading=0,writing=0,look=0,places={}) if own else before_now(options)
     if first is None:
         first=by_ollama(options);number=1
@@ -548,14 +589,34 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
     for r in tried:
         if r.get("ok") and (best is None or r["right"]>best["right"] or r["right"]==best["right"] and r["step"]<best["step"]):best=r
     seen=lambda layout:any(engine.alike(layout,r["layout"]) for r in tried)
+    durations={}
     def attempt(name,layout,source="",*,against):
         nonlocal best,number
-        number+=1;say(event="speed_try",setting=name,value=layout,way=tuner.way(layout),number=number,all=most);result=lay(about,layout,against,note=name,source=source,deep=True)
+        number+=1
+        w=tuner.way(layout);arm=(layout.get("engine") or "base")+"|"+w
+        index=alive.index(w)+1 if w in alive else len(alive)+1
+        prior=(against or {}).get("layout",{})
+        key=next((k for k in sorted(set(layout)|set(prior)) if k!="plain" and layout.get(k)!=prior.get(k)),"")
+        def display(data):
+            value=data.get(key,"")
+            if isinstance(value,list):return "/".join(names.get(v,str(v)) for v in value)
+            return str(value)
+        say(event="speed_change",arm=arm,setting=key,old=display(prior),new=display(layout),stage=name,why_key="run.seed" if not prior else "run.changing")
+        live.phase("preparing",arm=arm,way=w,engine=layout.get("engine") or "base",devices=[names.get(c,c) for c in layout.get("cards",[])],number=len(of_way(w))+1,of=per if even else 0,index=index,groups=max(index,len(alive)),overall=number,total=most)
+        began=time.monotonic()
+        say(event="speed_try",setting=name,value=layout,way=w,number=number,all=most)
+        result=lay(about,layout,against,note=name,source=source,deep=True,phase=live.phase)
         if result is None:return False
         if result.get("why")=="no_room" and not result.get("places"):number-=1 # Nothing was measured, so it does not cost a try.
         row=dict(setting=name,layout=layout,source=source,**result);tried.append(row);good=result["ok"] and (best is None or result["right"]>=best["right"] and quicker(result,best,.96))
         say(event="speed_result",setting=name,value=layout,way=tuner.way(layout),better=good,source=source,**result)
         if good:best=row
+        durations.setdefault(arm,[]).append(time.monotonic()-began)
+        pending=[max(0,per-len(of_way(x))) for x in alive[index-1:]]
+        left=sum(pending) if even else max(0,most-number)
+        pauses=sum(bool(n) for n in pending[1:])
+        say(event="speed_eta",tries_left=left,seconds_left=round(statistics.mean(durations[arm])*left+30*pauses))
+        if w in alive:tell(w,"tuning")
         return True
     more=lambda:not stopping.is_set() and time.time()<until and (even or number<most)
     # Every layout belongs to a way. The first layout of each way is its baseline; the other layouts of layouts() become tuning ideas of their way.
@@ -608,6 +669,7 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
                 if tuner.way(layout)==w and not seen(layout):out.append((name,layout,""))
         return out
     def pause():
+        live.phase("settling",of_seconds=30)
         engine.release();end=time.monotonic()+30
         while time.monotonic()<end and not stopping.is_set():time.sleep(.5)
         engine.settled(45,stopping.is_set)
@@ -643,7 +705,7 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
                 tell(w,"no_more" if best_of(w) else "no_room" if last.get("why")=="no_room" else "slow" if last.get("why")=="slow" else "failed");return True
             name,layout,source=batch[0];went+=1;spent[w]=spent.get(w,0)+1
             if not attempt(name,layout,source,against=best_of(w)):return False
-        tell(w,"measuring" if best_of(w) else "slow" if any(r.get("why")=="slow" for r in of_way(w)) else "failed");return True
+        tell(w,"done" if best_of(w) else "slow" if any(r.get("why")=="slow" for r in of_way(w)) else "failed");return True
     first_round=per if even else 3
     for n_way,w in enumerate(list(alive)):
         if not more():break
@@ -673,6 +735,7 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
         say(event="speed_other_result",value=size,step=row["step"],ok=row["ok"])
         if row["ok"] and row["right"]>=first["right"] and row["step"]<(usual or first)["step"]*.96:usual=dict(row,options=with_size)
     if web and best and more():
+        live.phase("preparing",devices=[],way="",arm="")
         say(event="speed_web");ideas,looked=tuner.tips(model,about,cards,cpu,stopping.is_set);say(event="speed_tips",pages=looked,tips=len(ideas))
     if not even and more():
         # Find the best: after the fair first round only the quickest way is tuned further, still in one row.

@@ -160,7 +160,7 @@ sealed partial class Calibration {
         var inside=new DockPanel();DockPanel.SetDock(stripStop,Dock.Right);var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,16,0)};foreach(var part in new FrameworkElement[]{stripStop,stripTitle,stripHelp}){var before=part.Parent as Panel;if(before!=null)before.Children.Remove(part);}
         words.Children.Add(stripTitle);words.Children.Add(stripHelp);stripStop.Margin=new Thickness(0);stripStop.VerticalAlignment=VerticalAlignment.Center;inside.Children.Add(stripStop);inside.Children.Add(words);strip.Child=inside;strip.Visibility=Visibility.Visible;
     }
-    void Begin(Job one){job=one;note="";if(stopKey!=null)stopKey(true);ShowStrip();clock.Start();if(one.Page!="")Go(one.Page);else Draw();}
+    void Begin(Job one){job=one;note="";if(stopKey!=null)stopKey(true);ShowStrip();clock.Interval=TimeSpan.FromMilliseconds(one.Page=="speed.run"?500:1000);clock.Start();if(one.Page!="")Go(one.Page);else Draw();}
     void Finish(){job=null;tickJob=null;clock.Stop();if(stopKey!=null)stopKey(false);ShowStrip();}
 
     // ---- pages ----
@@ -232,7 +232,10 @@ sealed partial class Calibration {
     // Every long piece of work goes through here: the bar with Stop appears, and only one can run.
     bool Run(Job one,string script,string arguments,Action<Dictionary<string,object>> show,Action ended){
         if(job!=null || waiting>0){Say(L("run.busy"));return false;}bool taken=false;var from=page;
-        var p=Script(script,arguments,delegate(Dictionary<string,object> row){if(Value(row,"event")=="busy")taken=true;Progress(one,row);show(row);if(job==one){ShowStrip();if(page==one.Page)Draw();}},delegate {
+        var p=Script(script,arguments,delegate(Dictionary<string,object> row){if(Value(row,"event")=="busy")taken=true;Progress(one,row);show(row);if(job==one){
+                if(one.Page=="speed.run"){if(Value(row,"event")=="speed_phase")return;ShowStrip();return;}
+                ShowStrip();if(page==one.Page)Draw();
+            }},delegate {
             // Someone who opened another page meanwhile stays there. The practice pages are opened by the examination itself.
             exam=null;Finish();elsewhere=page!=(one.Page==""?from:one.Page) && homes[page]!="practice";if(elsewhere)note="";try{ended();}finally{if(elsewhere && note=="" && job==null)note=String.Format(L("run.finished"),one.Title);elsewhere=false;}if(taken)note=L("wizard.busy");Draw();});
         if(p==null){Say(L("exam.missing"));return false;}
@@ -248,7 +251,7 @@ sealed partial class Calibration {
         if(kind=="again" || kind=="helped")one.Detail=String.Format(L("exam."+kind),L("exam.name_"+Value(row,"task")));
         if(kind=="tune_try")one.Detail=String.Format(L("studio2.try"),Value(row,"number"),Value(row,"all"),SettingName(Value(row,"setting")),SettingValue(Value(row,"setting"),Value(row,"value")));
         if(kind=="tune_confirm")one.Detail=L("studio2.confirm");
-        if(kind=="speed_try")one.Detail=String.Format(L("wizard.speed_try"),Value(row,"number"),Value(row,"all"),Engine(Value(Part(row,"value"),"engine")));
+        if(kind=="speed_try" && one.Page!="speed.run")one.Detail=String.Format(L("wizard.speed_try"),Value(row,"number"),Value(row,"all"),Engine(Value(Part(row,"value"),"engine")));
         if(kind=="speed_try")one.Done=Math.Max(0,(int)Number(row,"number")-1);
         if(kind=="speed_round")one.Detail=String.Format(L("wizard.speed_round"),Value(row,"number"),Value(row,"all"));
         if(kind=="speed_engine")one.Detail=String.Format(L("wizard.speed_engine"),Engine(Value(row,"kind")));

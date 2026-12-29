@@ -302,9 +302,10 @@ def arguments(about,layout,port):
 
 def free_port():
     with socket.socket() as s:s.bind(("127.0.0.1",0));return s.getsockname()[1]
-def start(about,layout,limit=300,stop=lambda:False,record=False):
+def start(about,layout,limit=300,stop=lambda:False,record=False,on_wait=None):
     """The model in the engine that its layout names."""
-    if layout.get("engine","") in ("","llama"):return Server(about,layout,limit,stop,record)
+    if on_wait:on_wait(0,"loading")
+    if layout.get("engine","") in ("","llama"):return Server(about,layout,limit,stop,record,on_wait)
     import engines
     return engines.SERVERS[layout["engine"]](about,layout,limit,stop,record)
 class Server:
@@ -315,13 +316,14 @@ class Server:
         return [str(found[0]),*arguments(self.about,self.layout,self.port),*(["-lv","4"] if record else [])],found[1]
     def up(self):return web(f"http://127.0.0.1:{self.port}/health",timeout=3).get("status")=="ok"
     def alive(self):return self.process.poll() is None
-    def __init__(self,about,layout,limit=300,stop=lambda:False,record=False):
+    def __init__(self,about,layout,limit=300,stop=lambda:False,record=False,on_wait=None):
         self.port=free_port();self.about=about;self.layout=layout;command,env=self.command(record);self.log=HOME/"Logs"/"Private"/"LocalAI"/"engine.log";self.log.parent.mkdir(parents=True,exist_ok=True);began=time.monotonic()
         with open(self.log,"wb") as out:self.process=subprocess.Popen(command,env=env,cwd=str(Path(command[0]).parent),stdin=subprocess.DEVNULL,stdout=out,stderr=out,creationflags=QUIET)
         try:
             self.together();self.ready=False
             while time.monotonic()-began<limit and self.process.poll() is None and not stop():
                 try:
+                    if on_wait:on_wait(time.monotonic()-began,"loading")
                     if self.up():self.ready=True;break
                 except (OSError,ValueError):pass
                 time.sleep(.2)

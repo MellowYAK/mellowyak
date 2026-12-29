@@ -3905,3 +3905,49 @@ layout.why_guesser|Check this setting — draft model.|Проверьте нас
 layout.why_draft|Check this setting — draft device.|Проверьте настройку — устройство черновика.
 layout.why_eyes|Check this setting — vision device.|Проверьте настройку — устройство зрения.
 layout.why_last|Check this setting — last device.|Проверьте настройку — последнее устройство.
+run.now_testing|Now testing|Сейчас проверяется
+run.phase_preparing|Preparing|Подготовка
+run.phase_loading|Loading the model|Загрузка модели
+run.phase_warming|Warming up|Прогрев
+run.phase_reading|Reading|Чтение
+run.phase_writing|Writing|Запись
+run.phase_looking|Looking at a picture|Анализ изображения
+run.phase_checking|Checking answers|Проверка ответов
+run.phase_unloading|Unloading the model|Выгрузка модели
+run.phase_settling|Waiting for memory and devices to be free|Ожидание освобождения памяти и устройств
+run.try_of|Try {0} of {1}|Попытка {0} из {1}
+run.try_number|Try {0}|Попытка {0}
+run.way_of|Group {0} of {1}|Группа {0} из {1}
+run.overall_of|{0} of {1} in all|Всего {0} из {1}
+run.changing|Trying {0} — {1} instead of {2}|Проверяю параметр «{0}» — {1} вместо {2}
+run.config_zero|Engine defaults|Исходные настройки движка
+run.seed|Starting settings|Начальные настройки
+run.time_left|About {0} min left|Осталось примерно {0} мин
+run.start_point|Starting point|Исходный результат
+run.best_so_far|Best so far|Лучший результат
+run.chart_summary|Writing started at {0} and reached {1} tokens/s over {2} tries.|Начальная скорость записи — {0}, лучшая за {2} попыток — {1} токенов/с.
+run.legend|Reading (dashed) and writing (solid), each on its own scale. Stairs show the highest writing speed so far.|Чтение (пунктир) и запись (сплошная линия), каждое в своём масштабе. Ступени показывают лучшую скорость записи.
+run.default|Default|По умолчанию
+run.done|Finished|Завершено
+run.setting|Engine setting|Параметр движка
+setting.batch|Tokens per batch|Токенов в пакете
+setting.layers|Layers on cards|Слои на картах
+setting.experts_out|Expert layers in memory|Слои экспертов в памяти
+setting.cards|Device order|Порядок устройств
+setting.split|Device shares|Доли устройств
+setting.threads|Writing threads|Потоки записи
+setting.threads_batch|Reading threads|Потоки чтения
+setting.flash|Flash attention|Ускоренное внимание
+setting.keep|Retained context|Сохраняемый контекст
+setting.pack|Cache format|Формат кэша
+setting.guess|Prediction|Предсказание
+setting.guesser|Draft model|Черновая модель
+setting.draft|Draft device|Устройство черновика
+setting.eyes|Vision device|Устройство зрения
+setting.ahead|Draft length|Длина черновика
+setting.cache|Cache reuse|Повторное использование кэша
+setting.prio|Priority|Приоритет
+setting.way|Split mode|Режим разделения
+setting.lock|Lock memory|Закрепить память
+setting.talk|Communication|Обмен
+setting.context|Context|Контекст
