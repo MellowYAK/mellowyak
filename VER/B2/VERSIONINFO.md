@@ -5659,4 +5659,4 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 2026-12-29. From 0.1.0-alpha.732. Files: models.py, engine.py, Shell.cs, Wizard.cs, languages.txt.
 A 1.5 second heartbeat reports load, workload, checks and release. Show device names, current change, progress, estimated time and rates on stable controls. Plot reading and writing with a running writing maximum and an accessible summary. Until history v2 the first successful result provides the baseline.
-Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: run any search and watch the phase update every 1–2 seconds and the best line rise.
+Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 149c51a pushed to main. No installation or speed search by the assistant. Owner check: run any search and watch the phase update every 1–2 seconds and the best line rise.
