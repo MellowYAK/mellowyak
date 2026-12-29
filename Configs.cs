@@ -34,11 +34,15 @@ static class Configs {
         if(cards.Count>0 && (Number(layout,"layers")>0 && Number(layout,"layers")<999 || Number(layout,"experts_out")>0))text+=" + "+say("layout.memory")+(Number(layout,"experts_out")>0?" ("+say("layout.experts")+")":Value(result,"on_cards")==""?"":" "+(100-Number(result,"on_cards"))+"%");
         return text;
     }
+    static readonly string[] Told={"layers","experts_out","batch","threads","threads_batch","keep","cache","ahead","dense","talk","pack","eyes","lock","guesser","draft","guess","prio","flash","way","context","engine","build","backend","cards","split","zero","zero_way","stock","probe","think","draft_min","draft_p"};
     internal static string Extras(Func<string,string> say,Row layout,Func<string,string> card){
         var text=new List<string>();foreach(var key in new[]{"layers","experts_out"})if(Number(layout,key)>0 && Number(layout,key)<999)text.Add(say("configs."+key)+" "+Value(layout,key));
         foreach(var key in new[]{"batch","threads","threads_batch","keep","cache","ahead","dense"})if(Value(layout,key)!="" && !(key=="batch" && Value(layout,key)=="512"))text.Add(say("layout."+key)+" "+Value(layout,key));
         foreach(var key in new[]{"talk","pack","eyes","lock"})if(Value(layout,key)!="")text.Add(say("layout."+key));var guesser=Value(layout,"guesser");if(guesser!="")text.Add(guesser=="built"?say("configs.guess_built")+(Value(layout,"draft")==""?"":" ("+card(Value(layout,"draft"))+")"):String.Format(say("configs.guess_card"),guesser.StartsWith("beside")?say("configs.guess_"+guesser):guesser.Substring(guesser.LastIndexOf('/')+1),card(Value(layout,"draft"))));if(Value(layout,"guess")!="")text.Add(say("layout.guess")+" ("+Value(layout,"guess")+")");
         if(Number(layout,"prio")>0)text.Add(say("layout.pick_prio")+": "+say("layout.prio_"+Value(layout,"prio")));
-        if(Value(layout,"flash")!="")text.Add(say("layout.flash_"+(Value(layout,"flash")=="1"?"on":Value(layout,"flash")=="0"?"off":Value(layout,"flash"))));if(Value(layout,"way")=="row")text.Add(say("layout.way"));return String.Join(", ",text);
+        if(Value(layout,"flash")!="")text.Add(say("layout.flash_"+(Value(layout,"flash")=="1"?"on":Value(layout,"flash")=="0"?"off":Value(layout,"flash"))));if(Value(layout,"way")=="row")text.Add(say("layout.way"));
+        // Two different settings never read the same. What has no words of its own is named by its technical name.
+        var rest=layout.Where(p=>Array.IndexOf(Told,p.Key)<0 && Value(layout,p.Key)!="").Select(p=>p.Value is System.Collections.IEnumerable && !(p.Value is string) || Value(layout,p.Key).Length>16?p.Key:p.Key+" "+Value(layout,p.Key)).ToArray();
+        if(rest.Length>0)text.Add(String.Format(say("layout.fine"),String.Join(", ",rest)));return String.Join(", ",text);
     }
 }

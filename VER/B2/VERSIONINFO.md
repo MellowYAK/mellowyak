@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.767 One card per page, no two settings that read the same
+2026-12-29. From alpha.766. Goal: what the mouse check of alpha.766 found. Each card together with the memory has a tile of its own. A page of one card never shows another card. Two different settings never read the same: a setting without words of its own is named by its technical name. The line of details stands only under a row that the person chose, not for the winner that already has its card. A place where the first run is still the best says so. Shorter names for ways with computer memory. Checked with a real mouse on alpha.766: a second start brings the open Studio forward and only one stays, the tiles, the wheel, the list of one card and of two cards.
+
 ### Alpha.766 Results of one place only, named cards, a wheel that moves
 2026-12-29. From alpha.765. Goal: the owner's remarks on the tiles, and what a check with a real mouse found. Tiles: equal size in one row. All tests shows its number instead of a drawing. Up to three cards are named, more are counted. The run that the engine places by itself is no longer a tile, it stands in the table of first runs. One place shows only its own tests. The comparison of places and engines is only under all tests. List: the first 12 tests, the rest on request. One button to use a result instead of two. A chosen tile has one frame after a mouse click, the keyboard ring stays for the keyboard. Found with the mouse and fixed: one notch of the wheel moved the pages by less than one row; a technical name stood in a row in place of words; the star broke into two lines; the speed page showed only dots while it loaded.
 

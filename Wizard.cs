@@ -743,10 +743,10 @@ sealed partial class Calibration {
     }
     // ---- the results: choose where the model ran, and see only the tests of that place, the winner always first ----
     string resultSort="best";
-    // One card has a tile of its own. All tests on several cards share one, and so do all with the memory of the computer.
+    // Each card has a tile of its own, and so has each card together with the memory. A page never mixes one card with another.
     static string SetupOf(Data r){
         string way=Value(r,"way"),kind=way.Contains(":")?way.Substring(0,way.IndexOf(':')):way;
-        return kind=="card"?way:kind=="cards" || kind=="cpu"?kind:kind=="card_ram" || kind=="cards_ram"?"ram":"own";
+        return kind=="card" || kind=="card_ram"?way:kind=="cards" || kind=="cpu" || kind=="cards_ram"?kind:"own";
     }
     static List<string> CardsOf(Data r){string way=Value(r,"way");return way.Contains(":")?way.Substring(way.IndexOf(':')+1).Split('+').Where(c=>c!="auto").ToList():new List<string>();}
     DeviceArt.Device Drawable(string id){
@@ -757,16 +757,17 @@ sealed partial class Calibration {
     FrameworkElement SetupPicture(string setup,List<Data> rows,double height){
         var ids=rows.SelectMany(CardsOf).Distinct().ToList();
         if(setup=="own" || ids.Count==0 && setup!="cpu"){var sign=T("\u2699",height*.7,"Soft");sign.FontFamily=new System.Windows.Media.FontFamily("Segoe UI Symbol");sign.HorizontalAlignment=HorizontalAlignment.Center;sign.Height=height;return sign;}
-        // A card beside the memory stands for all of them, so that the picture stays easy to read.
-        var art=DeviceArt.Picture((setup=="cpu"?new List<string>():setup=="ram"?ids.Take(1).ToList():ids).Select(Drawable),setup=="ram" || setup=="cpu",setup=="cpu",L);
+        bool memory=setup.Contains("_ram");
+        var art=DeviceArt.Picture((setup=="cpu"?new List<string>():ids).Select(Drawable),memory || setup=="cpu",setup=="cpu",L);
         art.Height=height;art.HorizontalAlignment=HorizontalAlignment.Center;return art;
     }
     // Up to three cards are named. A computer with more says only how many.
     string SetupName(string setup){
-        if(setup.StartsWith("card:"))return CardName(advice ?? pc,setup.Substring(5));if(setup!="cards" && setup!="ram")return L("setup."+setup);
+        int cut=setup.IndexOf(':');if(cut>0){string one=CardName(advice ?? pc,setup.Substring(cut+1));return setup.StartsWith("card_ram")?String.Format(L("setup.ram_one"),one):one;}
+        if(setup!="cards" && setup!="cards_ram")return L("setup."+setup);
         var names=Rows(Own,"tries").Where(r=>SetupOf(r)==setup).SelectMany(CardsOf).Distinct().OrderBy(x=>x,StringComparer.Ordinal).Select(c=>CardName(advice ?? pc,c)).ToList();
-        if(setup=="ram")return names.Count==1?String.Format(L("setup.ram_one"),names[0]):L("setup.ram");
-        return names.Count==0?L("setup.cards"):names.Count>3?String.Format(L("setup.cards_many"),names.Count):String.Join(" + ",names);
+        string named=names.Count==0?L("setup.cards"):names.Count>3?String.Format(L("setup.cards_many"),names.Count):String.Join(" + ",names);
+        return setup=="cards_ram"?String.Format(L("setup.ram_one"),named):named;
     }
     bool ringless;bool everyTest;
     Button Tile(string setup,List<Data> all,bool on){
@@ -808,7 +809,7 @@ sealed partial class Calibration {
         Top(L("page.configs_short"),Short(model));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
         var allTries=Rows(Own,"tries");if(local)Advise();
         // The one run that the engine places by itself is no place to choose. It stands in the table of first runs.
-        var setups=allTries.GroupBy(SetupOf).Where(g=>g.Key!="own" || g.Any(r=>!Yes(Part(r,"layout"),"stock"))).OrderBy(g=>g.Key.StartsWith("card:")?0:g.Key=="cards"?1:g.Key=="ram"?2:g.Key=="cpu"?3:4).ThenBy(g=>g.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"step")).DefaultIfEmpty(9999).First()).Select(g=>g.Key).ToList();
+        var setups=allTries.GroupBy(SetupOf).Where(g=>g.Key!="own" || g.Any(r=>!Yes(Part(r,"layout"),"stock"))).OrderBy(g=>g.Key.StartsWith("card:")?0:g.Key=="cards"?1:g.Key.Contains("_ram")?2:g.Key=="cpu"?3:4).ThenBy(g=>g.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"step")).DefaultIfEmpty(9999).First()).Select(g=>g.Key).ToList();
         if(resultKind!="all" && !setups.Contains(resultKind))resultKind="all";
         bool every=resultKind=="all";
         if(every && speed!=null && Value(speed,"model")==model && Part(speed,"after")!=null){
@@ -844,7 +845,7 @@ sealed partial class Calibration {
             var places=tries.Where(r=>Yes(r,"ok")).GroupBy(r=>Value(r,"way")).Select(g=>g.First()).ToList();
             if(places.Count>1){
                 Put(Under(L("setup.first_runs")));
-                var firsts=Sheet(new[]{L("setup.title"),L("setup.no_settings"),L("setup.best_there"),L("setup.gain")},new[]{3.6,1.5,1.3,2.2},places.Select(r=>{var f=FirstRun(allTries,r);return new Line {Tag=r,Cells=new[]{WayName(Value(r,"way")),f==null?L("results.not_measured"):StepOf(f),StepOf(r),f==null || f==r?"":Gained(f,r)}};}));
+                var firsts=Sheet(new[]{L("setup.title"),L("setup.no_settings"),L("setup.best_there"),L("setup.gain")},new[]{3.6,1.5,1.3,2.2},places.Select(r=>{var f=FirstRun(allTries,r);return new Line {Tag=r,Cells=new[]{WayName(Value(r,"way")),f==null?L("results.not_measured"):StepOf(f),StepOf(r),f==null?"":Yes(Part(r,"layout"),"stock")?"":f==r?L("setup.first_best"):Gained(f,r)}};}));
                 AutomationProperties.SetName(firsts,L("setup.first_runs"));Put(Boxed(firsts));
             }
             // The winner stays first in the usual order. The person can also order by one number.
@@ -856,6 +857,8 @@ sealed partial class Calibration {
             var about=T("",14,"Soft");about.Margin=new Thickness(2,0,0,12);
             Action show=delegate {
                 var r=sorted.First(x=>Value(x,"id")==starring);bool fine=Yes(r,"ok");
+                // The winner has its own card above. The line of details is for another row that the person chose.
+                about.Visibility=winner!=null && Value(r,"id")==Value(winner,"id")?Visibility.Collapsed:Visibility.Visible;
                 about.Text=!fine?Joined(" · ",Why(Value(r,"why")),Value(r,"error")==""?"":String.Format(L("eng.failure"),Value(r,"error"))):Joined(" · ",PlainBuild(Value(r,"build")),Special(r,true,false),Value(r,"quality")!=""?String.Format(L("configs.right_ten"),Value(r,"quality")):String.Format(L("configs.right"),Value(r,"right")),L("strain.memory")+": "+Memory(r),String.Format(L("configs.measured"),Math.Max(1,Number(r,"runs")),Value(r,"time")),Yes(r,"older")?L("setup.older"):"",Yes(r,"experimental")?L("arm.not_declared"):"",Yes(r,"session_only")?L("results.keep_session"):"");
                 if(use!=null){use.Visibility=winner!=null && Value(r,"id")==Value(winner,"id")?Visibility.Collapsed:Visibility.Visible;use.IsEnabled=fine && !Yes(r,"session_only") && !Yes(r,"star") && job==null;}
             };

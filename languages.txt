@@ -2466,6 +2466,7 @@ wizard.from_other|From another computer:|С другого компьютера:
 layout.keep|remembers its place every|запоминает место каждые
 layout.flash_on|quick attention on|быстрое внимание включено
 layout.flash_auto|quick attention left to the engine|быстрое внимание выбирает движок
+layout.fine|fine settings: {0}|тонкие настройки: {0}
 layout.flash_off|quick attention off|быстрое внимание выключено
 layout.way|every layer divided between the cards|каждый слой разделён между картами
 layout.share|Save as a file for others|Сохранить файл для других
@@ -3812,8 +3813,8 @@ scope.cpu|Processor only|Только процессор
 scope.cpu_help|Without graphics cards.|Без видеокарт.
 way.card|Only on {0}|Только на {0}
 way.cards|Split between {0}|Разделение между {0}
-way.card_ram|{0} + computer memory (part of the model in RAM)|{0} + память компьютера (часть модели в ОЗУ)
-way.cards_ram|{0} + computer memory (part of the model in RAM)|{0} + память компьютера (часть модели в ОЗУ)
+way.card_ram|{0} + computer memory|{0} + память компьютера
+way.cards_ram|{0} + computer memory|{0} + память компьютера
 way.stock|As installed: the engine places the model by itself|Как после установки: движок сам размещает модель
 way.cpu|Processor only|Только процессор
 way.title|The ways compared|Сравниваемые способы
@@ -3922,7 +3923,7 @@ setup.cards_many|{0} cards|Карт: {0}
 setup.ram_one|{0} + memory|{0} + память
 setup.show_all|Show all {0} tests|Показать все проверки: {0}
 speed.loading|Looking at this computer and at the tests so far. This takes a few seconds.|Смотрю на компьютер и на прежние проверки. Это займёт несколько секунд.
-setup.ram|Card + memory|Карта + память
+setup.first_best|the first run is still the best|первый запуск пока лучший
 setup.cpu|Processor|Процессор
 setup.own|Placed by the engine|Размещает движок
 setup.tests|tests: {0}|проверок: {0}
@@ -3938,7 +3939,7 @@ setup.best_there|Best|Лучший
 setup.gain|Improvement|Улучшение
 setup.no_gain|no real difference|без заметной разницы
 run.faster|{0}× faster|в {0} раза быстрее
-setup.not_same|measured with different tests, not comparable yet|измерено разными тестами, сравнивать пока нельзя
+setup.not_same|not comparable yet: older test|пока не сравнить: прежний тест
 setup.older|estimated from an earlier test|оценка по прежнему тесту
 setup.list_all|All tests ({0}), in order of|Все проверки ({0}), порядок
 setup.list|Tests here ({0}), in order of|Проверки здесь ({0}), порядок
