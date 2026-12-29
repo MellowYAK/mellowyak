@@ -5615,3 +5615,14 @@ Date: 2026-12-29. Source before: alpha.727 (301ee03, plan VER/B2/SPEED_SEARCH_PL
 - Next: the owner runs the default search (scope auto, 10 for each way) on huihui and checks "3 ways × 10 tries = 32 tries", that card:CUDA1 gets its tries, and the best-of-each-way block.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.729 Guided speed tests: equal for every way, one way, or follow the fastest
+
+Date: 2026-12-29. Source before: alpha.728 (f8d2b84). Files: models.py Wizard.cs languages.txt
+
+- Owner (photo of the alpha.728 results page, from Hebrew): the page offered only "use the quickest" or "use everything on the P40" and did not lead to testing the P40 way that was measured only once. Wants the studio more explained and guided: instead of choose or continue, it should go straight to choosing the tests and say what will be tested now. Three kinds of test: equal tries for every way (for example 30 = 10 on one card, 10 on both cards, 10 on the third way), only one way, or follow the fastest as the search did before.
+- alpha.729: the speed page leads in steps: 1. how to test (tiles: Equal tries for every way, recommended; Only one way; Follow the fastest), 2. which ways (the scope tiles) or which way (one tile per way with its tries so far, the one with the fewest marked), 3. how many tries, then a plain list of what will be tested now per way ("Everything on Tesla P40: 9 new (has 1)") with the number of new tries and minutes; the Start button says how many new tries. The results page says in a warning when the ways were not measured equally (which way has how many tries and why a way with few tries may still be the quickest) with "Choose the next tests", which opens the guided page; "Continue the search" and the count picker on the results page are replaced by it. The results page now reads the advice itself, so a way never measured shows "not measured yet"; "1 try" is singular. models.py: `--only-way WAY` (one way, earlier tries count, the studio passes what it has plus the new ones) and `--greedy` (every way once, then only the quickest is tuned).
+- Checks: Python parses; CheckLanguages passes; build. No speed search was run.
+- Limits: the adaptive mode (floor plus halving) stays in models.py but is no longer offered in the studio, since the owner named the three modes.
+
+STATUS: built. The result in the real Yak follows.

@@ -3826,8 +3826,38 @@ col.way|Way|Способ
 col.state|State|Состояние
 results.by_way|The best of each way|Лучшее для каждого способа
 results.way_line|best {0} s a step, reads {1} and writes {2} tokens a second · {3} tries|лучшее {0} с на шаг, читает {1} и пишет {2} токенов в секунду · попыток: {3}
-results.one_try|measured only once — Continue the search to tune it|измерено только один раз — продолжите поиск, чтобы настроить
+results.one_try|measured only once, not tuned yet|измерено только один раз, ещё не настроено
 results.not_measured|not measured yet|ещё не измерено
 results.old_check|measured with the old check|измерено старой проверкой
 results.quickest|Quickest|Самый быстрый
 results.in_use|In use|Используется
+mode.title|1. How do you want to test?|1. Как вы хотите проверять?
+mode.even|Equal tries for every way|Поровну попыток для каждого способа
+mode.even_help|Every way gets the same number of tries, so the comparison is fair. For example 30 tries = 10 on one card, 10 on both cards, 10 on a card with memory.|Каждый способ получает одинаковое число попыток, поэтому сравнение честное. Например, 30 попыток = 10 на одной карте, 10 на двух картах, 10 на карте с памятью.
+mode.one|Only one way|Только один способ
+mode.one_help|All tries go to one way that you choose, for example to tune a way that was measured only once.|Все попытки идут на один выбранный вами способ, например чтобы настроить способ, измеренный только один раз.
+mode.fastest|Follow the fastest|Идти за самым быстрым
+mode.fastest_help|Yak measures every way once, then keeps tuning whichever is quickest at the moment. Quicker, but a slower first try can hide a good way.|Як измеряет каждый способ один раз, затем настраивает тот, что сейчас быстрее. Быстрее, но медленная первая попытка может скрыть хороший способ.
+mode.which_way|2. Which way?|2. Какой способ?
+mode.least_tested|Fewest tries|Меньше всего попыток
+mode.how_many|How many tries?|Сколько попыток?
+mode.each_way|Tries for each way|Попыток на каждый способ
+mode.this_way|New tries on this way|Новых попыток на этот способ
+mode.even_count|{0} tries — {1} for each way|{0} попыток — по {1} на каждый способ
+mode.one_count|{0} new tries|{0} новых попыток
+mode.start|Start: {0} new tries|Начать: {0} новых попыток
+mode.start_up_to|Start: up to {0} tries|Начать: до {0} попыток
+mode.had|{0} tries so far|пока попыток: {0}
+mode.had_one|1 try so far|пока 1 попытка
+mode.fastest_plan|Yak measures every way once, then gives the rest to the quickest. Up to {0} tries, about {1} minutes.|Як измеряет каждый способ один раз, а остальное отдаёт самому быстрому. До {0} попыток, около {1} минут.
+mode.one_plan|Now I test only this way: {0} new tries on {1} (it has {2} now), about {3} minutes.|Сейчас я проверяю только этот способ: {0} новых попыток на {1} (сейчас у него {2}), около {3} минут.
+mode.even_plan|Now I test so that every way ends with {0} tries:|Сейчас я проверяю так, чтобы у каждого способа было по {0} попыток:
+mode.line_done|{0}: already has {1}, nothing new|{0}: уже есть {1}, ничего нового
+mode.line_new|{0}: {1} new (has {2})|{0}: {1} новых (есть {2})
+mode.even_nothing|Every way already has this many. Choose a larger number to test more.|У каждого способа уже столько есть. Выберите больше, чтобы проверить ещё.
+mode.new_total|{0} new tries, about {1} minutes.|{0} новых попыток, около {1} минут.
+results.unfair|The ways were not measured equally|Способы измерены неравномерно
+results.unfair_help|{0} has {1} tries, but {2} has only {3}. A way with few tries was not tuned yet, so it may still be the quickest. Choose the next tests to give it a fair chance.|У способа «{0}» {1} попыток, а у «{2}» только {3}. Способ с малым числом попыток ещё не настроен, поэтому он всё ещё может оказаться самым быстрым. Выберите следующие проверки, чтобы дать ему честный шанс.
+btn.next_tests|Choose the next tests|Выбрать следующие проверки
+results.way_line_one|best {0} s a step, reads {1} and writes {2} tokens a second · {3} try|лучшее {0} с на шаг, читает {1} и пишет {2} токенов в секунду · попыток: {3}
+results.next_help|Choose how to test: equal tries for every way, only one way, or follow the fastest.|Выберите, как проверять: поровну на каждый способ, только один способ или идти за самым быстрым.

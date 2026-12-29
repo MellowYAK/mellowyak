@@ -468,7 +468,7 @@ def processor():
 def quicker(one,other,share):
     """Clearly less time for a step, or as good as the same time and clearly quicker in writing, which counts in every longer answer."""
     return one["step"]<other["step"]*share or one["step"]<=other["step"]*1.01 and one["writing"]>other["writing"]*1.15
-def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way=0,adaptive=False):
+def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way=0,adaptive=False,only_way="",greedy=False):
     """Compares every way to divide the model that makes sense here (one card, several cards, cards with ordinary memory, the processor), each with tries of its own, so that a way that looked slower in its first raw try still gets tuned.
     Mode even (default): every way gets the same number of tries. Mode adaptive: every way gets a guaranteed floor, then the ways still close to the leader get the rest.
     A later search goes on where this one ended. The best of the two best ways are measured once more, and the better one is stored only when it beats the usual way."""
@@ -478,7 +478,9 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
     most=max(1,min(100,most));until=time.time()+minutes*60;known=engine.tries(model);held=bool(engine.profiles(model).get("held"));engine.release();before=engine.chosen(model);kind=before["layout"].get("engine","") if before else "llama" if own else "";tried=[];context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);cpu=processor()
     cards=engine.cards_free(kind)
     if only_cards:cards=[c for c in cards if c["id"] in only_cards] # The person chose which cards may be used.
-    advice=advise(model,about,cards);wanted=scope_ways(advice,scope);even=not adaptive;per=max(1,per_way or advice["per_way"])
+    # Mode fastest first (greedy): every way once, then the tries follow whichever way is quickest, as the search did before alpha.728.
+    adaptive=adaptive or greedy
+    advice=advise(model,about,cards);wanted=[only_way] if only_way else scope_ways(advice,scope);even=not adaptive;per=max(1,per_way or advice["per_way"])
     if even:most=per*len(wanted)+2;until=time.time()+most*2*60
     say(event="speed_start",model=model,settings=before["layout"] if before else {},cards=found[2],mb=about["mb"],most=most,known=len(known))
     options=dict(stored(model),num_ctx=max(context,stored(model).get("num_ctx",0)));first=None;usual=None
@@ -613,8 +615,8 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
                 moved=True
             if not moved:empty=bool(dry);break
     else:
-        # Phase B: every way gets a guaranteed floor of tuning tries, the quickest first.
-        for w in sorted((w for w in alive if best_of(w)),key=lambda w:best_of(w)["step"]):
+        # Phase B: every way gets a guaranteed floor of tuning tries, the quickest first. Not in mode fastest first.
+        for w in [] if greedy else sorted((w for w in alive if best_of(w)),key=lambda w:best_of(w)["step"]):
             while spent[w]<floor and more() and number<most-2:
                 batch=ideas_for(w,min(2,floor-spent[w]))
                 if not batch:break
@@ -628,6 +630,7 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
             for w in alive:
                 b=best_of(w)
                 if not b or w in closed:continue
+                if greedy and w!=lead:continue
                 if w!=lead and b["step"]>top*1.20 and spent[w]>=floor:closed[w]="slower";tell(w,"slower",percent=round(100*(b["step"]/top-1)));continue
                 open_.append(w)
             tell(lead,"leader");moved=False
@@ -1023,7 +1026,7 @@ def alone():
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
     ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","hub","hub-get","folder","add-file","drop","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","clear","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
-    ap.add_argument("--advise");ap.add_argument("--scope",default="auto",choices=("auto","one_card","cards","cards_ram","cpu"));ap.add_argument("--cards",default="");ap.add_argument("--per-way",type=int,default=0);ap.add_argument("--adaptive",action="store_true")
+    ap.add_argument("--advise");ap.add_argument("--scope",default="auto",choices=("auto","one_card","cards","cards_ram","cpu"));ap.add_argument("--cards",default="");ap.add_argument("--per-way",type=int,default=0);ap.add_argument("--adaptive",action="store_true");ap.add_argument("--only-way",default="");ap.add_argument("--greedy",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -1070,7 +1073,7 @@ def main():
     if a.strain:return contest.strain(sys.modules[__name__],a.strain,stopping.is_set)
     if a.contest:return contest.run(sys.modules[__name__],[m for m in a.contest.split(",") if any(x["name"]==m for x in installed()[1])],a.name.split(","),a.tests,stopping.is_set)
     if a.speed:
-        fastest(a.speed,a.minutes,a.most,a.web,a.scope,[c for c in a.cards.split(",") if c] or None,a.per_way,a.adaptive)
+        fastest(a.speed,a.minutes,a.most,a.web,a.scope,[c for c in a.cards.split(",") if c] or None,a.per_way,a.adaptive,a.only_way,a.greedy)
         # Speed alone is not enough: the quickest way is then adjusted until it sees best.
         if not stopping.is_set():clear(a.speed)
         return
