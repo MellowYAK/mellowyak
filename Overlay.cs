@@ -92,7 +92,20 @@ sealed partial class Yak {
         CardShow("listen",all,T(writes?"speech.transcribing":"card.listening"));HeardSays(heardWords,writes);
     }
     // The newest two lines. Words that came again unchanged are sure; the last ones can still change and are a little paler.
+    System.Threading.EventWaitHandle voiceActivity;
+    System.Windows.Threading.DispatcherTimer voiceExpiry;
+    void SignalVoiceActivity(){
+        try{
+            if(voiceActivity==null){
+                voiceActivity=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,"HeyYakVoiceActivity");
+                voiceExpiry=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromSeconds(60)};
+                voiceExpiry.Tick+=delegate {voiceExpiry.Stop();voiceActivity.Reset();};
+            }
+            voiceActivity.Set();voiceExpiry.Stop();voiceExpiry.Start();
+        }catch(System.UnauthorizedAccessException){}catch(System.Threading.WaitHandleCannotBeOpenedException){}
+    }
     void HeardSays(string words,bool last){
+        if(!String.IsNullOrWhiteSpace(words))SignalVoiceActivity();
         if(cardMode!="listen" || heardText==null)return;
         words=System.Text.RegularExpressions.Regex.Replace(words.Trim(),@"\s+"," ");if(words.Length>0 && !last)heardTimes++;if(last)HostLog("heard_live_"+heardTimes);
         int sure=0;if(last)sure=words.Length;else{while(sure<words.Length && sure<heardWords.Length && words[sure]==heardWords[sure])sure++;if(sure<words.Length){int space=words.LastIndexOf(' ',Math.Max(0,sure-1));sure=space<0?0:space;}}

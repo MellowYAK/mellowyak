@@ -113,9 +113,22 @@ try {
  Write-Host ($msg.cached -f $bundle)
  if($PrepareOnly){return}
  Write-Host ($msg.build -f $version,$sha)
- & "$src\build.cmd"
+ # Keep the running application and its files untouched during a release build.
+ $buildSource=$src
+ if($useLocal){
+  $buildSource=Join-Path $work 'inputs'
+  $inputs=git -C $src -c core.quotePath=false ls-files
+  if($LASTEXITCODE){throw $msg.error4}
+  foreach($relative in $inputs){
+   if($relative.Contains('/') -and !$relative.StartsWith('characters/') -and !$relative.StartsWith('tools/YakCompiler/')){continue}
+   $target=Join-Path $buildSource $relative
+   [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
+   Copy-Item -LiteralPath (Join-Path $src $relative) -Destination $target
+  }
+ }
+ & "$buildSource\build.cmd"
  if($LASTEXITCODE){throw $msg.error4}
- if(!(Test-Path -LiteralPath "$src\dist\HeyYak.exe" -PathType Leaf) -or !(Get-Item -LiteralPath "$src\dist\HeyYak.exe").Length){throw $msg.error4}
+ if(!(Test-Path -LiteralPath "$buildSource\dist\HeyYak.exe" -PathType Leaf) -or !(Get-Item -LiteralPath "$buildSource\dist\HeyYak.exe").Length){throw $msg.error4}
  if($useLocal){
   git -C $src add -u
   if($LASTEXITCODE){throw $msg.gitStage}
@@ -135,13 +148,13 @@ try {
  $dest=Join-Path $root ((Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$sha.Substring(0,8)+'-'+$id.Substring(0,8))
  New-Item -ItemType Directory -Force -Path $py,$root | Out-Null
  foreach($file in @('HeyYak.exe','YakCalibration.exe','worker.py','runtime_yak.py','exam.py','studio.py','models.py','engine.py','expert_plan.py','engines.py','contest.py','backup.py','tuner.py','adapters.py','optimizer.py','planner.py','probe.py','catalogue.py','hardware.py','history.py','usage_report.py','graphics_capture.py','THIRD_PARTY_NOTICES.md','LICENSE-APACHE-2.0.txt','setup_speech.py','speech_source_manifest.json','languages.txt','words.json','requirements.txt')){
-  $base=if($file -eq 'requirements.txt'){$src}else{"$src\dist"}
+  $base=if($file -eq 'requirements.txt'){$src}else{"$buildSource\dist"}
   $item=Get-Item -LiteralPath "$base\$file"
   if(!$item.Length -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw ($msg.invalid -f $file)}
   Copy-Item -LiteralPath $item.FullName -Destination $app
  }
  # Every script of the build has to be in the package, so that a new file is never left out again.
- foreach($script in (Get-ChildItem -LiteralPath "$src\dist" -Filter *.py -File)){if($script.Name -ne 'speech_runtime.py' -and !(Test-Path -LiteralPath (Join-Path $app $script.Name))){throw ($msg.invalid -f $script.Name)}}
+ foreach($script in (Get-ChildItem -LiteralPath "$buildSource\dist" -Filter *.py -File)){if($script.Name -ne 'speech_runtime.py' -and !(Test-Path -LiteralPath (Join-Path $app $script.Name))){throw ($msg.invalid -f $script.Name)}}
  $exeHash=(Get-FileHash -LiteralPath "$app\HeyYak.exe" -Algorithm SHA256).Hash
  @("$version $sha","HeyYak.exe SHA256 $exeHash") | Set-Content "$app\VERSION.txt" -Encoding Ascii
  [IO.Compression.ZipFile]::ExtractToDirectory($bundle,$py)

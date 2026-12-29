@@ -269,19 +269,31 @@ def counters(category,counter,instance="*"):
     query=pdh.OpenQuery()
     try:
         names=set(pdh.EnumObjectItems(None,None,category,pdh.PERF_DETAIL_WIZARD)[1])
-        items=[pdh.AddCounter(query,pdh.MakeCounterPath((None,category,name,None,-1,counter))) for name in names if instance in ("*",name) or name.startswith(instance+"_")]
+        items=[pdh.AddCounter(query,pdh.MakeCounterPath((None,category,name,None,-1,counter))) for name in names if instance in ("*",name) or name.lower().startswith(instance.lower()+"_")]
         pdh.CollectQueryData(query)
         if category=="GPU Engine":
             time.sleep(.25)
             pdh.CollectQueryData(query)
-        return sum(pdh.GetFormattedCounterValue(c,pdh.PDH_FMT_DOUBLE)[1] for c in items)
+        values=[]
+        for item in items:
+            try:values.append(pdh.GetFormattedCounterValue(item,pdh.PDH_FMT_DOUBLE)[1])
+            except Exception:continue
+        return max(values,default=0) if category=="GPU Engine" else sum(values)
     finally:pdh.CloseQuery(query)
 
 def counter(*args):
     try:return counters(*args)
     except Exception:return 0
 
-def shared(pid):return counter("GPU Process Memory","Shared Usage","pid_"+str(pid))/2**20
+def adapter_memory(devices):
+    values={}
+    for device in devices:
+        luid=device.get("luid","")
+        if not luid or device.get("integrated"):continue
+        name=f"luid_0x{luid[:8]}_0x{luid[8:]}"
+        try:values[luid]=counters("GPU Adapter Memory","Shared Usage",name)/2**20
+        except Exception:continue
+    return values
 
 def throttled():
     import subprocess,shutil
@@ -294,25 +306,40 @@ def throttled():
         except (OSError,ValueError,subprocess.SubprocessError):pass
     return False
 
-def occupied():
+def input_age():
     import ctypes as c
     info=(c.c_uint*2)(8,0)
-    return c.windll.user32.GetLastInputInfo(c.byref(info)) and (c.windll.kernel32.GetTickCount()-info[1])%2**32<60000
+    if not c.windll.user32.GetLastInputInfo(c.byref(info)):return 60
+    return ((c.windll.kernel32.GetTickCount()-info[1])%2**32)//1000
+
+def voice_active():
+    import win32event
+    try:
+        event=win32event.OpenEvent(0x100000,False,"HeyYakVoiceActivity")
+        return win32event.WaitForSingleObject(event,0)==0
+    except Exception:return False
 
 def preflight(options,continuing,more,phase,stop):
     start=None
     while more():
         battery=psutil.sensors_battery()
         if battery and battery.power_plugged:options.battery=False
+        age=input_age() if options.pause_work else 60
         if continuing and battery and not battery.power_plugged and not options.battery:
             phase("power")
-        elif options.pause_work and occupied():phase("idle")
+        elif age<60:phase("idle",input_age=age)
+        elif options.pause_work and voice_active():phase("voice")
         else:
-            if psutil.cpu_percent(.5)<=15 and counter("GPU Engine","Utilization Percentage")<=15:return False
+            cpu=psutil.cpu_percent(.5)
+            gpu=counter("GPU Engine","Utilization Percentage")
+            if max(cpu,gpu)<=15:return False
             now=time.monotonic()
             if start is None:start=now
             if now-start>=120:return True
-            if now-start>=5:phase("busy")
+            if now-start>=5:phase("busy",cpu=round(cpu,1),gpu=round(gpu,1),of_seconds=120)
+            stop.wait(1)
+            continue
+        start=None
         stop.wait(1)
     return False
 

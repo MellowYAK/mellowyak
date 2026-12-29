@@ -3965,7 +3965,7 @@ budget.rounds|Yak goes through the groups in order, 10 tries at a time. Each res
 budget.start_until|Search until {0}|Искать до {0}
 budget.start_forever|Search until I stop it|Искать, пока я не остановлю
 budget.checks|Check the best again (recommended)|Перепроверять лучший результат (рекомендуется)
-budget.checks_help|Three initial checks measure variation. Extra checks aim for 5% of the search time and do not use tries. Short runs may spend more on the initial checks.|Три начальные проверки оценивают разброс. На проверки отводится около 5% времени поиска, они не расходуют попытки. При коротком поиске начальные проверки могут занять больше времени.
+budget.checks_help|Under 20 new tries Yak uses stored results without repeat checks. Three opening checks are reserved for long searches. Checks aim for 5% of search time and do not count as tries.|Если новых попыток меньше 20, Як использует сохранённые результаты без повторных проверок. Три начальные проверки проводятся при долгом поиске. На проверки отводится около 5% времени, они не считаются попытками.
 results.start_point|Starting point|Исходный результат
 results.config_zero|Engine defaults|Исходные настройки движка
 results.gain|Best recorded Yak step speed vs. starting point · {0}%|Скорость лучшего записанного шага Яка по сравнению с начальной · {0}%
@@ -4071,7 +4071,7 @@ run.phase_busy|Waiting for the computer to be free|Ожидание снижен
 run.phase_idle|Paused while you work|Пауза, пока вы работаете
 run.phase_power|Waiting for mains power|Ожидание подключения к сети
 run.phase_drift|The computer slowed down briefly. Waiting a minute.|Компьютер временно замедлился. Ждём минуту.
-layout.why_spilled|Shared memory slowed writing|Общая память замедлила запись
+layout.why_spilled|The GPU ran out of its own memory and used system memory, slowing writing|Видеокарте не хватило памяти. Использование ОЗУ замедлило запись
 eng.not_here_reason_vulkan13|Requires Vulkan 1.3|Нужен Vulkan 1.3
 eng.local_key|Create a session key|Создать ключ сеанса
 eng.local_instructions|Set this key in the unofficial server on port 8484 and open the same model. Keep the server running during comparison.|Укажите этот ключ в неофициальном сервере на порту 8484 и откройте ту же модель. Не закрывайте сервер во время сравнения.
@@ -4116,3 +4116,6 @@ results.keep_outside|The best stored result was outside this comparison. The pre
 results.keep_noise|The improvement did not exceed the measurement noise threshold. The star stays where it is.|Улучшение не превысило порог погрешности измерений. Звезда остаётся на месте.
 results.keep_current|The current settings remain the best confirmed choice.|Текущие настройки остаются лучшим подтверждённым вариантом.
 results.keep_none|No qualifying result was available. The previous settings are still in use.|Подходящих результатов нет. Прежние настройки сохранены.
+run.phase_voice|Paused after voice input to Yak|Пауза после голосового ввода в Як
+run.load_reason|CPU {0}% · busiest GPU engine {1}% · waiting for both to fall to 15% or less|Процессор {0}% · самый занятый блок видеокарты {1}% · ждём снижения обоих до 15% или ниже
+run.input_reason|Keyboard or mouse input {0} s ago · resumes after 60 s without input|Ввод с клавиатуры или мыши {0} с назад · продолжение после 60 с без ввода

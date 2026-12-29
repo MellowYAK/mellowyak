@@ -6755,3 +6755,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 2026-12-29. From 0.1.0-alpha.741. Files: Wizard.cs, models.py, tuner.py and languages.txt.
 Distinguish recorded step speed from an applied change. Report stopped, unconfirmed quality, outside comparison, current and noise decisions. Use displayed arm order and hide counters during checks. Show grouped historical tries on results and explicit missing latency. Count distinct directly read documents with settings in this run only.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 3c05abb pushed to main. No installation or speed search by the assistant. Owner check: stop equal mode after two of four new tries, verify retained star explanation, group order, missing latency, migration count and no page claim with web tips off.
+
+### Alpha.743 Studio tuner v2 phase 7 follow-up — Short searches and visible waits
+
+2026-12-29. From 0.1.0-alpha.742. Files: Overlay.cs, Wizard.cs, languages.txt, models.py and optimizer.py.
+Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.

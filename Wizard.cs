@@ -572,6 +572,8 @@ sealed partial class Calibration {
             counts.Text=Yes(p,"check")?"":Joined(" · ",position>0?String.Format(L("run.way_of"),position,order.Count):"",
                 Number(p,"number")>0?String.Format(L(Number(p,"of")>0?"run.try_of":"run.try_number"),Value(p,"number"),Value(p,"of")):"",
                 Number(p,"overall")>0 && Number(p,"total")>0?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
+            if(name=="busy")action+=" · "+String.Format(L("run.load_reason"),Value(p,"cpu"),Value(p,"gpu"));
+            if(name=="idle")action+=" · "+String.Format(L("run.input_reason"),Value(p,"input_age"));
             phase.Text=action+" · "+Seconds(Number(p,"seconds"))+(Number(p,"of_seconds")>0?" / "+Seconds(Number(p,"of_seconds")):"");
             change.Text=Yes(p,"check") || name=="settling"?"":ChangeText();
             eta.Text=liveEta==null?"":String.Format(L("run.time_left"),Math.Ceiling(Number(liveEta,"seconds_left")/60));
@@ -618,15 +620,30 @@ sealed partial class Calibration {
         }
         AutomationProperties.SetName(chart,String.Format(L("run.chart_summary"),Rate(rows[0],"writing"),rows.Max(r=>Number(r,"writing")),samples.Count));
     }
+    // Read-only live rows have no selection, row indices or automatically generated column peers.
+    FrameworkElement LiveTable(string[] heads,double[] shares,IEnumerable<Line> lines){
+        var grid=new Grid();
+        foreach(double share in shares)grid.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(share,GridUnitType.Star)});
+        foreach(var cells in new[]{heads}.Concat(lines.Select(l=>l.Cells))){
+            int row=grid.RowDefinitions.Count;
+            grid.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+            for(int column=0;column<cells.Length;column++){
+                var text=T(cells[column],14,row==0?"Accent":"Text",row==0);
+                text.Margin=new Thickness(6,7,6,7);
+                Grid.SetRow(text,row);Grid.SetColumn(text,column);grid.Children.Add(text);
+            }
+        }
+        return Frame(grid);
+    }
     void SpeedTables(StackPanel tables){
         var lines=new List<Line>();
         foreach(var g in job.Rows.Where(r=>Value(r,"event")=="speed_result").GroupBy(r=>Value(Part(r,"value"),"engine"))){
             var good=g.Where(r=>Yes(r,"ok")).OrderBy(r=>Number(r,"step")).FirstOrDefault();lines.Add(new Line {Cells=new[]{Motor(g.Key),Rate(good,"reading"),Rate(good,"writing"),FirstWord(good),Yes(g.Last(),"ok")?L("say.passed"):Why(Value(g.Last(),"why")),g.Count().ToString()}});
         }
-        if(lines.Count>0)tables.Children.Add(Boxed(Sheet(new[]{L("col.engine"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.answers"),L("col.tries")},new[]{1.6,1.3,1.3,1.2,2.3,.8},lines)));
+        if(lines.Count>0)tables.Children.Add(LiveTable(new[]{L("col.engine"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.answers"),L("col.tries")},new[]{1.6,1.3,1.3,1.2,2.3,.8},lines));
         if(speedPlan!=null && Rows(speedPlan,"ways").Count>0){
             tables.Children.Add(Under(L("way.title")));
-            tables.Children.Add(Boxed(Sheet(new[]{L("col.way"),L("col.state"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.tries")},new[]{2.6,1.8,1.3,1.3,1.2,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"arm"),out now);return new Line {Cells=new[]{PlainBuild(Value(w,"build"))+" · "+WayName(Value(w,"requested")),WayState(now),Rate(now,"reading"),Rate(now,"writing"),FirstWord(now),now==null?"0":Value(now,"tries")}};}))));
+            tables.Children.Add(LiveTable(new[]{L("col.way"),L("col.state"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.tries")},new[]{2.6,1.8,1.3,1.3,1.2,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"arm"),out now);return new Line {Cells=new[]{PlainBuild(Value(w,"build"))+" · "+WayName(Value(w,"requested")),WayState(now),Rate(now,"reading"),Rate(now,"writing"),FirstWord(now),now==null?"0":Value(now,"tries")}};})));
             var left=Texts(speedPlan,"skipped");if(left.Count>0)tables.Children.Add(T(String.Format(L("way.skipped"),String.Join(" · ",left.Select(WayName))),15,"Soft"));
         }
     }
