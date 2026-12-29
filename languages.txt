@@ -4119,3 +4119,6 @@ results.keep_none|No qualifying result was available. The previous settings are 
 run.phase_voice|Paused after voice input to Yak|Пауза после голосового ввода в Як
 run.load_reason|CPU {0}% · busiest GPU engine {1}% · waiting for both to fall to 15% or less|Процессор {0}% · самый занятый блок видеокарты {1}% · ждём снижения обоих до 15% или ниже
 run.input_reason|Keyboard or mouse input {0} s ago · resumes after 60 s without input|Ввод с клавиатуры или мыши {0} с назад · продолжение после 60 с без ввода
+way.localmaxxer|Device chosen by the external server|Устройство выбирает внешний сервер
+results.local_compare|Same model with llama.cpp and experts in system memory|Та же модель в llama.cpp с экспертами в ОЗУ
+results.keep_session|The faster result needs a private comparison server. The previous settings remain active.|Более быстрый вариант требует отдельного сервера сравнения. Прежние настройки остаются активными.

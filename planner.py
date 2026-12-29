@@ -6,7 +6,7 @@ import catalogue,engine,engines,hardware,history,tuner
 
 def for_build(build,info,reference):
     rows=hardware.devices(info,build["devices"])
-    if build["engine"]=="localmaxxer":return {r["id"]:r for r in reference[:1]}
+    if build["engine"]=="localmaxxer":return {}
     if build["engine"]=="ollama":return {}
     if build["engine"]=="mistral" and build["backend"]=="cpu":return {}
     out={};remaining=list(rows)
@@ -41,14 +41,13 @@ def arms(about,info,reference,ways,builds,selected="",experimental=False,retry=F
         if build.get("status")=="unofficial":declared="not_declared"
         if declared!="declared" and not experimental:continue
         mapping=for_build(build,info,reference)
-        for requested in (["ollama"] if kind=="ollama" else ways):
-            if requested=="ollama" and kind!="ollama":continue
+        for requested in ([kind] if kind in ("ollama","localmaxxer") else ways):
+            if requested in ("ollama","localmaxxer") and requested!=kind:continue
             device_ids=requested.split(":",1)[1].split("+") if ":" in requested else []
             if any(i not in mapping for i in device_ids):continue
-            if kind=="localmaxxer" and tuner.kind(requested)!="card":continue
             devices=[mapping[i] for i in device_ids]
             if len({d["vendor"] for d in devices})>1 and build["backend"]!="vulkan":continue
-            if kind=="strata" and (len(devices)!=1 or tuner.kind(requested)=="card_ram"):continue
+            if kind=="strata" and (not devices or tuner.kind(requested).endswith("_ram") or any(not d["id"].startswith("CUDA") for d in devices)):continue
             if kind=="lmstudio" and device_ids and len(device_ids)!=len(mapping):continue
             way=tuner.kind(requested)+(":"+"+".join(sorted(d["id"] for d in devices)) if devices else "")
             arm=bid+"|"+way

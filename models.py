@@ -288,7 +288,7 @@ def understands(talk):
 
 def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=unchanged,persist=True,devices=()):
     """Starts the model with this layout, measures, and frees the cards again."""
-    server=None;engine.settled(45,stopping.is_set);ready=fitted(about,layout)
+    server=None;engine.settled(45,stopping.is_set);ready=layout if layout.get("engine")=="localmaxxer" else fitted(about,layout)
     if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
     try:
         initial=optimizer.adapter_memory(devices) if best else {}
@@ -475,7 +475,7 @@ def ways_of(rows):
         # The true reason a way has no result: it did not fit, it was cut short as slower, or the engine failed.
         if one["state"]!="measured":one["state"]={"no_room":"no_room","slow":"slow"}.get(r.get("why"),"failed")
         if r.get("ok") and (one["best_step"] is None or (-r.get("right",0),r["step"])<(-one["best_right"],one["best_step"])):
-            one.update(best_step=r["step"],best_id=r.get("id") or engine.short(r["layout"]),best_right=r.get("right",0),reading=round(r.get("reading") or 0),writing=round(r.get("writing") or 0,1),first_word=r.get("first_word"),estimated=r.get("estimated"),state="measured")
+            one.update(session_only=r.get("session_only",False),best_step=r["step"],best_id=r.get("id") or engine.short(r["layout"]),best_right=r.get("right",0),reading=round(r.get("reading") or 0),writing=round(r.get("writing") or 0,1),first_word=r.get("first_word"),estimated=r.get("estimated"),state="measured")
     ways=sorted(out.values(),key=lambda x:(x["best_step"] is None,-x["best_right"],x["best_step"] or 0))
     if ways and ways[0]["best_step"] is not None:ways[0]["state"]="leader"
     return ways
@@ -487,6 +487,7 @@ def marked_tries(model):
     rows=engine.tries(model)
     for r in rows:
         r["way"]=tuner.way(r["layout"])
+        r["session_only"]=session_only(r["layout"])
         if not r.get("right") and thinks(model) and (r.get("time") or "")<OLD_CHECK_BEFORE:r["old_check"]=True
     return rows
 def divisions(about,cards,context):
@@ -570,7 +571,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         kind="" if motor=="base" else motor
         params=dict(engine=kind) if kind else {}
         if item["managed"]:params.update(build=item["build"],backend=item["backend"])
-        if kind=="ollama":
+        if kind=="localmaxxer":seeds=[dict(context=context)]
+        elif kind=="ollama":
             seeds=[dict(context=context,batch=n) for n in (256,512,1024,2048)]
             seeds.extend(dict(context=context,threads=n) for n in set(cpu.values()))
         else:
@@ -804,6 +806,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     if stopping.is_set():reason="stopped"
     elif not best:reason="none"
     elif best.get("key")==baseline.get("key"):reason="current"
+    elif session_only(best["layout"]):reason="session"
     elif best not in ranked:reason="outside"
     elif best.get("quality") is None or best.get("right",0)<baseline.get("right",0):reason="quality"
     elif baseline.get("ok") and not optimizer.score(best,options.objective)*(1+max(.02,2*cv))<optimizer.score(baseline,options.objective):reason="noise"
@@ -821,10 +824,13 @@ def ollama_options(model,layout):
         if axis in layout:options[field]=layout[axis]
     return options
 
+def session_only(layout):
+    return layout.get("engine")=="localmaxxer" or layout.get("engine")=="ollama" and any(k in layout for k in ("library","spread","flash","pack"))
+
 def star(model,which):
     """The person chooses which configuration is loaded with the model. The quickest one is followed when a later search finds a better one; any other choice stays."""
     rows=engine.tries(model);row=next((r for r in rows if r["id"]==which and r.get("ok")),None)
-    if not row:return say(event="star",model=model,done=False,rows=rows)
+    if not row or session_only(row["layout"]):return say(event="star",model=model,done=False,rows=rows)
     layout=row["layout"]
     if layout.get("engine")=="ollama":
         keep(model,ollama_options(model,layout));engine.choose(model,"")

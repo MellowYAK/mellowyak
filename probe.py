@@ -206,15 +206,17 @@ def provider_settings(kind,build,flags):
             elif item["setting"] in ("fit","fit_target","keep","pack_v"):item["search"]=[]
         return result
     seed=dict(engine=kind)
-    if kind=="kobold":
+    if kind in ("kobold","mistral"):
         import catalogue
         if build in catalogue.builds():seed["build"]=build
-    ranges=adapters.settings(kind,seed)
+    ranges=adapters.settings(kind,seed,flags)
     names={"batch":"--blasbatchsize","threads_batch":"--blasthreads","pack":"--quantkv","flash":"--flashattention","lock":"--usemlock","mmap":"--usemmap","mtp":"--usemtp","kv_streaming":"--kv-streaming","reserve":"--vram-reserve-mib","resident":"--resident-experts"}
     rows=[]
     for stage,axes in ranges.items():
         for k,values in axes.items():
-            flag=names.get(k,"--"+k)
+            flag=names.get(k,k if k.startswith("--") else "--"+k.replace("_","-"))
+            if kind=="kobold":flag=dict(draft_amount="--draftamount",use_draft="--draftmodel",draft_layers="--draftgpulayers",smart_cache="--smartcache",cuda_mode="--usecuda").get(k,flag)
+            if kind=="strata":flag=dict(batch="--prefill",dense="STRATA_DENSE_F32",prefetch="STRATA_IO_PREFETCH",pin_gib="STRATA_ARENA_PIN_GIB").get(k,flag)
             if kind=="ollama":flag=dict(flash="OLLAMA_FLASH_ATTENTION",spread="OLLAMA_SCHED_SPREAD",pack="OLLAMA_KV_CACHE_TYPE",library="OLLAMA_LLM_LIBRARY",batch="num_batch",threads="num_thread").get(k,k)
             if kind=="lmstudio":flag=dict(batch="eval_batch_size",flash="flash_attention",talk="offload_kv_cache_to_gpu")[k]
             rows.append(dict(flags.get(flag,{}),flag=flag,setting=k,stage=stage,search=values))

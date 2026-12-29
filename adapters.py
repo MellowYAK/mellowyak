@@ -29,6 +29,8 @@ class Mistral(engine.Server):
         cmd=[str(exe),"serve","-f",self.about["file"],"--port",str(self.port)]
         flags=probe.parse(probe.read_tool(exe,env,["serve","--help"]))[0]
         if "--no-paged-attn" in flags:cmd.append("--no-paged-attn")
+        for key,values in settings("mistral",self.layout,flags)["C"].items():
+            if self.layout.get(key) in values:cmd.extend([key,str(self.layout[key])])
         if "--host" in flags:cmd+=["--host","127.0.0.1"]
         if "--num-device-layers" in flags and self.layout.get("layers"):cmd+=["--num-device-layers",str(self.layout["layers"])]
         return cmd,env
@@ -65,16 +67,23 @@ def start(about,layout,limit,stop,record):
     cls={"mistral":Mistral,"localmaxxer":External}.get(kind) or engines.SERVERS[kind]
     return cls(about,layout,limit,stop,record)
 
-def settings(kind,seed):
+def settings(kind,seed,flags=None):
     if kind=="ollama":
         return {"C":{"batch":[128,256,512,1024,2048],"threads":list(range(1,(os.cpu_count() or 1)+1)),"num_gpu":[0,8,16,32,999]},
                 "M":{"flash":["1","0"],"pack":["f16","q8_0","q4_0"],"spread":["1","0"],**({"library":libraries()} if libraries() else {})}}
     if kind=="lmstudio":return {"C":{"batch":[128,256,512,1024]},"M":{"flash":["on","off"],"talk":["memory","device"]}}
-    if kind=="strata":return {"C":{"batch":[256,512,1024,2048]},"M":{"kv":["int8","q4_0","k8v4"],"kv_streaming":[True],"reserve":[512,1024,2048],"resident":[1,2,4,8],"dense":[True]}}
+    if kind=="strata":
+        return {"C":{"batch":[256,512,1024,2048],"adapt_every":[4,8,16],"adapt_swaps":[1,2,4],"adapt_decay":[.8,.95]},
+                "M":{"kv":["int8","q4_0","k8v4"],"kv_streaming":[True],"reserve":[512,1024,2048],"resident":[1,2,4,8],"dense":[True],"prefetch":[1],"pin_gib":[1,2]}}
+    if kind=="mistral":
+        if flags is None:
+            exe,env,_=engine.for_layout(seed)
+            flags=probe.parse(probe.read_tool(exe,env,["serve","--help"]))[0]
+        return {"C":{key:values for key,values in (("--prompt-chunk-size",[128,256,512,1024]),("--max-seqs",[1,2]),("--num-threads",[1,2,4,8])) if key in flags}}
     if kind=="kobold":
-        flags=probe.flag_map(engine.for_layout(seed))
+        if flags is None:flags=probe.flag_map(engine.for_layout(seed))
         return {"C":{key:values for key,flag,values in [
             ("batch","--blasbatchsize",[128,256,512,1024]),("flash","--flashattention",["on"]),("pack","--quantkv",["q8_0","q4_0"]),
             ("lock","--usemlock",[True]),("mmap","--usemmap",[True]),("threads","--threads",list(range(1,(os.cpu_count() or 1)+1))),
-            ("threads_batch","--blasthreads",[2,4,8]),("mtp","--usemtp",[True])] if flag in flags}}
+            ("threads_batch","--blasthreads",[2,4,8]),("mtp","--usemtp",[True]),("draft_amount","--draftamount",[1,2,4,8]),("use_draft","--draftmodel",[True]),("draft_layers","--draftgpulayers",[0,999]),("smart_cache","--smartcache",[True]),("cuda_mode","--usecuda",["mmq","rowsplit"])] if flag in flags}}
     return {}

@@ -182,9 +182,15 @@ class Kobold(engine.Server):
             out+=["--blasbatchsize",number("batch",32,4096,512)]
         for key,flag in (("mmap","--usemmap"),("mtp","--usemtp"),("flash","--flashattention")):
             if layout.get(key) in (True,"on") and flag in flags:out.append(flag)
+        if layout.get("smart_cache") and "--smartcache" in flags:out.append("--smartcache")
+        if layout.get("use_draft") and about.get("draft") and "--draftmodel" in flags:
+            out+=["--draftmodel",about["draft"]]
+            if "draft_layers" in layout and "--draftgpulayers" in flags:out+=["--draftgpulayers",number("draft_layers",0,999,999)]
+        if layout.get("draft_amount") and "--draftamount" in flags:out+=["--draftamount",number("draft_amount",1,8,4)]
         if about.get("quiet") and not layout.get("think"):out+=["--jinjatemplate",about["quiet"]]
         if cards:
             out+=["--usecuda" if cards[0].startswith("CUDA") else "--usevulkan","--device",",".join(cards),"--gpulayers",number("layers",0,999,999)]
+            if "--usecuda" in out and layout.get("cuda_mode") in ("mmq","rowsplit"):out.insert(out.index("--usecuda")+1,layout["cuda_mode"])
             if len(cards)>1 and layout.get("split"):out+=["--tensor_split",*[str(max(0,float(x))) for x in layout["split"]]]
         else:out+=["--usecpu"]
         if layout.get("experts_out"):out+=["--moecpu",number("experts_out",0,999,0)]
@@ -317,7 +323,11 @@ class Strata(engine.Server):
         python=engine.program("strata")
         if not python:raise RuntimeError("no engine")
         which=known_to_strata(about)
-        if not which:raise RuntimeError("general.architecture")
+        if not which:
+            meta=engine.head(Path(about["file"]))
+            family=str(meta.get("general.architecture",""))
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+",family):raise RuntimeError("general.architecture")
+            which=(family,Path(about["file"]).stem)
         root=self.root();env=self.around()
         if shutil.disk_usage(root.anchor).free/2**20<about["mb"]*1.1+4000:raise OSError("no room")
         control=python[0].parent.parent;tool=[str(python[0]),"-X","utf8",str(control/"strata.py"),"launch"];port=engine.free_port()
@@ -329,7 +339,9 @@ class Strata(engine.Server):
                 if work.poll() is None:work.kill()
                 subprocess.run([*tool,"--stop"],env=env,cwd=str(control),capture_output=True,timeout=60,stdin=subprocess.DEVNULL,creationflags=engine.QUIET)
         made=sorted((p for p in (root/"home"/"Strata"/"launch").glob("*.json") if not p.name.endswith(".choices.json")),key=lambda p:p.stat().st_mtime)
-        if work.returncode or not made:raise RuntimeError("not prepared")
+        if work.returncode or not made:
+            lines=(root/"yak"/"prepare.log").read_text(encoding="utf-8",errors="replace").splitlines()
+            raise RuntimeError((lines or ["Strata "+str(work.returncode)])[-1][-300:])
         engine.write(self.settings(about),engine.read(made[-1]))
     @staticmethod
     def knows(program,option):
@@ -357,8 +369,10 @@ class Strata(engine.Server):
         put("--prompt-cache-every","1024");put("--prompt-cache","16");put("--conversation-cache-min-tokens","2000")
         # Yak puts the newest state of the screen into the last message of the person. The place before it is kept, so that only the new state is read.
         put("--tail-role-token",self.person_token(words))
-        for key,flag in (("kv","--kv"),("reserve","--vram-reserve-mib"),("resident","--resident-experts")):
+        for key,flag in (("kv","--kv"),("reserve","--vram-reserve-mib"),("resident","--resident-experts"),("adapt_every","--adapt-every"),("adapt_swaps","--adapt-swaps"),("adapt_decay","--adapt-decay")):
             if key in layout:put(flag,str(layout[key]))
+        indices=[c[4:] for c in layout.get("cards",[]) if re.fullmatch(r"CUDA\d+",c)]
+        if len(indices)>1:put("--gpus",",".join(indices))
         if layout.get("kv_streaming") and "--kv-streaming" not in words:words.append("--kv-streaming")
         config.update(args=words,gpu=self.card(layout),host="127.0.0.1",open_browser=False,drafting="mtp" if guesses else "off",log=str(self.LOG))
         config["thinking"]=config["ui_thinking_written"]="on" if layout.get("think") else "off"
@@ -376,6 +390,8 @@ class Strata(engine.Server):
             if seat:config["vision"]["cuda_device"]=int(seat[1])
             else:config["vision"].pop("cuda_device",None)
         now=self.root()/"yak"/"now.json";env=self.around()
+        if layout.get("prefetch"):env["STRATA_IO_PREFETCH"]="1"
+        if layout.get("pin_gib") in (1,2):env["STRATA_ARENA_PIN_GIB"]=str(layout["pin_gib"])
         if layout.get("dense"):env["STRATA_DENSE_F32"]="1" # Its makers measured quicker reading with it on cards like the Tesla P40.
         engine.write(now,config);control=python[0].parent.parent
         return [str(python[0]),str(control/"serve"/"server.py"),"--engine","strata","--config",str(now),"--host","127.0.0.1","--port",str(self.port)],env

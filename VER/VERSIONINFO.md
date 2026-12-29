@@ -6761,3 +6761,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 2026-12-29. From 0.1.0-alpha.742. Files: Overlay.cs, Wizard.cs, languages.txt, models.py and optimizer.py.
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
+
+### Alpha.744 Studio tuner v2 phase 8 follow-up — Provider-specific controls and comparison
+
+2026-12-29. From 0.1.0-alpha.743. Files: adapters.py, engines.py, models.py, optimizer.py, planner.py, probe.py, Configs.cs, Wizard.cs, languages.txt and compiler.
+Expand capability-driven draft, GPU and adaptive cache options. Preserve importer errors. Treat external placement as automatic and show the matching expert-offload result. Label settings that require a private server instead of applying an incomplete profile. Align compiler packaging lists. Read-only arm inventory included five local engines. Third-party command support remains unverified.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: check eligible engines on demand for valid measurements or provider errors and inspect session-only choices.

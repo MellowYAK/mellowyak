@@ -20,7 +20,14 @@ def axes(g,about,experimental):
     kind=g["engine"];partial=tuner.partly(about,seed)
     if kind not in ("llama","base","ik","lemonade"):
         import adapters
-        return adapters.settings(kind,seed)
+        spaces=adapters.settings(kind,seed)
+        if kind=="kobold":
+            controls=spaces["C"]
+            if not about.get("draft"):controls.pop("use_draft",None)
+            if not about.get("built"):controls.pop("mtp",None)
+            if not any(c.startswith("CUDA") for c in seed.get("cards",[])):controls.pop("cuda_mode",None)
+            elif not many and "cuda_mode" in controls:controls["cuda_mode"]=["mmq"]
+        return spaces
     flags=probe.flag_map(engine.for_layout(seed))
     result={stage:{} for stage in SHARES}
     for item in probe.space(flags,kind):
@@ -188,6 +195,9 @@ def valid(g,about,l):
     if g["backend"].startswith("cuda") and l.get("pack_v",l.get("pack"))!=l.get("pack"):return False
     if l.get("way")=="tensor" and (l.get("flash")!="on" or quant or l.get("zero") or len(g["devices"])<2 or len({c["vendor"] for c in g["devices"]})!=1):return False
     if l.get("cache") and (l.get("batch",512)>32 or l.get("repack")=="on"):return False
+    if l.get("mtp") and l.get("use_draft"):return False
+    if l.get("draft_amount") and not (l.get("mtp") or l.get("use_draft")):return False
+    if "draft_layers" in l and not l.get("use_draft"):return False
     if l.get("rtr") and l.get("experts_out"):return False
     if max(l.get("threads",1),l.get("threads_batch",1))>(psutil.cpu_count() or 1):return False
     if l.get("draft_min",0)>l.get("ahead",8):return False
@@ -211,7 +221,7 @@ def propose(g,about,top,rank,seen,options,continuing):
     def fresh(l):
         return not l.get("zero") and all(l.get(k) in values for k,(_,values) in g["rules"].items()) and valid(g,about,l) and not seen(l)
     if not seen(g["zero"]):return "zero",g["zero"]
-    if g["engine"] in ("localmaxxer","mistral"):return None
+    if g["engine"]=="localmaxxer":return None
     if g.get("conflict"):
         g["error"]=g["conflict"]
         return None
@@ -375,7 +385,7 @@ def configure(g,about,options):
 def constrained(g,layout):
     result=dict(layout)
     for k in list(result):
-        if k.startswith("--") and k not in g["space"].get("U",{}):result.pop(k)
+        if k.startswith("--") and not any(k in group for group in g["space"].values()):result.pop(k)
     for k,(mode,values) in g["rules"].items():
         if result.get(k) in values:continue
         if values[0] is None:result.pop(k,None)

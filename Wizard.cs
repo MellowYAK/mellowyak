@@ -268,7 +268,7 @@ sealed partial class Calibration {
     List<Data> SelectedArms(){
         return availableArms.Where(r=>selectedBuilds.Contains(Value(r,"build")) && (experimental || !Yes(r,"experimental")) &&
             (retryEngines || (Value(r,"state")!="refused" && Value(r,"state")!="not_compatible")) &&
-            (Value(r,"way")=="ollama" || picked.Contains(Value(r,"requested")))).ToList();
+            (Value(r,"way")=="ollama" || Value(r,"way")=="localmaxxer" || picked.Contains(Value(r,"requested")))).ToList();
     }
     void ArmChoices(Action update){
         Put(Under(L("arm.selection")));
@@ -675,8 +675,12 @@ sealed partial class Calibration {
                 string id=Value(w,"best_id"),name=Joined(" · ",PlainBuild(Value(w,"build")),WayName(Value(w,"way")),Yes(w,"experimental")?L("arm.not_declared"):"");bool measured=Value(w,"best_step")!="";
                 string text=!measured?(Value(w,"state")=="slow"?String.Format(L("way.slow"),Value(w,"tries")):Why(Value(w,"state")=="failed"?"failed":"no_room")):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Rates(w),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
                 if(Number(w,"grouped")>0)text+=" · "+String.Format(L("way.grouped"),(int)(Number(w,"tries")+Number(w,"grouped")),Value(w,"tries"));
+                if(Value(w,"way")=="localmaxxer"){
+                    var reference=tries.Where(r=>Yes(r,"ok") && (Value(r,"engine")=="llama" || Value(r,"engine")=="base") && Number(Part(r,"layout"),"experts_out")>0).OrderByDescending(r=>Number(r,"right")).ThenBy(r=>Number(r,"step")).FirstOrDefault();
+                    text+=Environment.NewLine+L("results.local_compare")+" · "+(reference==null?L("results.not_measured"):Rates(reference)+" · "+StepText(reference));
+                }
                 string badge=Joined(" · ",Value(w,"state")=="leader"?L("results.quickest"):"",Value(w,"arm")==used?L("results.in_use"):"");
-                lines.Add(Entry(name,text,badge,measured && Value(w,"arm")!=used?B(L("btn.star"),delegate {starring=id;Star();},"Plain",null,L("btn.star")+", "+name):null));
+                lines.Add(Entry(name,text,badge,measured && !Yes(w,"session_only") && Value(w,"arm")!=used?B(L("btn.star"),delegate {starring=id;Star();},"Plain",null,L("btn.star")+", "+name):null));
             }
             if(advice!=null && adviceFor==model)foreach(var w in Rows(advice,"ways").Select(x=>Value(x,"way")).Where(x=>!ways.Any(y=>Value(y,"way")==x)))lines.Add(Entry(WayName(w),L("results.not_measured"),""));
             Put(Group(lines));
@@ -688,10 +692,11 @@ sealed partial class Calibration {
             Action show=delegate {
                 var r=tries.First(x=>Value(x,"id")==starring);bool fine=Yes(r,"ok");
                 about.Text=!fine?Joined(" · ",Why(Value(r,"why")),Value(r,"error")==""?"":String.Format(L("eng.failure"),Value(r,"error"))):Joined(" · ",Motor(Value(Part(r,"layout"),"engine")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),String.Format(L("configs.right"),Value(r,"right")),L("strain.memory")+": "+Memory(r),String.Format(L("configs.measured"),Math.Max(1,Number(r,"runs")),Value(r,"time")));
-                if(use!=null)use.IsEnabled=fine && !Yes(r,"star") && job==null;
+                if(Yes(r,"session_only"))about.Text+=" · "+L("results.keep_session");
+                if(use!=null)use.IsEnabled=fine && !Yes(r,"session_only") && !Yes(r,"star") && job==null;
             };
             var view=Sheet(new[]{L("configs.star"),L("col.config"),L("col.reading"),L("col.writing"),L("col.first_word")},new[]{.7,4.5,1.45,1.1,1.1},tries.Select(r=>new Line {Tag=r,Cells=new[]{Yes(r,"star")?"★":"",Joined(" · ",Yes(r,"experimental")?L("arm.not_declared"):"",PlainBuild(Value(r,"build")),Yes(Part(r,"layout"),"zero")?L("results.config_zero"):"",WayName(Value(r,"way")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),Configs.Motor(L,Part(r,"layout")),!Yes(r,"ok")?Why(Value(r,"why")):Yes(r,"old_check")?L("results.old_check"):Number(r,"right")<right?L("configs.wrong"):""),Rate(r,"reading"),Rate(r,"writing"),FirstWord(r)}}),
-                delegate(Line l){starring=Value((Data)l.Tag,"id");show();},delegate(Line l){starring=Value((Data)l.Tag,"id");Star();});
+                delegate(Line l){starring=Value((Data)l.Tag,"id");show();},delegate(Line l){if(!Yes((Data)l.Tag,"session_only")){starring=Value((Data)l.Tag,"id");Star();}});
             view.SelectedIndex=tries.FindIndex(r=>Value(r,"id")==starring);AutomationProperties.SetName(view,L("page.configs_list"));
             use=B(L("btn.star"),Star,"Primary");show();Put(Under(L("configs.chosen_row")));Put(about);Put(Boxed(view));Right(B(L("btn.next_tests"),delegate {Go("speed");}));Right(use);
         }

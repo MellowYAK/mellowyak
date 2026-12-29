@@ -5726,3 +5726,9 @@ Skip repeat checks below twenty new tries, reuse stored samples and reserve open
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
+
+### Alpha.744 Studio tuner v2 phase 8 follow-up — Provider-specific controls and comparison
+
+2026-12-29. From 0.1.0-alpha.743. Files: adapters.py, engines.py, models.py, optimizer.py, planner.py, probe.py, Configs.cs, Wizard.cs, languages.txt and compiler.
+Expand capability-driven draft, GPU and adaptive cache options. Preserve importer errors. Treat external placement as automatic and show the matching expert-offload result. Label settings that require a private server instead of applying an incomplete profile. Align compiler packaging lists. Read-only arm inventory included five local engines. Third-party command support remains unverified.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: check eligible engines on demand for valid measurements or provider errors and inspect session-only choices.
