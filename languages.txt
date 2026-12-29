@@ -3363,6 +3363,7 @@ may.self_wear|Change clothes?|Переодеться?
 doing.self_look|Looking at what he has|Смотрю, что у меня есть
 did.self_look|Looked at what he has|Посмотрел, что у меня есть
 may.self_look|Look at what he has?|Посмотреть, что у меня есть?
+say.size_parts|{0} GB model + {1} GB word table that stays in the PC's memory|модель {0} ГБ + таблица слов {1} ГБ, которая остаётся в памяти компьютера
 say.size_unknown|Size not known|Размер неизвестен
 say.divided|Fits when divided between the cards and memory|Помещается, если разделить между картами и памятью
 wizard.old_server|This model needs a newer Ollama. Nothing was loaded. A model file (GGUF) can be added without it.|Этой модели нужна более новая версия Ollama. Ничего не загружено. Файл модели (GGUF) можно добавить и без неё.
