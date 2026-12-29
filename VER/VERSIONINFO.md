@@ -6743,3 +6743,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 2026-12-29. From 0.1.0-alpha.739. Files: Wizard.cs, languages.txt, probe.py, engine.py and optimizer.py.
 Show engine help, defaults and editable ranges, persist choices per build and constrain seeds, sweeps and sampling. Zero remains the default reference. Unsupported options are read-only. Experimental switches are limited to performance options. Read-only space confirmed batch, attention and filtered switches. Hardware behavior requires owner testing.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source ec5a8fb pushed to main. No installation or speed search by the assistant. Owner check: fix one setting and exclude another, then check that the search respects both.
+
+### Alpha.741 Studio tuner v2 phase 7–9 follow-up — Fix preparation failure and explain results
+
+2026-12-29. From 0.1.0-alpha.740. Files: engine.py, models.py, Wizard.cs and languages.txt.
+Import the memory probe in the server job setup. Surface worker exceptions with the failing function and line. Show engine versions with optional build details, distinguish per-way results from the overall winner, explain estimated step time and report grouped legacy tries without changing history. Prior worker stderr was not captured. Diagnosis from launch code and empty engine output.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: repeat equal mode with four new tries, verify loading and persisted results, plain names, grouped counts and whole-step timing.

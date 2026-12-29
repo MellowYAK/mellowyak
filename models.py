@@ -465,6 +465,7 @@ def ways_of(rows):
     for r in rows:
         w=tuner.way(r["layout"]);one=out.setdefault(r.get("arm") or w,dict(way=w,arm=r.get("arm",w),build=r.get("build",""),experimental=r.get("experimental",False),kind=tuner.kind(w),best_step=None,best_id="",best_right=0,reading=0,writing=0,tries=0,state="no_room"))
         if not r.get("check_only"):one["tries"]+=1
+        one["grouped"]=one.get("grouped",0)+r.get("grouped",0)
         # The true reason a way has no result: it did not fit, it was cut short as slower, or the engine failed.
         if one["state"]!="measured":one["state"]={"no_room":"no_room","slow":"slow"}.get(r.get("why"),"failed")
         if r.get("ok") and (one["best_step"] is None or (-r.get("right",0),r["step"])<(-one["best_right"],one["best_step"])):
@@ -515,6 +516,11 @@ def quicker(one,other,share):
 def fastest(*args,**kwargs):
     live=Live()
     try:return run_search(live,*args,**kwargs)
+    except Exception as exc:
+        import traceback
+        frame=traceback.extract_tb(exc.__traceback__)[-1]
+        say(event="speed_error",location=f"{frame.name} ({frame.lineno})",error=f"{type(exc).__name__}: {str(exc)[:300]}")
+        raise
     finally:
         live.close()
         if live.info.get("engine")=="lmstudio":engines.rest()

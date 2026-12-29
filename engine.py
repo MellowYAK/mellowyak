@@ -372,7 +372,7 @@ class Server:
         self.seconds=round(time.monotonic()-began,1)
         if not self.ready:self.close()
     def together(self):
-        import win32api,win32con,win32job
+        import psutil,win32api,win32con,win32job
         self.job=win32job.CreateJobObject(None,"");limits=win32job.QueryInformationJobObject(self.job,win32job.JobObjectExtendedLimitInformation);limits["BasicLimitInformation"]["LimitFlags"]|=win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE|win32job.JOB_OBJECT_LIMIT_PROCESS_MEMORY
         limits["ProcessMemoryLimit"]=int(.85*psutil.virtual_memory().available)
         win32job.SetInformationJobObject(self.job,win32job.JobObjectExtendedLimitInformation,limits);win32job.AssignProcessToJobObject(self.job,win32api.OpenProcess(win32con.PROCESS_ALL_ACCESS,False,self.process.pid))
@@ -483,7 +483,10 @@ def tries(model):
         if about:
             current=history.fields(about,r["layout"])
             if current["model_id"]!=r.get("model_id") or current["build"]!=r.get("build"):continue
-        out.setdefault(r.get("key") or short(r["layout"]),dict(r))
+        key=r.get("key") or short(r["layout"])
+        if key in out and r.get("migrated") and not r.get("check_only"):
+            out[key]["grouped"]=out[key].get("grouped",0)+1
+        else:out.setdefault(key,dict(r))
     for p in (kept.get("profiles") or {}).values():
         r=p.get("result") or {}
         if p.get("history_deleted") or not about or not same_cards(p.get("cards")) or not r.get("step"):continue

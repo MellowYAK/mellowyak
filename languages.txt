@@ -3817,7 +3817,7 @@ way.cpu|Processor only|Только процессор
 way.title|The ways compared|Сравниваемые способы
 way.waiting|Waiting|Ожидает
 way.measuring|Measuring…|Измеряю…
-way.best|Best so far · {0}|Лучший результат · {0}
+way.best|Its best · {0}|Лучший результат способа · {0}
 way.slower|stopped: {0}% slower than the best way|остановлено: на {0}% медленнее лучшего способа
 way.no_room|does not fit|не помещается
 way.leader|the quickest so far|пока самый быстрый
@@ -4103,3 +4103,9 @@ adv.draft_min|Minimum draft length|Минимальная длина черно�
 adv.draft_p|Minimum draft probability|Минимальная вероятность черновика
 adv.see_min|Minimum image tokens|Минимум токенов изображения
 adv.see_max|Maximum image tokens|Максимум токенов изображения
+run.whole_step|Estimated Yak step · {0} for reading, writing and images when used. Less time is better.|Оценка шага Яка · {0} на чтение, запись и обработку изображений при наличии. Чем меньше время, тем лучше.
+run.worker_error|Search stopped in {0} · {1}|Поиск остановлен в {0} · {1}
+way.grouped|{0} recorded tries grouped into {1} distinct configurations during migration|При переносе {0} попыток объединены в {1} уникальных конфигураций
+eng.build_details|Build details|Сведения о сборке
+eng.local_version|Bundled version|Встроенная версия
+eng.llama_name|llama.cpp|llama.cpp
