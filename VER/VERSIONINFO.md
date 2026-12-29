@@ -6712,4 +6712,4 @@ Owner verified alpha.733 live phases, change, ETA and translations. Phase 3 addr
 
 2026-12-29. From 0.1.0-alpha.734. Files: hardware.py, models.py, Wizard.cs, languages.txt and packaging.
 Discover processor topology and Windows ISA flags, memory, battery, DXGI adapters, unified memory, driver inventory, compute accelerators and devices outside DXGI. Use backend IDs and capacity for device combinations. Search refreshes the local cache. Read-only hardware and advice commands returned two physical GPUs and six available ways here. Other hardware remains unverified.
-Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: open the speed page, check device names and verify the offered ways match those devices.
+Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source ea2c146 pushed to main. No installation or speed search by the assistant. Owner check: open the speed page, check device names and verify the offered ways match those devices.
