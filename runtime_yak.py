@@ -12,6 +12,7 @@ import sys
 import time
 import urllib.request
 import uuid
+import runs
 
 class LocalOnly(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
@@ -3068,6 +3069,8 @@ def known_methods(req):
         req["_lessons"]=known_lessons(c,program)
     result=[dict(task=title,program="general" if general else program,steps=json.loads(body)["steps"],confidence=confidence(ok,fail)) for _,title,body,ok,fail in rows]
     result+=[dict(task=t,learned_in_another_program=p,steps=json.loads(b)["steps"],confidence=confidence(ok,fail,True)) for _,p,t,b,ok,fail in others]
+    runs.note("remembered",dict(kind="methods",rows=[dict(id=r[0],title=r[1],text=" → ".join(step_text(s) for s in json.loads(r[2])["steps"])) for r in rows]+[dict(title=t,text=" → ".join(step_text(s) for s in json.loads(b)["steps"])) for _,p,t,b,ok,fail in others]))
+    if req["_lessons"]:runs.note("remembered",dict(kind="lessons",rows=[dict(title=x) for x in req["_lessons"]]))
     req["_methods_failed"]=[dict(task=t,program=program,steps=json.loads(b)["steps"],times=n) for t,b,n in failed]
     req.setdefault("_methods_given",{}).update({row[0]:json.loads(row[2])["steps"] for row in rows})
     diagnostic("method_memory",count=len(result),general=general,other_programs=len(others),failed=len(failed),lessons=len(req["_lessons"]),lookup_ms=int((time.monotonic()-started)*1000))
@@ -3095,6 +3098,9 @@ def keep_task_result(req,kind,reason,started):
             (task_id,conversation_id(req),program,method_title(req) or "",json.dumps(steps),kind,str(reason or "")[:60],int((req.get("_planner") or {}).get("calls",0)),
              int((time.monotonic()-started)*1000),req.get("_method_row"),int(bool(req.get("_method_counted"))),time.time(),json.dumps(req.get("_rules_tried") or [])))
         c.execute("DELETE FROM task_results WHERE turn NOT IN (SELECT turn FROM task_results ORDER BY stamp DESC LIMIT 500)")
+    try:propose_site(req)
+    except InterruptedError:raise
+    except Exception as exc:diagnostic("memory_write_failed",type=type(exc).__name__)
     return True
 
 FEEDBACK_KINDS=dict(slow="it worked, but it was too slow",partly="only a part of it was done",extra="Yak went on and did more than was asked",
@@ -3130,6 +3136,7 @@ def keep_feedback(req):
     # A result that was reached counts for the way, whatever Yak said. A part, or only the last action, says nothing about the whole way.
     verdict=True if "said_failed" in kinds else None if "partly" in kinds or scope=="last" else worked
     for one in turns:rate_task(one,verdict)
+    runs.verdict(turn,worked=worked,kinds=kinds,scope=scope,note=note,pictures=[str(folder/name) for name in kept])
     trace("event",dict(kind="task_feedback",turn=turn,worked=worked,kinds=kinds,scope=scope,note=note,pictures=len(kept)))
     diagnostic("task_feedback",rated_turn=turn,worked=worked,scope=scope,count=len(kinds),pictures=len(kept),has_note=bool(note))
     return True
@@ -3203,6 +3210,12 @@ def rate_task(turn,worked):
     """The person's own verdict counts double and overrides what Yak concluded by itself."""
     known=count_verdict(turn,worked)
     if known:
+        # The record of the request shows what this verdict changed in the memory.
+        with db() as c:
+            way=c.execute("SELECT m.id,m.title,m.ok,m.fail FROM task_results t JOIN memory m ON m.id=t.method WHERE t.turn=?",(turn,)).fetchone();rules=c.execute("SELECT rules FROM task_results WHERE turn=?",(turn,)).fetchone()
+            site=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='site'") if json.loads(b).get("turn")==turn),None)
+        try:runs.verdict(turn,worked=worked,way=dict(id=way[0],title=way[1],ok=way[2],fail=way[3]) if way and worked is not None else {},rules=json.loads(rules[0] or "[]") if rules else [],site=site if worked is not None else None)
+        except (OSError,ValueError) as exc:diagnostic("run_record_failed",type=type(exc).__name__)
         try:keep_for_training(turn,worked)
         except InterruptedError:raise
         except Exception as exc:diagnostic("training_record_failed",type=type(exc).__name__)
@@ -3216,6 +3229,12 @@ def count_verdict(turn,worked):
         if not row or row[6]==int(worked):return bool(row)
         program,title,steps,calls,ident,counted,before,result,duration=row
         if ident and not c.execute("SELECT 1 FROM memory WHERE id=?",(ident,)).fetchone():ident=None
+        if not title and json.loads(steps):
+            # Many models give the task no name. Then the words of the person name the way, otherwise their verdict would teach nothing.
+            title=goal_of(c,turn)[:80]
+            if len(title)<4 or private_text(title):title=""
+        if not ident and title:
+            ident=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='method' AND program=? AND title=? AND status!='deprecated'",(program,title)) if json.loads(b).get("steps")==json.loads(steps)),None)
         if not ident and title:
             ident=c.execute("INSERT INTO memory(kind,program,title,body,status,source,created,updated) VALUES('method',?,?,?,'active','observed',?,?)",
                 (program,title,json.dumps(dict(steps=json.loads(steps),calls=calls)),now,now)).lastrowid
@@ -3372,15 +3391,75 @@ def plain_address(shown):
     if len(page)>90 or re.search(r"\d{5,}|[^/#._-]{30,}|@|%40",page) or private_text(page):return None
     return p.scheme+"://"+name+page
 
-def save_site(req,evidence=None):
-    """After a confirmed task that led to a page of a website: its address and the names that were pressed to get there."""
-    import __main__ as host
-    if not memory_enabled(req) or under_examination():return
+def note_address(req,name,args,obs):
+    """The addresses that this task passed through and what was typed on each of them. From these the place of a search is learned."""
+    if name=="yak.app_open_url":seen=str(args.get("url") or "")
+    else:
+        import re
+        found=re.search(r'"RootWebArea",\s*"value":\s*("https?://(?:[^"\\\\]|\\\\.)*")',str(obs.get("result") or ""))
+        try:seen=json.loads(found[1]) if found else ""
+        except ValueError:seen=""
+    way=req.setdefault("_page_way",[])
+    if seen and (not way or way[-1].get("address")!=seen):way.append(dict(address=seen))
+    typed=args.get("text") or (args.get("values") or [None])[0] if name in ("yak.control_action","yak.surface_input") and args.get("operation") in ("set","fill","type","text","paste") else None
+    if isinstance(typed,str) and typed.strip():
+        record=(req.get("_uia_control_refs") or {}).get(args.get("ref"));label=""
+        try:label=" ".join(str(record[3].get("label") or "").split()) if record else ""
+        except (IndexError,AttributeError,TypeError):pass
+        way.append(dict(typed=" ".join(typed.split()),field=label))
+    del way[:-60]
+
+def search_place(req):
+    """Where a site takes what is looked for: the address with that part left open, the field that was filled and the page of the field. What was looked for itself is not kept here."""
+    from urllib.parse import urlsplit,parse_qsl,quote
+    import re
+    way=req.get("_page_way") or [];plain=lambda s:" ".join(str(s).split()).casefold();wanted=plain(req.get("goal"))
+    for at in range(len(way)-1,-1,-1):
+        shown=way[at].get("address")
+        if not shown:continue
+        try:p=urlsplit(shown);asked=parse_qsl(p.query)
+        except ValueError:continue
+        if p.scheme not in ("http","https") or "." not in (p.hostname or "") or "@" in p.netloc or private_text(re.sub(r"/\d+(?=/|$)","",p.path)) or re.search(r"[^/._-]{30,}|@|%40",p.path):continue
+        typed=[(i,w) for i,w in enumerate(way[:at]) if w.get("typed")];which=None
+        for key,value in asked:
+            by=next((i for i,w in reversed(typed) if plain(w["typed"])==plain(value)),None)
+            if by is not None or len(plain(value))>2 and not value.isdigit() and plain(value) in wanted:which=(key,by);break
+        if not which:continue
+        key,by=which
+        # Other parts of the address stay only when they are plain words. Codes belong to one visit.
+        kept=[quote(k)+"="+("{search}" if k==key else quote(v)) for k,v in asked if k==key or re.fullmatch(r"[a-z][a-z_-]{1,19}",v) and not re.search(r"^(?:ref|utm|src|source|token|session)",k,re.I)]
+        out=dict(address=p.scheme+"://"+p.netloc+p.path+"?"+"&".join(kept))
+        if by is not None:
+            label=way[by].get("field","")
+            if label and len(label)<=60 and not private_text(label) and plain(way[by]["typed"]) not in plain(label):out["field"]=label
+            page=next((plain_address(w["address"]) for w in reversed(way[:by]) if w.get("address")),None)
+            if page:out["page"]=page
+        return out
+    return None
+
+def site_reached(req,shown=None):
+    """The page of a website that this task led to: (site, title, body), or nothing."""
+    from urllib.parse import urlsplit
     # Only what was done in a browser belongs to the page. A page that merely stood open behind another program had once been remembered with the buttons of a calculator.
     steps=[s for s in req.get("_steps_done") or [] if s.get("action")=="app_open_url" or s.get("program") and is_browser(s["program"])]
-    if not any(s.get("action") in ("app_open_url","control_action","surface_input") for s in steps):return
-    asked=" ".join(str(req.get("goal") or "").split());title=method_title(req)
-    if not title or private_text(asked):return
+    if not any(s.get("action") in ("app_open_url","control_action","surface_input") for s in steps):return None
+    asked=" ".join(str(req.get("goal") or "").split());title=method_title(req) or asked[:80]
+    if len(title)<4 or private_text(asked):return None
+    search=search_place(req);address=plain_address(shown)
+    if search and (not address or site_name(urlsplit(address).hostname)!=site_name(urlsplit(search["address"]).hostname)):address=search.get("page") or plain_address("https://"+urlsplit(search["address"]).hostname)
+    # An address with a personal number is not kept. The last plain page before it on the same way is.
+    if not address:address=next((a for a in (plain_address(w["address"]) for w in reversed(req.get("_page_way") or []) if w.get("address")) if a),None)
+    if not address:return None
+    way=[]
+    for s in steps:
+        label=" ".join(str(s.get("control") or "").split())
+        if s.get("action")=="control_action" and label and len(label)<=30 and len(label.split())<=4 and not private_text(label) and s.get("operation") in (None,"invoke","expand","select"):way.append(label)
+    return site_name(urlsplit(address).hostname),title,dict(address=address,way=way[-4:],asked=asked[:80],turn=task_id,**(dict(search=search) if search else {}))
+
+def save_site(req,evidence=None):
+    """After a confirmed task that led to a page of a website: its address, the names that were pressed to get there and where its search is."""
+    import __main__ as host
+    if not memory_enabled(req) or under_examination():return
     shown=None
     for window in reversed(list((req.get("_observed_windows") or {}).values())):
         binding=window.get("binding")
@@ -3391,20 +3470,30 @@ def save_site(req,evidence=None):
         except InterruptedError:raise
         except Exception:continue
         if shown:break
-    address=plain_address(shown)
-    if not address:return
-    from urllib.parse import urlsplit
-    site=site_name(urlsplit(address).hostname);way=[]
-    for s in steps:
-        label=" ".join(str(s.get("control") or "").split())
-        if s.get("action")=="control_action" and label and len(label)<=30 and len(label.split())<=4 and not private_text(label) and s.get("operation") in (None,"invoke","expand","select"):way.append(label)
-    now=time.time();body=dict(address=address,way=way[-4:],asked=asked[:80],turn=task_id)
+    if not shown:return
+    found=site_reached(req,shown)
+    if not found:return
+    site,title,body=found;now=time.time()
     with db() as c:
-        same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='site' AND program=?",(site,)) if json.loads(b).get("address")==address),None)
-        if same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,title=?,body=? WHERE id=?",(now,title,json.dumps(body,ensure_ascii=False),same))
+        same=next(((i,json.loads(b)) for i,b in c.execute("SELECT id,body FROM memory WHERE kind='site' AND program=? AND status!='candidate'",(site,)) if json.loads(b).get("address")==body["address"]),None)
+        if same:
+            if same[1].get("search") and not body.get("search"):body["search"]=same[1]["search"]
+            c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,title=?,body=? WHERE id=?",(now,title,json.dumps(body,ensure_ascii=False),same[0]))
         else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('site',?,?,?,'observed',1,?,?)",(site,title,json.dumps(body,ensure_ascii=False),now,now))
         c.execute("DELETE FROM memory WHERE kind='site' AND id NOT IN (SELECT id FROM memory WHERE kind='site' ORDER BY updated DESC LIMIT 200)")
-    diagnostic("site_saved",repeated=bool(same),way=len(way[-4:]))
+    diagnostic("site_saved",repeated=bool(same),way=len(body["way"]),search=bool(body.get("search")))
+
+def propose_site(req):
+    """A page that nobody confirmed waits, unused, for the word of the person. Yes makes it known, No drops it."""
+    if not memory_enabled(req) or under_examination():return
+    found=site_reached(req)
+    if not found:return
+    site,title,body=found;now=time.time()
+    with db() as c:
+        if any(json.loads(b).get("turn")==task_id for b, in c.execute("SELECT body FROM memory WHERE kind='site'")):return
+        c.execute("INSERT INTO memory(kind,program,title,body,status,source,created,updated) VALUES('site',?,?,?,'candidate','observed',?,?)",(site,title,json.dumps(body,ensure_ascii=False),now,now))
+        c.execute("DELETE FROM memory WHERE kind='site' AND status='candidate' AND id NOT IN (SELECT id FROM memory WHERE kind='site' AND status='candidate' ORDER BY updated DESC LIMIT 60)")
+    diagnostic("site_waits",search=bool(body.get("search")))
 
 def save_program_name(req):
     """After a confirmed task that opened a program or brought it forward: how the person called it, what it is really called and where it starts. Next time "the mail" needs no guess."""
@@ -3458,13 +3547,16 @@ def known_sites(req,text):
     if not memory_enabled(req):return []
     if "_sites_known" not in req:
         goal=recall_keys(req.get("goal",""));talk=recall_keys(text[-4000:]);found=[]
-        with db() as c:rows=c.execute("SELECT program,title,body,ok,fail FROM memory WHERE kind='site' AND status='active' ORDER BY ok-fail DESC,updated DESC LIMIT 200").fetchall()
-        for site,title,body,ok,fail in rows:
-            data=json.loads(body);named=bool(recall_keys(site.split(".")[0])&talk);alike=len(recall_keys(data.get("asked",""))&goal)
-            if named or alike>=2:found.append((named,alike,dict(site=site,address=data["address"],led_to=title,person_asked=data.get("asked"),pressed=data.get("way") or None,confidence=confidence(ok,fail))))
-        found.sort(key=lambda r:(r[0],r[1]),reverse=True)
-        req["_sites_known"]=[r[2] for r in found[:5]]
-        diagnostic("site_memory",count=len(req["_sites_known"]))
+        with db() as c:rows=c.execute("SELECT id,program,title,body,ok,fail FROM memory WHERE kind='site' AND status='active' ORDER BY ok-fail DESC,updated DESC LIMIT 200").fetchall()
+        # Words of the request also meet with a preposition written onto them, as in "tofacebook".
+        near=lambda a,b:sum(any(x in y or y in x for y in b) for x in a);long=lambda s:{w for w in __import__("re").findall(r"\w{5,}",str(s).casefold())};asked_now=long(req.get("goal",""))
+        for ident,site,title,body,ok,fail in rows:
+            data=json.loads(body);search=data.get("search") or {};named=bool(recall_keys(site.split(".")[0])&talk);alike=max(len(recall_keys(data.get("asked",""))&goal),near(long(data.get("asked","")),asked_now))
+            if named or alike>=2 or search and alike:found.append((named,alike,bool(search),ident,title,dict(site=site,address=data["address"],led_to=title,person_asked=data.get("asked"),pressed=data.get("way") or None,**(dict(search=search) if search else {}),confidence=confidence(ok,fail))))
+        found.sort(key=lambda r:r[:3],reverse=True);found=found[:5]
+        req["_sites_known"]=[r[5] for r in found]
+        if found:runs.note("remembered",dict(kind="sites",rows=[dict(id=r[3],title=r[4],text=(r[5].get("search") or {}).get("address") or r[5]["address"]) for r in found]))
+        diagnostic("site_memory",count=len(found),search=sum(r[2] for r in found))
     return req["_sites_known"]
 
 def site_failed(address):
@@ -3482,7 +3574,16 @@ def rate_site(turn,worked):
         for ident,kind,row in rows:
             # The way may have come from another question or from the teacher. The same steps must not come back from there.
             if row.get("turn")!=turn and (row.get("do") or (row.get("fields") or {}).get("do")) not in refused:continue
-            if worked:c.execute("UPDATE memory SET ok=ok+2,status='active' WHERE id=?",(ident,))
+            if worked:
+                if kind=="site":
+                    # The page may be known from before. Then the older memory takes the newer way and stays one.
+                    same=next(((i,old) for i,k,old in rows if k=="site" and i!=ident and old.get("address")==row.get("address") and c.execute("SELECT 1 FROM memory WHERE id=? AND status!='candidate'",(i,)).fetchone()),None)
+                    if same:
+                        if same[1].get("search") and not row.get("search"):row["search"]=same[1]["search"]
+                        c.execute("UPDATE memory SET body=? WHERE id=?",(json.dumps(row,ensure_ascii=False),same[0]));c.execute("DELETE FROM memory WHERE id=?",(ident,));ident=same[0]
+                c.execute("UPDATE memory SET ok=ok+2,status='active',updated=? WHERE id=?",(time.time(),ident))
+            # One wrong result does not take away a page that served well before.
+            elif kind=="site":c.execute("UPDATE memory SET fail=fail+2,status=CASE WHEN ok>fail+2 THEN status ELSE 'failed' END WHERE id=?",(ident,))
             else:c.execute("UPDATE memory SET fail=fail+2,status='failed' WHERE id=?",(ident,))
             diagnostic("site_rated",worked=worked)
 
@@ -3742,6 +3843,7 @@ def turn_facts():
     return _turn_facts
 
 def diagnostic(event,_detail=None,**fields):
+    if _detail is None and event not in ("begin","end"):runs.note("note",dict(fields,what=event))
     if event in ("instant_command","instant_chain","instant_row") and "verified" in fields:turn_facts()["instant"]=bool(fields["verified"])
     elif event=="model_latency":turn_facts()["instant"]=None # From here on the model answers, and its own proof counts.
     # Public worker records contain metadata only. Private traces are isolated below.
@@ -4090,6 +4192,7 @@ def trace(kind,payload,essential=False):
     conv,turn,enabled,secret=trace_context
     if not enabled and not essential:
         return
+    if enabled:runs.note(kind,payload)
     try:
         data=json.dumps(safe_record(payload,secret),ensure_ascii=False,default=str)
         if len(data)>1048576:
@@ -4100,6 +4203,21 @@ def trace(kind,payload,essential=False):
     except Exception as exc:
         diagnostic("trace_write_failed",type=type(exc).__name__)
 
+def private_words(text):
+    """What follows a word such as password, when it looks like a real one. It never enters a record."""
+    import re
+    return [w for w in re.findall(spoken("private_value"),str(text)) if re.search(r"[^\W_]*\d|[^\w\s]",w)]
+
+def run_situation(req):
+    """Everything the window sent with the request, and what stood in front of the person at that moment."""
+    front={}
+    try:
+        import win32gui
+        hwnd=req.get("externalWindow") or win32gui.GetForegroundWindow()
+        if hwnd:front=dict(title=win32gui.GetWindowText(hwnd),program=psutil_name(hwnd))
+    except Exception:pass
+    return dict({k:v for k,v in req.items() if not k.startswith("_") and k!="strings"},yak_version=APP_VERSION,brain_mode=brain_mode(),in_front=front)
+
 def start_trace(req):
     global trace_context,_request_tag,_audio_tag
     req["_trace_link"]={}
@@ -4108,6 +4226,9 @@ def start_trace(req):
     conv=conversation_id(req)
     if conv and req.get("mode") in ("chat","task"):
         trace_context=(conv,task_id,req.get("diagnostics",True),req.get("apiKey",""))
+        if req.get("diagnostics",True):
+            try:runs.begin(task_id,run_situation(req),[req.get("apiKey",""),req.get("yakKey",""),*private_words(req.get("goal",""))])
+            except Exception as exc:diagnostic("run_record_failed",type=type(exc).__name__)
         diagnostic("turn_start",audio_run=_audio_tag,mode=req["mode"],detailed=bool(req.get("diagnostics",True)))
         diagnostic("context_host",conversation_present=True,resume=bool(req.get("resumeContext")),
                    recent_goal_count=len(req.get("recentGoals") or []),
@@ -4708,6 +4829,7 @@ def known_rules(req):
         out.append(dict(id=ident,rule=rule,holds_for=place or "everything",**({} if status=="learned" else {"not_proven_yet":True}),**({"review_of_the_task":said} if source=="review" else {})))
         if alike>=2:req.setdefault("_rules_tried",[]).append(ident)
     req["_rules_known"]={r["id"] for r in out}
+    if out:runs.note("remembered",dict(kind="rules",rows=[dict(id=r["id"],title=r["rule"],text=r["holds_for"]) for r in out]))
     return sorted(out,key=lambda r:r["id"])
 
 def update_person_memory(req,acted=False):
@@ -4894,7 +5016,7 @@ def memory_view(kind,body):
     try:data=json.loads(body)
     except ValueError:return body
     if kind=="map":return "\n".join([str(data.get("exe","")).removeprefix("app:")]+interface_text(data,4000))
-    if kind=="site":return "\n".join([str(data.get("address","")),*([" → ".join(data["way"])] if data.get("way") else [])])
+    if kind=="site":return "\n".join([str(data.get("address","")),*([" → ".join(data["way"])] if data.get("way") else []),*([data["search"]["address"]] if data.get("search") else [])])
     if kind=="lesson":
         return "\n".join([tr("mem.lesson."+data["why"]) if data.get("why") in LESSON_REASONS else tr("memory.status.failed"),*([tr("mem.lesson.instead"," → ".join(step_text(s) for s in data["instead"]))] if data.get("instead") else [])])
     return "\n".join("%d. %s"%(i,step_text(s)) for i,s in enumerate(data.get("steps",[]),1))
@@ -4947,7 +5069,7 @@ def memory_screen(req):
             name=body if kind=="program" and body.casefold().endswith(".exe") and len(body)<80 else program
             return name[:-4] if name.casefold().endswith(".exe") else name
         rows=[dict(id=i,kind=kind,person=person,program=shown(kind,program,body).casefold(),title=title,body=body,view=memory_view(kind,body),status=status,source=source,ok=ok,fail=fail,stamp=updated)
-              for i,kind,person,program,title,body,status,source,ok,fail,updated in c.execute("SELECT id,kind,person,program,title,body,status,source,ok,fail,updated FROM memory ORDER BY kind IN ('person','matter') DESC,status IN ('active','done') DESC,updated DESC LIMIT 1500")]
+              for i,kind,person,program,title,body,status,source,ok,fail,updated in c.execute("SELECT id,kind,person,program,title,body,status,source,ok,fail,updated FROM memory WHERE status!='candidate' ORDER BY kind IN ('person','matter') DESC,status IN ('active','done') DESC,updated DESC LIMIT 1500")]
         rows+=verdict_rows()
         # Without a name the first person's own facts are still about a person, not about the computer.
         return json.dumps(dict(people=[dict(key=k,name=n) for k,n in people.items()],rows=rows),ensure_ascii=False)
@@ -27179,6 +27301,8 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
     native=(req or {}).get("_native_planning_tools") or {}
     calls={}
     finish=None
+    heard=dict(parts=parts,thinking=[],calls=calls)
+    if req is not None:req["_heard"]=heard
     parser=StreamRecordParser(action_record) if action_record is not None else None
     for data in stream_events(response):
         check_cancellation()
@@ -27225,11 +27349,17 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
                 break
             change=event.get("delta") or {}
             delta=change.get("text") if isinstance(change,dict) else None
+            if isinstance(change,dict) and isinstance(change.get("thinking"),str):heard["thinking"].append(change["thinking"])
         else:
             choices=event.get("choices") or []
             choice=choices[0] if choices and isinstance(choices[0],dict) else {}
             change=choice.get("delta") or {}
             delta=change.get("content") if isinstance(change,dict) else None
+            if isinstance(change,dict):
+                heard["thinking"].append(runs.thinking_of(change))
+                if any(isinstance(d,dict) and str(d.get("type","")).endswith(".encrypted") for d in change.get("reasoning_details") or []):heard["hidden"]=True
+            heard.update({k:event[k] for k in ("model","provider") if isinstance(event.get(k),str)})
+            if choice.get("finish_reason"):heard["finish"]=choice["finish_reason"]
             if native and isinstance(change,dict):
                 for part in change.get("tool_calls") or []:
                     index=part.get("index")
@@ -27320,6 +27450,9 @@ def interruptible_stream_reply(response,provider,emit,req=None,action_record=Non
         if silent:raise ModelSilent("No answer from the provider") from exc
         raise
     finally:
+        # Also what was cut off or refused is part of the record.
+        heard=(req or {}).pop("_heard",None)
+        if heard:runs.note("model_answer",dict({k:v for k,v in heard.items() if k not in ("parts","thinking","calls")},text="".join(heard["parts"]),thinking="".join(heard["thinking"]),calls=[heard["calls"][i] for i in sorted(heard["calls"])]))
         finished.set()
         watcher.join()
 
@@ -28021,7 +28154,7 @@ def cloud_answer(req,messages,emit=None):
         # Each request selects one observed UI action. Keep action reasoning bounded.
         body["max_tokens"]=2048
     if provider==3 and req.get("mode")=="task" and (req.get("_primary_agent_execution") is True or req.get("_usage_phase","chat") in ("chat","verification")) and openrouter_low_effort_supported(model):
-        body["reasoning"]={"effort":"low","exclude":True}
+        body["reasoning"]={"effort":"low"} # The thinking comes back with the answer. It costs the same either way, and the record shows it.
     if req.get("mode")=="task" and req.get("_usage_phase","chat") in ("chat","verification") and not brain_mode():
         global _profile_model
         _profile_model=main_model;profile=model_profile(model)
@@ -28032,9 +28165,9 @@ def cloud_answer(req,messages,emit=None):
             elif "effort" in profile and provider==5:body["thinking"]={"type":"disabled" if profile["effort"]=="none" else "enabled"}
         elif profile.get("effort")=="none":
             # A model that always thinks refuses "off". It gets the least instead.
-            body["reasoning"]={"effort":"low","exclude":True} if model in _reasoning_always else {"enabled":False}
+            body["reasoning"]={"effort":"low"} if model in _reasoning_always else {"enabled":False}
         elif "effort" in profile and "reasoning" in body:
-            body["reasoning"]={"effort":profile["effort"],"exclude":True}
+            body["reasoning"]={"effort":profile["effort"]}
             # Longer thinking needs room, otherwise the action itself is cut off.
             if profile["effort"]!="low" and "max_tokens" in body:body["max_tokens"]=max(body["max_tokens"],6000)
         if profile:diagnostic("model_profile",**profile)

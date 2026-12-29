@@ -3513,7 +3513,7 @@ FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],pro
     remember=dict(type="array",items=dict(type="object")),forget=dict(type="array",items=dict(type="integer")),
     ongoing=dict(type="array",items=dict(type="object")),learned=dict(type="array",items=dict(type="object"),description="What the person teaches or corrects in this very message: rule, quote, where, replaces."),task=dict(type="string",description="After something was done on this computer: a short general name for this kind of task with the program name, in the person's language, without personal content. Otherwise an empty string."),previous_task_worked=dict(type=["boolean","null"],description="Only when the person now says that the previous task did (true) or did not (false) work, also in few words such as: yes, exactly that; or: no, not that. Otherwise null."),speaker=dict(type=["object","null"]),chat=dict(type="object")))
 
-SITES_NOTE="Pages of websites that Yak reached before for this person. If one is what is asked for now, open its address at once with app_open_url instead of searching for the way again. If it no longer shows that, go by the links in pressed or find the way on the site."
+SITES_NOTE="Pages of websites that Yak reached before for this person. If one is what is asked for now, open its address at once with app_open_url instead of searching for the way again. If it no longer shows that, go by the links in pressed or find the way on the site. search tells where this site takes what is looked for: whatever is looked for this time, open its address at once with app_open_url and with the words of now, URL-encoded, in place of {search}. Do not open the first page or look for the search field before that. field and page name the search field itself, for when the address no longer works."
 
 def only_outdated(observation):
     """Whether a step failed only because the window had moved on since the last look. Nothing was sent, and nothing stands in the way."""
@@ -4370,7 +4370,10 @@ def without_strays(req,text,observations):
 
 def remember_step(req,name,args,obs):
     """Keep one short line for every action of this task. Older observations leave the model's view, but actions must not."""
-    if obs.get("failed") or rt.is_observation(name):return
+    if obs.get("failed"):return
+    try:rt.note_address(req,name,args,obs)
+    except (KeyError,TypeError,ValueError,AttributeError):pass
+    if rt.is_observation(name):return
     step=dict(action=name.removeprefix("yak."))
     for key in ("url","operation","keys","name"):
         if args.get(key):step[key]=args[key] if isinstance(args[key],list) else str(args[key])[:300]
@@ -7729,7 +7732,7 @@ def dispatch_request(req):
         if req.get("_desktop_context_ready"):
             rt.diagnostic("visual_task",duration_ms=int((time.monotonic()-task_started)*1000))
         rt.set_agent_guard(None)
-        rt.trace_context=None
+        rt.trace_context=None;rt.runs.finish()
 
 
 rt.host_notice=emit

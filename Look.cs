@@ -120,7 +120,7 @@ sealed partial class Yak {
         ShowSheet("sheet.add","sheet.file",(Action)PickAttachment,"sheet.window",(Action)CaptureWindow,"sheet.media",(Action)PickGeneration,"desktop.tools",(Action)delegate {ShowTools(true);targetSection.IsExpanded=true;},"sheet.plan",(Action)OpenPlan);
     }
     void MenuSheet(){
-        ShowSheet("sheet.menu","chat.new",(Action)NewChat,"ui.settings",(Action)ShowSettings,"sheet.window",(Action)CaptureWindow,"sheet.plan",(Action)OpenPlan,"costs.title",(Action)ShowUsage,"colors.title",(Action)ShowColors,"chat.save_file",(Action)ExportConversation,"timing.open",(Action)ShowTaskTiming,"diag.support",(Action)delegate {ExportReport(true);},"review.check",(Action)delegate {if(child==null)Execute("review");},"sheet.help",(Action)delegate {ShowSettings();OpenSettingsPage("settings.advanced");});
+        ShowSheet("sheet.menu","chat.new",(Action)NewChat,"runs.menu",(Action)delegate {ShowRuns();},"ui.settings",(Action)ShowSettings,"sheet.window",(Action)CaptureWindow,"sheet.plan",(Action)OpenPlan,"costs.title",(Action)ShowUsage,"colors.title",(Action)ShowColors,"chat.save_file",(Action)ExportConversation,"timing.open",(Action)ShowTaskTiming,"diag.support",(Action)delegate {ExportReport(true);},"review.check",(Action)delegate {if(child==null)Execute("review");},"sheet.help",(Action)delegate {ShowSettings();OpenSettingsPage("settings.advanced");});
     }
     void PickAttachment(){
         if(child!=null)return;
@@ -500,6 +500,7 @@ sealed partial class Yak {
             bool wanted=false;try{wanted=File.Exists(DetailsFile) && File.ReadAllText(DetailsFile).Trim()=="1";}catch(Exception){}set(wanted);
         }else{numbers.Visibility=Visibility.Collapsed;var time=Words(Seconds(took),15,InkSoft);time.VerticalAlignment=VerticalAlignment.Center;time.Margin=new Thickness(8,0,4,0);row.Children.Add(time);}
         Press(row,"chat.copy",Role.Quiet,delegate {try{Clipboard.SetText(line.Text);status.Text=L("chat.copied");}catch(Exception){status.Text=L("chat.failed");}});
+        string whole=ratingTurn!=""?ratingTurn:begunTurn;if(whole!="")Press(row,"runs.open",Role.Quiet,delegate {ShowRuns(whole);});
         foreach(var b in row.Children.OfType<Button>()){b.Margin=new Thickness(0,0,4,0);b.Style=Lettering(InkSoft);b.FontWeight=FontWeights.Normal;}
         stack.Children.Add(list);stack.Children.Add(numbers);
     }

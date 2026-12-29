@@ -97,6 +97,7 @@
 "instant_parse": ["window","tab","file","folder","document","חלון","טאב","קובץ","תיקייה","מסמך","окно","вкладка","файл","папку","документ"],
 "instant_command": ["window","folder","the","of","חלון","החלון","תיקייה","התיקייה","תיקיה","התיקיה","של","окно","папку","папки"],
 "named_open_window": "בלהמ",
+"private_value": "(?i)(?:passw\\w*|passcode|pin|cvv|secret|token|api.?key|סיסמ\\w*|парол\\w*)\\s*(?:is|are|:|=|-|היא|הוא|שלי|это)?\\s*(?:is|:|=|היא)?\\s*[\"']?([^\\s\"',]{4,})",
 "private_text": "(?i)passw|passcode|\\bpin\\b|\\bcvv|secret|token|api.?key|סיסמ|парол|\\S{32,}",
 "private_text_2": "(?i)\\bcode\\b|(?<![א-ת])[הבלושמכ]?קוד(?:ים|י)?(?![א-ת])|\\bкод",
 "recall_keys.letters": "אבגדהוזחטיךכלםמןנסעףפץצקרשת",

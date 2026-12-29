@@ -4390,3 +4390,143 @@ knob.value_mmap|piece by piece|по частям
 knob.value_mlock|locked in memory|закреплена в памяти
 knob.value_mmap_mlock|piece by piece, locked|по частям, закреплена
 knob.value_dio|straight from the drive|прямо с диска
+runs.title|What Yak did|Что делал Yak
+runs.menu|What Yak did and learned|Что Yak делал и чему научился
+runs.help|Every request, from start to end. It all stays on this computer.|Каждый запрос от начала до конца. Всё остаётся на этом компьютере.
+runs.open|See everything|Показать всё
+runs.open_learned|What Yak learned|Чему научился Yak
+runs.find|Search requests and models|Поиск по запросам и моделям
+runs.filter.all|All|Все
+runs.filter.yes|Worked|Получилось
+runs.filter.no|Did not work|Не получилось
+runs.filter.stopped|Stopped|Остановлено
+runs.none|No request matches this.|Подходящих запросов нет.
+runs.no_words|A request without words|Запрос без слов
+runs.no_model|Without a model|Без модели
+runs.more|Show more|Показать ещё
+runs.room|The records take {0} MB. The oldest ones make room by themselves.|Записи занимают {0} МБ. Самые старые удаляются сами.
+runs.seconds|{0} s|{0} с
+runs.steps|Actions: {0}|Действий: {0}
+runs.yes|Worked|Получилось
+runs.no|Did not work|Не получилось
+runs.running|Working now|Выполняется
+runs.result.answer|Answered|Ответ дан
+runs.result.blocked|Not finished|Не закончено
+runs.result.stopped|Stopped|Остановлено
+runs.result.error|Ended with a fault|Завершилось сбоем
+runs.result.failed|Ended with a fault|Завершилось сбоем
+runs.result.unfinished|Not finished|Не закончено
+runs.result.cut|Broke off|Прервалось
+runs.typed|written|написано
+runs.spoken|spoken|сказано голосом
+runs.you_said|You said:|Вы сказали:
+runs.save|Save this record|Сохранить запись
+runs.save_both|Save both|Сохранить обе
+runs.files|Text for an assistant¦*.md¦With pictures¦*.zip|Текст для помощника¦*.md¦С изображениями¦*.zip
+runs.saved|Saved. An assistant can read this file: {0}|Сохранено. Этот файл может прочитать помощник: {0}
+runs.not_saved|The file was not saved. Try another place.|Файл не сохранён. Попробуйте другое место.
+runs.not_read|This record could not be read.|Не удалось прочитать запись.
+runs.training|Save for fine-tuning|Сохранить для дообучения
+runs.training_help|Everything that you judged, sorted into what worked and what did not. A language model can prepare it for training.|Всё, что вы оценили, разделено на удачное и неудачное. Языковая модель может подготовить это к обучению.
+runs.training_files|Training material¦*.zip|Материал для обучения¦*.zip
+runs.training_saved|Saved: {0} good examples from {1} requests that worked. {2}|Сохранено: хороших примеров {0}, удачных запросов {1}. {2}
+runs.model|The model|Модель
+runs.effort|thinking: {0}|размышление: {0}
+runs.settings|Model settings|Настройки модели
+runs.situation|What was set and open|Что было включено и открыто
+runs.engine|Engine and model file|Движок и файл модели
+runs.learned|What Yak learned from your answer|Чему Yak научился из вашего ответа
+runs.learned.no_answer|You have not said yet whether this worked. Yes teaches Yak this way. No keeps it from repeating it.|Вы ещё не сказали, получилось ли. «Да» учит Yak этому способу, «Нет» не даёт его повторять.
+runs.learned.nothing|This answer changed no memory, because there was no action to remember.|Этот ответ не изменил память: запоминать было нечего.
+runs.learned.way|How to do it: {0}|Как это делать: {0}
+runs.learned.rule|Your correction: {0}|Ваше исправление: {0}
+runs.learned.site|The way to {0}|Дорога на {0}
+runs.learned.search|Where the search is on {0}|Где находится поиск на {0}
+runs.learned.field|Search field: {0}|Поле поиска: {0}
+runs.learned.on|Yak uses this from now on|Yak теперь это использует
+runs.learned.off|Yak no longer uses this|Yak больше это не использует
+runs.learned.unused|Not needed in a later request yet.|В следующих запросах пока не понадобилось.
+runs.learned.used|Given to the model in later requests: {0}|Передано модели в следующих запросах: {0}
+runs.remembered|What Yak already knew when it began|Что Yak уже знал в начале
+runs.from.methods|A way that worked|Удачный способ
+runs.from.sites|A website|Сайт
+runs.from.rules|Your correction|Ваше исправление
+runs.from.lessons|What did not work before|Что раньше не получилось
+runs.alike|Other tries of the same request|Другие попытки того же запроса
+runs.alike_help|Compare two tries to see where they parted.|Сравните две попытки и увидите, где они разошлись.
+runs.compare|Compare|Сравнить
+runs.story|Step by step|Шаг за шагом
+runs.story_help|Press a line to open everything behind it.|Нажмите на строку, чтобы открыть все подробности.
+runs.kind.think|Thinks|Думает
+runs.kind.act|Acts|Действует
+runs.kind.look|Looks|Смотрит
+runs.kind.fix|Corrected|Исправлено
+runs.nothing_said|No words|Без слов
+runs.tokens|{0} tokens read, {1} written|прочитано токенов: {0}, написано: {1}
+runs.first|first word after {0}|первое слово через {0}
+runs.thinking.kept|thinking kept|размышление сохранено
+runs.thinking.hidden|the provider did not return the thinking|провайдер не вернул размышление
+runs.thinking.none|the model returned no thinking|модель не вернула размышление
+runs.thinking.older|thinking was not kept then|размышление тогда не сохранялось
+runs.way.access|by the name of the control|по имени элемента
+runs.way.keys|with the keyboard|с клавиатуры
+runs.way.mouse|with the mouse|мышью
+runs.way.picture|by a picture of the screen|по снимку экрана
+runs.way.read|by reading the window|чтением окна
+runs.way.windows|through Windows|через Windows
+runs.way.expert|by asking the expert|вопросом к эксперту
+runs.way.own|by Yak itself|самим Yak
+runs.step_failed|did not succeed|не удалось
+runs.part.thinking|Thinking|Размышление
+runs.part.answer|Its answer|Ответ модели
+runs.part.settings|Settings and numbers|Настройки и числа
+runs.part.system|Rules it was given|Полученные правила
+runs.part.messages|Everything it was sent|Всё, что ей отправлено
+runs.part.tools|Tools it could use|Доступные инструменты
+runs.part.asked|What was asked for|Что было запрошено
+runs.part.result|What came back|Что вернулось
+runs.part.checked|What Yak checked|Что проверил Yak
+runs.part.detail|Details|Подробности
+runs.empty_part|Nothing was returned here.|Здесь ничего не вернулось.
+runs.picture|A picture that was sent to the model|Снимок, отправленный модели
+runs.pictures_lost|Pictures were sent here, but older records did not keep them.|Здесь были снимки, но старые записи их не сохраняли.
+runs.back|Back|Назад
+runs.compared|Two tries side by side|Две попытки рядом
+runs.parted|They parted at action {0}.|Они разошлись на действии {0}.
+runs.not_parted|Both took the same actions.|Действия были одинаковыми.
+runs.steps_beside|The actions of both|Действия обеих
+runs.no_step|No action here|Здесь нет действия
+runs.no_steps|Neither of them acted.|Ни одна не действовала.
+runs.switches|Settings that differ|Различия в настройках
+runs.rules_differ|Not the same rules were sent|Были отправлены разные правила
+runs.unknown|not known|неизвестно
+runs.fact.stamp|When|Когда
+runs.fact.worked|Your answer|Ваш ответ
+runs.fact.result|How it ended|Чем закончилось
+runs.fact.reason|Reason|Причина
+runs.fact.provider|Provider|Провайдер
+runs.fact.upstream|Answered by|Ответил
+runs.fact.engine|Engine|Движок
+runs.fact.number_type|Number type|Тип чисел
+runs.fact.effort|Depth of thinking|Глубина размышления
+runs.fact.temperature|Temperature|Температура
+runs.fact.thinking|Thinking text|Текст размышления
+runs.fact.seconds|Whole time|Всё время
+runs.fact.first|First word after|Первое слово через
+runs.fact.calls|Questions to the model|Вопросов к модели
+runs.fact.steps|Actions|Действий
+runs.fact.looks|Looks|Просмотров
+runs.fact.failed|Did not succeed|Не удалось
+runs.fact.fixes|Corrected by Yak|Исправлено Yak
+runs.fact.input|Tokens read|Прочитано токенов
+runs.fact.cached|Read before|Прочитано раньше
+runs.fact.output|Tokens written|Написано токенов
+runs.fact.reasoning|Tokens for thinking|Токенов на размышление
+runs.fact.cost|Price|Цена
+runs.fact.program|Program in front|Программа впереди
+runs.fact.window|Window in front|Окно впереди
+runs.fact.spoken|How it was asked|Как спросили
+runs.fact.request|Request|Запрос
+runs.fact.remembered|Memories given|Передано из памяти
+runs.fact.version|Version of Yak|Версия Yak
+runs.fact.rules|Rules|Правила

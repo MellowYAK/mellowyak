@@ -218,7 +218,7 @@ sealed partial class Yak {
             row.Children.Clear();show("rate.saving");string result="";
             try{result=await SetupJob(PythonPath(),new {strings=labels,apiKey="",mode="taskFeedback",turn=turn,worked=worked},new TextBlock());}catch(Exception){}
             row.Children.Clear();
-            if(result=="saved"){show(worked?"rate.thanks_worked":"rate.thanks_failed");TurnAction(row,"rate.details",false,delegate {RateDetails(row,turn,worked);});}
+            if(result=="saved"){show(worked?"rate.thanks_worked":"rate.thanks_failed");TurnAction(row,"rate.details",false,delegate {RateDetails(row,turn,worked);});TurnAction(row,"runs.open_learned",false,delegate {ShowRuns(turn);});}
             else{show("rate.not_saved");ask();}
         };
         ask=delegate {
