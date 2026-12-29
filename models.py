@@ -410,7 +410,8 @@ def advise(model,about=None,cards=None,info=None):
         c=cards[0]
         if fits:case="one_card_fits";ways=[W("card:"+c["id"],"fits"),W("card_ram:"+c["id"],"check")]
         else:case="one_card_short";ways=[W("card_ram:"+c["id"],"short"),W("cpu","check")]
-    elif fits:case="fits_big_card";ways=[W("card:"+c["id"],"fits") for c in fits]+[W("cards:"+ids,"split"),W("card_ram:"+big[0]["id"],"check")]
+    # The model fits on a card and there are several cards: a card with computer memory is slower than the cards together, so it is not recommended (the person can still tick it).
+    elif fits:case="fits_big_card";ways=[W("card:"+c["id"],"fits") for c in fits]+[W("cards:"+ids,"split")]
     elif together:
         case="fits_together";ways=[W("cards:"+ids,"split")]
         if len(cards)>2:
@@ -596,7 +597,9 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     # One way is finished before the next begins. The person chooses whether a way is run on every chosen engine first, or every way on one engine first.
     engines_seen=list(dict.fromkeys(g["engine"] for g in groups))
     def way_place(g):return wanted.index(g["requested"]) if g["requested"] in wanted else len(wanted)
-    groups.sort(key=(lambda g:(way_place(g),engines_seen.index(g["engine"]))) if options.order=="way" else (lambda g:(engines_seen.index(g["engine"]),way_place(g))))
+    # The way that holds the star goes first among its engine's ways, so the numbers on screen are the real order from the start.
+    star_arm=next((r["arm"] for r in known if r.get("star") and r.get("ok")),None)
+    groups.sort(key=(lambda g:(way_place(g),engines_seen.index(g["engine"]))) if options.order=="way" else (lambda g:(engines_seen.index(g["engine"]),g["arm"]!=star_arm,way_place(g))))
     for i,g in enumerate(groups):g["index"]=i+1
     adaptive=adaptive or greedy
     budget=max(1,options.budget or per_way or advice["per_way"])
@@ -610,7 +613,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if finish<=now:finish+=datetime.timedelta(days=1)
         end=finish.timestamp()
     def more():return not stopping.is_set() and time.time()<end
-    def count(g):return sum(not r.get("check_only") for r in g["rows"])
+    def count(g):return len({r.get("key") or id(r) for r in g["rows"] if not r.get("check_only")}) # distinct configurations, the same count the plan and the screen use
     cv=0
     def rank(r):return (-r.get("right",0),optimizer.score(r,options.objective))
     def choose(rows):return optimizer.choose(rows,options.objective,cv,(baseline or {}).get("right",0))

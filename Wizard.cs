@@ -17,7 +17,7 @@ sealed partial class Calibration {
     string model="",pick="",netPick="",netWords="",findWords="",others="",spend="1.00";bool local,server=true,loaded,finding,searched,webTips=true,quickTune,freshTest;int most=10,asked=20;string starring="";
     Data map,speed,tuned,failed,pc=new Data(),stored=new Data();List<Data> mine=new List<Data>(),library=new List<Data>(),motors=new List<Data>(),compared=new List<Data>();List<string> catalog;
     // What Yak found on this computer for the chosen model (models.py --advise), what the person chose to compare, and how the ways stand during a search.
-    Data advice,speedPlan;string adviceFor="",runOrder="engine",resultKind="all",scope="auto",testMode="even",oneWay="";int perWay=10;bool adaptiveMode,advancedOpen;readonly HashSet<string> offCards=new HashSet<string>(),picked=new HashSet<string>();readonly Dictionary<string,Data> wayNow=new Dictionary<string,Data>();
+    Data advice,speedPlan;bool runDetailsOpen;string adviceFor="",runOrder="engine",resultKind="all",scope="auto",testMode="even",oneWay="";int perWay=10;bool adaptiveMode,advancedOpen;readonly HashSet<string> offCards=new HashSet<string>(),picked=new HashSet<string>();readonly Dictionary<string,Data> wayNow=new Dictionary<string,Data>();
     HashSet<string> rivals,fuels;string winner="",moreFor="",check="short";readonly HashSet<string> areas=new HashSet<string>(areaNames);
 
     static string CardName(Data pc,string id){var card=Rows(pc,"cards").FirstOrDefault(c=>Value(c,"id")==id);return card==null?id:PlainCard(Value(card,"name"));}
@@ -53,7 +53,7 @@ sealed partial class Calibration {
         string time=String.Format(L("unit.seconds"),Number(row,"first_word").ToString("0.0",CultureInfo.CurrentCulture));
         return Yes(row,"estimated")?String.Format(L("say.estimate"),time):time;
     }
-    static string Rates(Data row){return String.Format(L("say.rates"),Rate(row,"reading"),Rate(row,"writing"),FirstWord(row));}
+    static string Rates(Data row){return Number(row,"first_word")>0?String.Format(L("say.rates"),Rate(row,"reading"),Rate(row,"writing"),FirstWord(row)):String.Format(L("say.rates_two"),Rate(row,"reading"),Rate(row,"writing"));}
     static string Why(string why){return L("layout.why_"+(why==""?"failed":why));}
     // The newest result of each task, and beside it the best whole run, so that a good run is not hidden by later tries.
     string Skilled(Data own){
@@ -280,7 +280,7 @@ sealed partial class Calibration {
             var row=group.First();string id=group.Key;
             var source=builds.FirstOrDefault(x=>Value(x,"build")==id);
             string title=Joined(" · ",PlainBuild(id),Yes(source,"recommended")?L("advice.recommended"):"",Yes(row,"experimental")?L("arm.not_declared"):"");
-            var choice=Mark(title,selectedBuilds.Contains(id),delegate(bool on){if(on)selectedBuilds.Add(id);else selectedBuilds.Remove(id);update();});
+            var choice=Mark(title,selectedBuilds.Contains(id),delegate(bool on){int before=SelectedArms().Select(x=>Value(x,"build")).Distinct().Count();if(on)selectedBuilds.Add(id);else selectedBuilds.Remove(id);if((before>1)!=(SelectedArms().Select(x=>Value(x,"build")).Distinct().Count()>1))Draw();else update();});
             AutomationProperties.SetName(choice,title);Put(choice);
             Put(new Expander {Header=L("eng.build_details"),Content=T(id,14,"Soft",false,4)});
             Put(T(L("eng.note_"+Value(row,"engine")),14,"Soft",false,6));
@@ -344,7 +344,7 @@ sealed partial class Calibration {
         Put(Under(L("budget.title")));var fields=new Fields {Margin=new Thickness(0,0,0,6)};
         if(testMode=="fastest")fields.Children.Add(HowMany(update));
         else {
-            fields.Children.Add(Labelled(L("budget.title"),Pick(new[]{"per_way","per_engine","total","until","forever"}.Select(v=>new KeyValuePair<string,string>(v,L("budget."+v))),budgetUnit,delegate(string v){if(v!=budgetUnit){budgetUnit=v;Draw();}})));
+            fields.Children.Add(Labelled(L("budget.unit_label"),Pick(new[]{"per_way","per_engine","total","until","forever"}.Select(v=>new KeyValuePair<string,string>(v,L("budget."+v))),budgetUnit,delegate(string v){if(v!=budgetUnit){budgetUnit=v;Draw();}})));
             if(budgetUnit=="until"){
                 var time=Edit(untilTime,false,L("budget.time"));AutomationProperties.SetName(time,L("budget.time"));
                 time.TextChanged+=delegate {untilTime=time.Text.Trim();update();};fields.Children.Add(Labelled(L("budget.time"),time));
@@ -354,7 +354,7 @@ sealed partial class Calibration {
                 fields.Children.Add(Labelled(L("budget.number"),own));
             }
         }
-        fields.Children.Add(Labelled(L("say.current_engine"),Edit(Motor(EngineOf(Own)),true)));Put(fields);Put(summary);update();
+        Put(fields);Put(summary);update();
         // Advanced, folded away: which cards may be used, advice from the internet, manual settings and the engines.
         var inside=new StackPanel {Margin=new Thickness(0,8,0,0)};
         inside.Children.Add(Labelled(L("budget.objective"),Pick(new[]{"balanced","writing","start"}.Select(v=>new KeyValuePair<string,string>(v,L("budget."+(v=="start"?"start_fast":v)))),objective,delegate(string v){objective=v;})));
@@ -449,7 +449,7 @@ sealed partial class Calibration {
     bool OpenBudget {get{return testMode!="fastest" && (budgetUnit=="forever" || budgetUnit=="until");}}
     bool ValidTime(){DateTime at;return DateTime.TryParseExact(untilTime,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out at);}
     int Had(string way){return (int)Number(Rows(Own,"budget_ways").FirstOrDefault(x=>Value(x,"way")==way),"tries");}
-    string HadText(string way){int n=Had(way);var w=Rows(Own,"budget_ways").FirstOrDefault(x=>Value(x,"way")==way);return n==0?L("results.not_measured"):Joined(" · ",String.Format(L(n==1?"mode.had_one":"mode.had"),n),Number(w,"grouped")>0?String.Format(L("way.grouped"),n+(int)Number(w,"grouped"),n):"",Value(w,"best_step")==""?"":String.Format(L("way.best"),Rates(w)));}
+    string HadText(string way){int n=Had(way);var w=Rows(Own,"budget_ways").FirstOrDefault(x=>Value(x,"way")==way);return n==0?L("results.not_measured"):Joined(" · ",String.Format(L(n==1?"mode.had_one":"mode.had"),n),Value(w,"best_step")==""?"":String.Format(L("way.best"),Rates(w)));}
     // Every way that can be measured here: the advised ones, those with cards and memory, the processor, and those measured before.
     List<string> AllWays(){
         var list=Rows(advice,"ways").Select(w=>Value(w,"way")).Concat(ScopeWays("cards_ram")).Concat(new[]{"cpu"}).Concat(Rows(Own,"ways").Select(w=>Value(w,"way")).Where(w=>w!="ollama")).Distinct().ToList();
@@ -489,6 +489,12 @@ sealed partial class Calibration {
         var list=ways.Distinct().ToList();if(list.Count==0)list=adv;
         if(offCards.Count>0)list=list.Where(w=>w=="cpu" || !w.Substring(w.IndexOf(':')+1).Split('+').Any(offCards.Contains)).ToList();
         return list.Count==0?new List<string>{"cpu"}:list;
+    }
+    // The person counts new tries: try 1 of 3 in this way, with the tries kept from before said apart.
+    string NewTryText(double number,double of,Data group){
+        double had=Math.Min(Number(group,"tries_done"),Math.Max(0,number-1));
+        string text=String.Format(L("run.try_of"),number-had,of-had)+" · "+String.Format(L("run.tries_left"),Math.Max(0,of-number));
+        return had>0?text+" · "+String.Format(L("run.kept_before"),had):text;
     }
     void SeedsFile(string what){
         Data got=null;
@@ -562,14 +568,21 @@ sealed partial class Calibration {
         if(job==null){Left(B(L("wizard.back"),delegate {Turn("speed");}));return;}
         var box=new StackPanel();var title=T(L("run.now_testing"),18,"Accent",true);var device=T("",18,"Text",true);
         var counts=T("");var phase=T("");var change=T("",15,"Soft");var eta=T("",15,"Soft");
-        foreach(var t in new[]{title,device,counts,phase,change,eta})box.Children.Add(t);
+        // The card says only what is needed at a glance: what runs, how far it is, what happens now and how long is left. The rest is under Show details.
+        var progress=new ProgressBar {Height=8,Minimum=0,Maximum=1,Margin=new Thickness(0,8,0,8)};AutomationProperties.SetName(progress,L("run.progress"));
+        foreach(var t in new FrameworkElement[]{title,device,counts,progress,phase,eta})box.Children.Add(t);
         Put(Frame(box,"Page","Line",16));
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
         var start=T("");var best=T("");
         pair.Children.Add(Frame(start,"Page","Line",14));pair.Children.Add(Frame(best,"Page","Line",14));Put(pair);
-        var chart=new Canvas {Height=145,ClipToBounds=true,Focusable=true};Put(chart);
-        Put(T(L("run.legend"),14,"Soft",false,12));
-        var tables=new StackPanel();Put(tables);
+        var inside=new StackPanel();
+        inside.Children.Add(change);
+        var chart=new Canvas {Height=145,ClipToBounds=true,Focusable=true};inside.Children.Add(chart);
+        inside.Children.Add(T(L("run.legend"),14,"Soft",false,12));
+        var tables=new StackPanel();inside.Children.Add(tables);
+        var details=new Expander {Header=T(L("run.details"),16,"Text",true),Content=inside,IsExpanded=runDetailsOpen,Margin=new Thickness(0,12,0,0)};
+        details.Expanded+=delegate {runDetailsOpen=true;SpeedChart(chart);};details.Collapsed+=delegate {runDetailsOpen=false;};
+        AutomationProperties.SetName(details,L("run.details"));Put(details);
         int revision=-1;string said="";Data announced=null;string lastArm="";double lastNumber=0,lastOf=0;
         chart.SizeChanged+=delegate {if(job!=null && page=="speed.run")SpeedChart(chart);};
         tickJob=delegate {
@@ -585,10 +598,11 @@ sealed partial class Calibration {
             double shownNumber=Yes(p,"check") || Number(p,"number")<=0?lastNumber:Number(p,"number"),shownOf=Number(p,"of")>0 && !Yes(p,"check")?Number(p,"of"):lastOf;
             counts.Text=Joined(" · ",position>0?String.Format(L("run.way_of"),position,order.Count):"",
                 Yes(p,"check")?(shownNumber>0?String.Format(L("run.check_after"),shownNumber,shownOf):""):
-                shownNumber>0?(shownOf>0?String.Format(L("run.try_of"),shownNumber,shownOf)+" · "+String.Format(L("run.tries_left"),Math.Max(0,shownOf-shownNumber)):String.Format(L("run.try_number"),shownNumber)):"",
+                shownNumber>0?(shownOf>0?NewTryText(shownNumber,shownOf,group):String.Format(L("run.try_number"),shownNumber)):"",
                 Number(p,"overall")>0 && Number(p,"total")>0?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
             if(name=="busy")action+=" · "+String.Format(L("run.load_reason"),Value(p,"cpu"),Value(p,"gpu"));
             if(name=="idle")action+=" · "+String.Format(L("run.input_reason"),Value(p,"input_age"));
+            if(Number(p,"total")>0 && Number(p,"overall")>0){progress.Maximum=Number(p,"total");progress.Value=Number(p,"overall")-1;}
             phase.Text=action+" · "+Seconds(Number(p,"seconds"))+(Number(p,"of_seconds")>0?" / "+Seconds(Number(p,"of_seconds")):"");
             Func<string,string> armName=a=>{var g=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==a);return g==null?"":Joined(" · ",PlainBuild(Value(g,"build")),WayName(Value(g,"requested")));};
             change.Text=(name=="unloading" || name=="settling") && Value(p,"done_arm")!=""?String.Format(L("run.way_finished"),armName(Value(p,"done_arm")),armName(Value(p,"next_arm"))):name=="loading"?L("run.reload_why"):Yes(p,"check") || name=="settling"?"":ChangeText();
@@ -681,18 +695,18 @@ sealed partial class Calibration {
         }
         if(tries.Count==0)Put(Notice("info",L("say.not_tested"),L("say.find_fastest_help")));
         var ways=Rows(Own,"ways");if(local)Advise();
-        var measuredWays=ways.Where(w=>w.ContainsKey("way") && Value(w,"way")!="ollama").ToList();
+        // Only ways the person chose (or Yak recommends) are compared for fairness; a way left unticked on purpose is not a reason to warn.
+        var chosenWays=new HashSet<string>(picked.Concat(Rows(advice,"ways").Select(x=>Value(x,"way"))));
+        var measuredWays=ways.Where(w=>w.ContainsKey("way") && Value(w,"way")!="ollama" && chosenWays.Contains(Value(w,"way"))).ToList();
         if(measuredWays.Count>1 && measuredWays.Max(w=>Number(w,"tries"))>measuredWays.Min(w=>Number(w,"tries"))){
             var most_=measuredWays.OrderByDescending(w=>Number(w,"tries")).First();var least_=measuredWays.OrderBy(w=>Number(w,"tries")).First();
             Put(Notice("warn",L("results.unfair"),String.Format(L("results.unfair_help"),WayName(Value(most_,"way")),Value(most_,"tries"),WayName(Value(least_,"way")),Value(least_,"tries"))));
-            Put(Buttons(B(L("btn.next_tests"),delegate {testMode="even";Go("speed");},"Primary","NextTests")));
         }
         if(ways.Count>0){
             Put(Under(L("results.by_way")));var lines=new List<FrameworkElement>();string used=Value(tries.FirstOrDefault(r=>Yes(r,"star")),"arm");
             foreach(var w in ways){
                 string id=Value(w,"best_id"),name=Joined(" · ",PlainBuild(Value(w,"build")),WayName(Value(w,"way")),Yes(w,"experimental")?L("arm.not_declared"):"");bool measured=Value(w,"best_step")!="";
                 string text=!measured?(Value(w,"state")=="slow"?String.Format(L(Number(w,"tries")==1?"way.slow_one":"way.slow"),Value(w,"tries")):Why(Value(w,"state")=="failed"?"failed":"no_room")):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Rates(w),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
-                if(Number(w,"grouped")>0)text+=" · "+String.Format(L("way.grouped"),(int)(Number(w,"tries")+Number(w,"grouped")),Value(w,"tries"));
                 if(Value(w,"way")=="localmaxxer"){
                     var reference=tries.Where(r=>Yes(r,"ok") && (Value(r,"engine")=="llama" || Value(r,"engine")=="base") && Number(Part(r,"layout"),"experts_out")>0).OrderByDescending(r=>Number(r,"right")).ThenBy(r=>Number(r,"step")).FirstOrDefault();
                     text+=Environment.NewLine+L("results.local_compare")+" · "+(reference==null?L("results.not_measured"):Rates(reference)+" · "+StepText(reference));

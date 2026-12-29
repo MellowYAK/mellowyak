@@ -3887,6 +3887,7 @@ col.overall|Overall|Общий результат
 say.times_faster|{0}× faster than the start|В {0} раза быстрее исходного варианта
 say.estimate|About {0}|Около {0}
 say.rates|Reading {0} · Writing {1} tokens/s · First word {2}|Чтение {0} · Запись {1} токенов/с · Первое слово {2}
+say.rates_two|Reading {0} · Writing {1} tokens/s|Чтение {0} · Запись {1} токенов/с
 layout.why_shares|Check this setting — card shares.|Проверьте настройку — доли карт.
 layout.why_layers|Check this setting — layer count.|Проверьте настройку — число слоёв.
 layout.why_context|Check this setting — context size.|Проверьте настройку — размер контекста.
@@ -3919,7 +3920,7 @@ run.phase_settling|Other cards next: resting after the memory was freed|Даль
 run.phase_cooling|Same cards: a short cool-down before the next try|Те же карты: короткая пауза перед следующей попыткой
 run.try_of|Try {0} of {1}|Попытка {0} из {1}
 run.try_number|Try {0}|Попытка {0}
-run.way_of|Group {0} of {1}|Группа {0} из {1}
+run.way_of|Part {0} of {1} (one engine on one way)|Часть {0} из {1} (один движок на одном способе)
 run.overall_of|{0} of {1} new tries|Новая попытка {0} из {1}
 run.changing|Trying {0} — {1} instead of {2}|Проверяю параметр «{0}» — {1} вместо {2}
 run.config_zero|Engine defaults|Исходные настройки движка
@@ -4053,7 +4054,7 @@ arm.no_room|The model did not fit.|Модель не поместилась.
 arm.exhausted|All nearby settings were tried.|Проверены все близкие варианты.
 arm.try_again|Try other settings on incompatible engines|Проверить другие настройки несовместимых движков
 arm.selection|Which engines should Yak compare?|Какие движки сравнить?
-arm.counts|{0} groups · {3} new tries · {2} stored before are kept · {1} in all afterwards|Групп: {0} · новых попыток: {3} · сохранённые {2} остаются · всего после: {1}
+arm.counts|{0} parts (engine × way) · {3} new tries · {2} stored before are kept · {1} in all afterwards|Частей (движок × способ): {0} · новых попыток: {3} · сохранённые {2} остаются · всего после: {1}
 arm.none|Select an engine and a way it can use.|Выберите движок и доступный ему способ.
 arm.install|Add another version|Добавить другую версию
 mode.combined|Divide the total equally|Разделить общее число поровну
@@ -4161,3 +4162,7 @@ filter.cards|Split between cards|Разделение между картами
 filter.card_ram|One card + computer memory|Одна карта + память компьютера
 filter.cards_ram|Cards + computer memory|Карты + память компьютера
 filter.cpu|Processor only|Только процессор
+budget.unit_label|Count the tries|Как считать попытки
+run.kept_before|{0} from earlier searches kept|из прошлых поисков сохранено: {0}
+run.details|Show details: what changes, graph and every number|Подробнее: что меняется, график и все числа
+run.progress|Progress of the new tries|Ход новых попыток
