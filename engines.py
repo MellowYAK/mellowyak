@@ -309,10 +309,10 @@ class Strata(engine.Server):
     """Strata keeps the experts that a mixture model really uses on one card and the rest in ordinary memory. It has its own prepared copy of a model, which is made once.
     Everything it writes lies in one folder beside it, and it answers this computer only."""
     LOG=engine.HOME/"Logs"/"Private"/"LocalAI"/"strata.log"
-    def __init__(self,about,layout,limit=300,stop=lambda:False,record=False):
-        # The first use of a model checks and rearranges its files, which can take ten minutes. That is not part of the time to start.
-        if not self.settings(about).is_file():self.prepare(about,layout,stop)
-        super().__init__(about,layout,limit,stop,record)
+    def __init__(self,about,layout,limit=300,stop=lambda:False,record=False,on_wait=None):
+        # The first use of a model checks and rearranges its files, which can take ten minutes. That is not part of the time to start, and the person sees it as its own step.
+        if not self.settings(about).is_file():self.prepare(about,layout,stop,on_wait)
+        super().__init__(about,layout,limit,stop,record,on_wait)
     @staticmethod
     def root():
         row=found().get("strata") or {};return Path(row.get("files") or Path(row["folder"]).parent/"strata-files")
@@ -325,7 +325,7 @@ class Strata(engine.Server):
     @staticmethod
     def card(layout):
         numbers=[int(c[4:]) for c in layout.get("cards") or [] if re.fullmatch(r"CUDA\d+",c)];return numbers[0] if numbers else 0
-    def prepare(self,about,layout,stop):
+    def prepare(self,about,layout,stop,on_wait=None):
         python=engine.program("strata")
         if not python:raise RuntimeError("no engine")
         which=known_to_strata(about)
@@ -340,7 +340,13 @@ class Strata(engine.Server):
         with open(root/"yak"/"prepare.log","wb") as out:
             work=subprocess.Popen([*tool,"--model-path",about["file"],"--family",which[0],"--model",which[1],"--context","32k","--vision","on" if about["eyes"] else "off","--tune","skip","--access","local","--port",str(port),"--gpu",str(self.card(layout)),"--drafting","mtp","--data-dir",str(root/"Strata-data"),"--yes","--no-tui"],env=env,cwd=str(control),stdin=subprocess.DEVNULL,stdout=out,stderr=out,creationflags=engine.QUIET);until=time.monotonic()+2400
             try:
-                while work.poll() is None and not stop() and time.monotonic()<until:time.sleep(.5)
+                began=time.monotonic();said=None
+                while work.poll() is None and not stop() and time.monotonic()<until:
+                    if on_wait:
+                        lines=[x.strip() for x in (root/"yak"/"prepare.log").read_text(encoding="utf-8",errors="replace").splitlines() if x.strip()]
+                        last=lines[-1][-160:] if lines else ""
+                        if last!=said:said=last;on_wait(time.monotonic()-began,"preparing_engine",last) # Strata's own words about its progress, shown as they are.
+                    time.sleep(1)
             finally:
                 if work.poll() is None:work.kill()
                 subprocess.run([*tool,"--stop"],env=env,cwd=str(control),capture_output=True,timeout=60,stdin=subprocess.DEVNULL,creationflags=engine.QUIET)

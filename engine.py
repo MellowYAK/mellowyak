@@ -361,7 +361,7 @@ def start(about,layout,limit=300,stop=lambda:False,record=False,on_wait=None):
     if on_wait:on_wait(0,"loading")
     if layout.get("engine","") in ("","llama","ik","lemonade"):return Server(about,layout,limit,stop,record,on_wait)
     import adapters
-    return adapters.start(about,layout,limit,stop,record)
+    return adapters.start(about,layout,limit,stop,record,on_wait)
 class Server:
     """One running model. It ends together with the program that started it."""
     def command(self,record):

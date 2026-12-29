@@ -5727,6 +5727,10 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.784 Strata's one-time preparation is its own step on the speed page
+2026-12-29. From alpha.783. The first time Strata meets a model in a new place it installs its engine package and prepares its own copy of the model, which can take tens of minutes on a slow disk. The speed page called this "Loading the model" with a running timer, while no card was used, so it looked stuck. Now it shows "Getting the model ready for this engine (once only)" with Strata's own latest progress line, and the timer counts that step alone. The preparation stays out of the measured load time. Cause seen on the owner's PC: Qwen 4 IQ4_XS moved to C:, where Strata's new folder held nothing yet, so Strata downloaded its engine package (1.2 GB) and checked 32 GB of model files.
+Verification: language validation and build; checked by the assistant in Studio during the owner's requested Strata run.
+
 ### Alpha.783 Every part of a model's size in Yak too, the version in Studio, and closing Yak closes Studio
 2026-12-29. From alpha.782. The list of models in Yak's settings showed one sum, such as 30.7 GB. Yak and Studio now use the same words (Sizes.cs): the whole and each part, the model, the word table that stays in the PC's memory, the picture reader and the small guesser. The version stands under the menu of Studio on every page. When Yak is closed, Studio closes too, and with it a running search and its engine: each script is asked to stop, keeps what it measured, and is ended after 8 seconds if it does not answer. The same holds when Studio alone is closed. The owner checks this version himself.
 

@@ -82,10 +82,11 @@ class OwnFormat:
     def close(self):pass
     def alive(self):return True
 
-def start(about,layout,limit,stop,record):
+def start(about,layout,limit,stop,record,on_wait=None):
     kind=layout["engine"]
     if custom.known(kind):return custom.Described(about,layout,limit,stop,record)
     cls={"mistral":Mistral,"localmaxxer":External,"foundry":OwnFormat,"openvino":OwnFormat,"tabby":OwnFormat,"vllm":OwnFormat}.get(kind) or engines.SERVERS[kind]
+    if kind=="strata":return cls(about,layout,limit,stop,record,on_wait)
     return cls(about,layout,limit,stop,record)
 
 def settings(kind,seed,flags=None):

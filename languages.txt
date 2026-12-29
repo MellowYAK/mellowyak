@@ -3918,6 +3918,7 @@ layout.why_last|Check this setting — last device.|Проверьте наст�
 run.now_testing|Now testing|Сейчас проверяется
 run.phase_preparing|Preparing|Подготовка
 run.phase_loading|Loading the model|Загрузка модели
+run.phase_preparing_engine|Getting the model ready for this engine (once only)|Подготовка модели для этого движка (только один раз)
 run.phase_warming|Warming up|Прогрев
 run.phase_reading|First step: reading everything|Первый шаг: чтение всего текста
 page.results_short|Choose where the model ran. The winner is always at the top.|Выберите, где работала модель. Победитель всегда наверху.

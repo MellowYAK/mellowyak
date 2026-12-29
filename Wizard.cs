@@ -693,6 +693,7 @@ sealed partial class Calibration {
                 Number(p,"overall")>0 && Number(p,"total")>0 && order.Count>1?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
             if(climb!=null){counts.Text=ClimbCount();var last=climb.LastOrDefault();progress.Maximum=Math.Max(1,Number(last,"of"));progress.Value=Math.Max(0,Number(last,"index")-1);}
             if(name=="busy")action+=" · "+String.Format(L("run.load_reason"),Value(p,"cpu"),Value(p,"gpu"));
+            if(name=="preparing_engine" && Value(p,"detail")!="")action+=" · "+Value(p,"detail"); // The engine's own progress words, as data.
             if(name=="idle")action+=" · "+String.Format(L("run.input_reason"),Value(p,"input_age"));
             {var cur=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==Value(p,"arm"));
              var used=cur!=null?Rows(cur,"devices").Select(d=>Value(d,"name")).ToList():new List<string>();

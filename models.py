@@ -39,7 +39,7 @@ class Live:
             say(event="speed_phase",seconds=elapsed,**self.info)
     def phase(self,name,**fields):
         with _output:
-            if self.info.get("phase")!=name or name not in ("busy","idle","power","voice"):self.since=time.monotonic()
+            if self.info.get("phase")!=name or name not in ("busy","idle","power","voice","preparing_engine"):self.since=time.monotonic()
             self.info.pop("of_seconds",None)
             self.info.update(phase=name,**fields)
             self.emit()
@@ -264,7 +264,7 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=un
     if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
     try:
         initial=optimizer.adapter_memory(devices) if best else {}
-        server=engine.start(about,ready,120+15*about["mb"]/1024,stopping.is_set,record=True,on_wait=lambda seconds,name:phase(name) if not seconds else None)
+        server=engine.start(about,ready,120+15*about["mb"]/1024,stopping.is_set,record=True,on_wait=lambda seconds,name,detail=None:phase(name,detail=detail or "") if not seconds or detail is not None else None)
         if not server.ready:
             if stopping.is_set():return None
             bad=dict(ok=False,why="no_room" if engine.ran_out(server) else "failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
