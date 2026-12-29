@@ -496,6 +496,8 @@ def processor():
 def quicker(one,other,share):
     """Clearly less time for a step, or as good as the same time and clearly quicker in writing, which counts in every longer answer."""
     return one["step"]<other["step"]*share or one["step"]<=other["step"]*1.01 and one["writing"]>other["writing"]*1.15
+def guesses(row):
+    layout=row.get("layout") or {};return bool(layout.get("guess") or layout.get("guesser"))
 def report_of(plain,best,rows,limit,least):
     """What the search is worth, said honestly: how much came from repairing what was broken, how much from tuning, and how far the computer still allows."""
     if not best or not best.get("step"):return None
@@ -508,7 +510,8 @@ def report_of(plain,best,rows,limit,least):
             repair=max(1,min(gain,plain["step"]/min(whole))) if whole else max(1,gain)
         out.update(plain=plain["step"],gain=round(gain,2),sure=gain>1+least and not best.get("older") and not plain.get("older"),repair=round(repair,2),tuning=round(gain/repair,2),plain_health=found)
     w=best.get("writing") or 0
-    if limit and w:
+    # The limit counts one reading of the weights for each word. Guessing the text ahead writes several words for one reading, so the limit says nothing there.
+    if limit and w and not guesses(best):
         top=max(limit,w);reading=max((r.get("reading") or 0 for r in rows if r.get("ok")),default=0) or best["reading"];again=1 if best.get("kept",True) else (bench.STABLE+bench.FRESH)/bench.FRESH
         read=(bench.STABLE+bench.STEPS*bench.FRESH*again)/bench.STEPS
         least_time=best["step"]-(best.get("wrote") or bench.WROTE)*(1/w-1/top)-read*max(0,1/max(1,best["reading"])-1/reading)
@@ -829,7 +832,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         """Why more tries on this way cannot help, or nothing. Every way first gets its equal share of tries."""
         top=leader(g)
         if options.forever or not top or tried<MINIMUM:return ""
-        if g["limit"] and top.get("bench")==bench.VERSION and (top.get("writing") or 0)>=.9*g["limit"] and (top.get("cached") or 0)>=.5 and idle>=3:return "ceiling"
+        if g["limit"] and not guesses(top) and top.get("bench")==bench.VERSION and (top.get("writing") or 0)>=.9*g["limit"] and (top.get("cached") or 0)>=.5 and idle>=3:return "ceiling"
         return "flat" if idle>=IDLE else ""
     while more():
         active=[g for g in groups if g["arm"] not in exhausted and g["arm"] not in enough]

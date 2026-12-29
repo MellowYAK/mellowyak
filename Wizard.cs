@@ -595,12 +595,13 @@ sealed partial class Calibration {
                 if(kind=="speed_start_point"){liveStart=r;liveRevision++;}
                 if(kind=="speed_best" && Value(r,"scope")=="champion"){if(Value(liveBest,"key")!=Value(r,"key") || Rates(liveBest)!=Rates(r))liveBest=r;liveRevision++;}
                 if(kind=="speed_change")liveChange=r;
-                if(kind=="speed_eta")liveEta=r;
+                if(kind=="speed_eta"){liveEta=r;etaAt=DateTime.UtcNow;}
                 if(kind=="speed_plan")liveRevision++;
                 if(kind=="speed_base" || kind=="speed_result")liveRevision++;
             },
             delegate {armsFor="";starring="";if(end!=null && (Part(end,"before")!=null || Tuned)){speed=end;Turn("speed.results");if(Value(end,"ended")=="stopped")note=L("say.stopped_kept");}else {Turn("speed");note=workerError!=""?workerError:L(end==null?"say.ended_early":"say.stopped_kept");}Refresh();});
     }
+    DateTime etaAt; // The time left runs down between two reports of the search.
     Data livePhase,liveChange,liveEta,liveStart,liveBest;
     int liveRevision;
     string ChangeText(){
@@ -667,7 +668,7 @@ sealed partial class Calibration {
             phase.Text=action+" · "+Seconds(Number(p,"seconds"))+(Number(p,"of_seconds")>0?" / "+Seconds(Number(p,"of_seconds")):"");
             Func<string,string> armName=a=>{var g=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==a);return g==null?"":Joined(" · ",PlainBuild(Value(g,"build")),WayName(Value(g,"requested")));};
             change.Text=(name=="unloading" || name=="settling") && Value(p,"done_arm")!=""?String.Format(L("run.way_finished"),armName(Value(p,"done_arm")),armName(Value(p,"next_arm"))):name=="loading"?L("run.reload_why"):Yes(p,"check") || name=="settling"?"":ChangeText();
-            eta.Text=liveEta==null?"":String.Format(L("run.time_left"),Math.Ceiling(Number(liveEta,"seconds_left")/60));
+            eta.Text=liveEta==null?"":String.Format(L("run.time_left"),Math.Max(1,Math.Ceiling((Number(liveEta,"seconds_left")-(DateTime.UtcNow-etaAt).TotalSeconds)/60)));
             if(said!=action || announced!=liveBest){
                 job.Detail=Joined(" · ",action,w==""?"":WayName(w),announced!=liveBest?L("run.best_so_far")+" "+Rates(liveBest):"");
                 said=action;announced=liveBest;ShowStrip();
