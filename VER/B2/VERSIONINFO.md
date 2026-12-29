@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.789 The wider search finds tries that fit
+2026-12-30. From alpha.788. The 788 search still ended each setup after about five tries. The wider search changed every setting at once, so nearly every guess did not fit in the memory of the card and none was left to try. A wide guess now changes one to three settings of the best so far, and up to 240 guesses are drawn.
+
 ### Alpha.788 Every setup gets the tries the person set
 2026-12-30. From alpha.787. Seen in the owner's search of 50 tries for each setup: llama.cpp on the Tesla P40 alone stopped after 5 tries, because the search had no more values to screen or refine and only went on with a wider search when an earlier search was continued. In an even comparison a setup now gets all the tries the person set: when screening and refining are used up, the search goes on among the remaining values, and a setup is no longer ended as flat before its planned tries.
 

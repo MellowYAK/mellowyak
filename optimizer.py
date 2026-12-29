@@ -118,10 +118,14 @@ def tpe(axes,base,rows,rank,rng,valid):
     split=max(1,math.ceil(.25*len(ordered)))
     distributions={k:(probabilities(ordered[:split],k,v),probabilities(ordered[split:],k,v)) for k,v in axes.items()}
     best=-math.inf;winner=None
-    for _ in range(24):
+    names=list(axes)
+    for _ in range(240):
         candidate=dict(base);gain=0
         explore=len(rows)<10 or rng.random()<.1
+        # A wide guess changes one to three settings of the best so far; changing all of them at once rarely fits in the memory of the card.
+        changed=set(rng.sample(names,min(len(names),rng.randint(1,3)))) if explore else set(names)
         for k,values in axes.items():
+            if k not in changed:continue
             good,bad=distributions[k]
             i=rng.randrange(len(values)) if explore else rng.choices(range(len(values)),weights=good)[0]
             candidate=assign(candidate,k,values[i])
