@@ -69,7 +69,7 @@ def canon(about,layout):
     else:
         out.setdefault("way","layer")
         shares=out.get("split",[])
-        if sum(shares):out["split"]=[round(20*x/sum(shares)) for x in shares]
+        if sum(shares):out["split"]=[round(100*x/sum(shares)) for x in shares] # One layer of a model can be less than five in a hundred.
     if not cards:out.pop("layers",None);out.pop("cards",None)
     else:out["layers"]=layout.get("layers",999)
     if not tuner.partly(about,layout) and layout.get("engine")!="kobold":
@@ -102,8 +102,14 @@ def load():
     if not isinstance(data,dict):raise ValueError("Invalid measurement history")
     return data
 
+def rekeyed(r,about):
+    """Shares of cards were once rounded to five in a hundred, so that near ones counted as the same test."""
+    if r.get("key") and len(r["layout"].get("split") or [])>1 and not r.get("fine"):
+        r["key"]=key(dict({k:r.get(k,"") for k in ("build","backend","model_id","way")},about=about),r["layout"],r.get("env") or {});r["fine"]=True;return True
+    return False
 def migrate(model,about):
     data=load();rows=data.get(model,[])
+    if about and any([rekeyed(r,about) for r in rows]):engine.write(engine.TRIES,data)
     # Rows from before the card fingerprint existed were measured on this computer (the file is local), so they get the
     # cards of now once; otherwise they never count as the best and the search cannot start from them.
     bare=[r for r in rows if r.get("migrated") and not r.get("cards")]
@@ -135,6 +141,7 @@ def add(model,layout,result,setting="",source="",check=False):
     if old and not check:return old
     row.update({k:result[k] for k in engine.SHOWN if k in result})
     row.update(layout={k:v for k,v in layout.items() if k!="plain"},time=time.strftime("%Y-%m-%d %H:%M:%S"),score=result.get("step"),stage="stock" if layout.get("stock") else "zero" if layout.get("zero") else setting,setting=setting,source=source,cards=engine.fingerprint(),samples=[],check_only=check)
+    if row["layout"].get("split"):row["fine"]=True
     if not old:rows.append(row)
     target=old or row
     target["samples"].append(sample(row,check))
@@ -193,20 +200,21 @@ def export(model,target):
     return len(out["rows"])
 
 def export_test(model,key,target):
-    """One measured test, whole, so that it can come back later as it was. For this computer or another one of the same person."""
-    row=next((r for r in load().get(model,[]) if key in (r.get("key"),engine.short(r["layout"]))),None)
-    if not row:return 0
-    Path(target).write_text(json.dumps(dict(kind="yak-speed-test",version=1,name=model,rows=[row]),indent=1,ensure_ascii=False),encoding="utf-8");return 1
+    """One measured test, or all of them, whole, so that it can come back later as it was. For this computer or another one of the same person."""
+    found=[r for r in load().get(model,[]) if key in ("all",r.get("key"),engine.short(r["layout"]))]
+    if not found:return 0
+    Path(target).write_text(json.dumps(dict(kind="yak-speed-test",version=1,name=model,rows=found),indent=1,ensure_ascii=False),encoding="utf-8");return len(found)
 def take_tests(model,data):
     """A saved test comes back as a measured one, but only for the same model file. A test that is already there stays."""
     about=facts(model)
     if not about:raise ValueError("no model")
     store=load();mine=store.setdefault(model,[]);there={r.get("key") for r in mine};count=0
-    for r in data.get("rows",[])[:200]:
+    for r in data.get("rows",[])[:5000]:
         if not isinstance(r,dict) or not isinstance(r.get("layout"),dict) or not isinstance(r.get("samples"),list) or not isinstance(r.get("step"),(int,float)):raise ValueError("not a test")
         if r.get("model_id")!=fields(about,r["layout"])["model_id"]:raise ValueError("another model")
+        rekeyed(r,about)
         if r["key"] in there:continue
-        mine.append(r);there.add(r["key"]);count+=1
+        mine.append(r);count+=1 # The file comes back whole, also where it holds one test twice.
     if count:engine.write(engine.TRIES,store)
     return count
 def take(model,source):

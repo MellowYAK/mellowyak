@@ -8,6 +8,7 @@ import bench,optimizer
 MOST=10          # Values of one setting.
 REAL=.01         # A smaller gain is not worth a change. Every gain is measured a second time before it counts.
 ROUNDS=3
+USUAL=dict(way="layer",guess="none",flash="auto",pack="f16",repack="on",host="on",offload="on",load_mode="auto") # What an engine does when nothing is said. Setting it changes nothing.
 ORDER=("split","layers","experts_out","cards","batch","guess","ahead","draft_min","draft_p","pack","flash","logical_batch","ffn","threads","threads_batch","offload","cache","cpu_share","way","main_gpu","prio","poll","reuse","load_mode","host","repack")
 HELPERS=("ahead","draft_min","draft_p") # They belong to the guessing and come after it.
 APART=("eyes","see_min","see_max","talk","overrides","keep","host_cache","cache_fit","context","mtp","use_draft") # They change what the model sees or keeps, or belong to a place of their own.
@@ -16,27 +17,27 @@ FIRST={"batch":512,"logical_batch":2048,"ffn":0,"ahead":8,"poll":50,"prio":0,"re
 def spread(values):
     """At most five values on one side, the near ones close together and the far ones wide apart."""
     return values if len(values)<=5 else [values[i] for i in sorted({min(len(values)-1,n) for n in (0,1,3,6,10)})]
-def shares(now):
+def shares(now,layers=0):
     """Other ways to divide the model between two or more cards. Points move from one card to another."""
     whole=sum(now) or 1;base=[round(100*x/whole) for x in now];base[base.index(max(base))]+=100-sum(base);sides=[]
     for to in range(len(base)):
         for away in range(len(base)):
             if to==away:continue
             side=[]
-            for n in (2,4,7,11,16):
+            for n in [max(1,round(100*k/layers)) for k in (1,2,3,5,8)] if layers else (2,4,7,11,16): # A card takes whole layers. Smaller steps change nothing.
                 new=list(base);new[to]+=n;new[away]-=n
                 if new[away]>0:side.append(new)
             sides.append(side)
     if len(sides)>2:sides=[s[:max(1,MOST//len(sides))] for s in sides]
     return sides
-def ladder(k,values,base):
+def ladder(k,values,base,layers=0):
     """The values to try, as sides that each lead away from the value in use."""
     now=base.get(k)
     if k in optimizer.ALLOWED_ENV:now=(base.get("env") or {}).get(k)
-    if k=="split":return shares(now) if now and len(now)>1 else []
+    if k=="split":return shares(now,layers) if now and len(now)>1 else []
     if k in ("experts_out","layers") and now is None:return []
     if len(values)<2 and now in values:return []
-    if not optimizer.ordinal(values):return [[v for v in values if v!=now][:MOST]]
+    if not optimizer.ordinal(values):return [[v for v in values if v!=now and not (now is None and v==USUAL.get(k))][:MOST]]
     # What the engine does when nothing is said: writing on the real cores, reading on as many as writing.
     cores=psutil.cpu_count(logical=False) or 1
     now=now if isinstance(now,(int,float)) else cores if k=="threads" else base.get("threads") or cores if k=="threads_batch" else FIRST.get(k)
@@ -44,17 +45,18 @@ def ladder(k,values,base):
     if now is None:return [spread(ranked)]
     if k=="batch":ranked=sorted({*ranked,*(v+v//2 for v in ranked[:-1] if 512<=v<4096)}) # The steps of the engine are wide. One more lies between two of them.
     return [spread([v for v in ranked if v>now]),spread([v for v in reversed(ranked) if v<now])]
-def settings(g,base,rows):
-    """The settings of this engine in the order of what they can bring: first what moved the time here, then what usually does."""
+def settings(g):
+    """The settings of this engine in the order of what they usually bring."""
     table={k:v for name,space in g["space"].items() if name!="P" or not str(g["way"]).startswith("cpu") for k,v in space.items() if k not in APART}
-    effect=optimizer.matters(rows,.03);place=lambda k:ORDER.index(k) if k in ORDER else len(ORDER)
-    names=sorted(table,key=lambda k:(k in HELPERS,-round(effect.get(k,0),1),place(k)))
+    place=lambda k:ORDER.index(k) if k in ORDER else len(ORDER)
+    names=sorted(table,key=lambda k:(k in HELPERS,place(k)))
     at=names.index("guess")+1 if "guess" in names else len(names);helpers=[k for k in names if k in HELPERS];names=[k for k in names if k not in HELPERS]
     return names[:at]+helpers+names[at:],table
 
 class Climb:
     """measure(layout,again) gives the stored or new row of a layout, or nothing when the person stopped."""
-    def __init__(self,g,about,start,measure,more,say):
+    def __init__(self,g,about,start,measure,more,say,ident=repr):
+        self.ident=ident # Two layouts with the same mark are the same test.
         self.g=g;self.about=about;self.base=start;self.first=start;self.measure=measure;self.more=more;self.say=say;self.near=[];self.left=0;self.number=0;self.tried=set()
     def fits(self,layout):
         return all(layout.get(k) in values for k,(_,values) in self.g["rules"].items() if k!="split") and optimizer.valid(self.g,self.about,layout)
@@ -77,6 +79,7 @@ class Climb:
             for v in side:
                 if count>=MOST or not self.more():break
                 candidate=optimizer.assign(layout,k,v)
+                if self.ident(candidate)==self.ident(layout):continue
                 if not self.fits(candidate):
                     if choice:continue
                     break
@@ -110,7 +113,7 @@ class Climb:
             for v in self.table.get(k,()):
                 lean=optimizer.assign(layout,k,v)
                 if need(lean).get(tight,0)>=now[tight]-20:continue
-                wider=[s for side in shares(layout["split"]) for s in side if s[at]>100*layout["split"][at]/sum(layout["split"])+1]
+                wider=[s for side in shares(layout["split"],self.about["layers"]) for s in side if s[at]>100*layout["split"][at]/sum(layout["split"])+1]
                 fit=[optimizer.assign(lean,"split",s) for s in wider];fit=[l for l in fit if self.fits(l)]
                 if fit:out.append(max(fit,key=lambda l:l["split"][at]))
         return out
@@ -137,14 +140,14 @@ class Climb:
         if kept:self.base=kept
         self.told("together","helped" if kept else "same" if count else "nothing",shown,kept,of,turn);return kept
     def run(self):
-        names,self.table=settings(self.g,self.base["layout"],self.g["rows"])
+        names,self.table=settings(self.g)
         for turn in range(1,ROUNDS+1):
             helped=[];self.near=[];self.number=0
-            plan=[k for k in names if any(ladder(k,self.table[k],self.base["layout"]))]
+            plan=[k for k in names if any(ladder(k,self.table[k],self.base["layout"],self.about["layers"]))]
             self.say(event="speed_improve_plan",turn=turn,settings=plan+["together"],base=self.base["step"],start=self.first["step"])
             for at,k in enumerate(plan):
                 if not self.more():return self.base
-                self.number=at+1;sides=ladder(k,self.table[k],self.base["layout"]);self.left=len(plan)-at-1
+                self.number=at+1;sides=ladder(k,self.table[k],self.base["layout"],self.about["layers"]);self.left=len(plan)-at-1
                 if k in HELPERS and not (self.base["layout"].get("guess") or self.base["layout"].get("guesser")):self.told(k,"nothing",[],of=len(plan)+1,turn=turn);continue
                 if self.one(k,sides,len(plan)+1,turn)[0]:helped.append(k)
             if not self.more():return self.base

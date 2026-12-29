@@ -526,7 +526,7 @@ sealed partial class Calibration {
         var boxes=new List<Border>();
         if(raw>0)boxes.Add(StepBox(L("run.out_of_box"),raw,Joined("\n",Rates(plain),wayOf(plain)),false));
         if(was>0 && Value(before,"key")!=Value(plain,"key") && Value(before,"key")!=Value(top,"key"))boxes.Add(StepBox(L("run.before_search"),was,Joined("\n",Rates(before),wayOf(before)),false));
-        boxes.Add(StepBox(Value(before,"key")!="" && Value(before,"key")==Value(top,"key")?L("report.best_same"):L("report.best"),now,Joined("\n",Rates(top),wayOf(top)),true));
+        boxes.Add(StepBox(climb==null && Value(before,"key")!="" && Value(before,"key")==Value(top,"key")?L("report.best_same"):L("report.best"),now,Joined("\n",Rates(top),wayOf(top)),true));
         if(Number(report,"limit_step")>0)boxes.Add(StepBox(L("report.limit"),Number(report,"limit_step"),String.Format(L("report.limit_help"),Number(report,"limit").ToString("0")),false));
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=boxes.Count==3?3:2};foreach(var b in boxes)pair.Children.Add(b);Put(pair);
         Put(T(L("report.step_means"),13,"Soft",false,10));
@@ -671,7 +671,7 @@ sealed partial class Calibration {
                 Yes(p,"check")?(shownNumber>0?String.Format(L("run.check_after"),shownNumber,shownOf):""):
                 shownNumber>0?(shownOf>0?NewTryText(shownNumber,shownOf,group):String.Format(L("run.try_number"),shownNumber)):"",
                 Number(p,"overall")>0 && Number(p,"total")>0 && order.Count>1?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
-            if(climb!=null)counts.Text=ClimbCount();
+            if(climb!=null){counts.Text=ClimbCount();var last=climb.LastOrDefault();progress.Maximum=Math.Max(1,Number(last,"of"));progress.Value=Math.Max(0,Number(last,"index")-1);}
             if(name=="busy")action+=" · "+String.Format(L("run.load_reason"),Value(p,"cpu"),Value(p,"gpu"));
             if(name=="idle")action+=" · "+String.Format(L("run.input_reason"),Value(p,"input_age"));
             {var cur=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==Value(p,"arm"));

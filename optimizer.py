@@ -319,8 +319,9 @@ def score(row,objective,reading_floor=0):
     return row.get("score") or row.get("step",math.inf)
 
 def floor(cv,n):
-    """The smallest difference that n runs on each side can show, never below three in a hundred."""
-    return max(.03,2.8*(cv or 0)*math.sqrt(2/max(1,n)))
+    """The smallest difference that n runs on each side can show, never below three in a hundred.
+    Guessing text ahead makes the steps of one run very unequal. That is no noise between two runs, so the limit has a top."""
+    return min(.06,max(.03,2.8*(cv or 0)*math.sqrt(2/max(1,n))))
 def choose(rows,objective,least=.03,right=0):
     rows=[r for r in rows if r.get("ok") and r.get("right",0)>=right and not r.get("spilled")]
     if not rows:return None

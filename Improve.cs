@@ -75,7 +75,7 @@ sealed partial class Calibration {
     void ClimbReport(){
         if(climb==null || climb.Count==0)return;
         int helped=climb.Count(r=>Value(r,"state")=="helped");double from=Number(climb[0],"start"),to=Number(climb[climb.Count-1],"base");
-        Put(Under(L("improve.title")));Put(T(helped==0?L("improve.none"):String.Format(L("improve.sum"),helped,from.ToString("0.00",CultureInfo.CurrentCulture),to.ToString("0.00",CultureInfo.CurrentCulture)),15,"Text",false,8));
+        Put(Under(L("improve.title")));Put(T(helped==0?L(climb.Any(r=>Value(r,"state")=="stopped")?"improve.stopped_none":"improve.none"):String.Format(L("improve.sum"),helped,from.ToString("0.00",CultureInfo.CurrentCulture),to.ToString("0.00",CultureInfo.CurrentCulture)),15,"Text",false,8));
         var list=new StackPanel();ShowClimb(list,false);Put(Frame(list,"Page","Line",14));
     }
     // Why this place gives this speed. The words follow from what was measured here, whatever the devices are.

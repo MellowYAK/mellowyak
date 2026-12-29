@@ -4287,6 +4287,7 @@ improve.round|Another round around the new best|Ещё один круг вок�
 improve.next|Still to come: {0}|Дальше: {0}
 improve.next_more|Still to come: {0} and {1} more|Дальше: {0} и ещё {1}
 improve.sum|Settings that helped: {0}. One step went from {1} s to {2} s.|Помогло настроек: {0}. Один шаг: было {1} с, стало {2} с.
+improve.stopped_none|Stopped before a gain was found. Start again and Yak goes on; what was measured is not measured twice.|Остановлено до того, как нашлось улучшение. Запустите снова, и Як продолжит; измеренное не измеряется повторно.
 improve.none|No single setting made it faster. This result is already very good for this place.|Ни одна настройка не ускорила работу. Для этого места результат уже очень хороший.
 why.title|Why this result?|Почему такой результат?
 why.cards_read|Splitting wins here because of reading. The text is read in portions: while one card works on a portion, the other already works on the next, like a production line. Reading went from {0} on {4} alone to {1}. Writing does not gain this way ({2} alone, {3} split), because every word passes through the cards one after the other. A Yak step has much to read, so the split is faster in total.|Разделение выигрывает здесь за счёт чтения. Текст читается порциями: пока одна карта обрабатывает порцию, другая уже берёт следующую, как на конвейере. Чтение выросло с {0} на одной {4} до {1}. Запись так не ускоряется ({2} на одной, {3} вместе), потому что каждое слово проходит через карты по очереди. В шаге Яка много чтения, поэтому в сумме быстрее вместе.

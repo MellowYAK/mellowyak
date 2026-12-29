@@ -644,7 +644,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     def choose(rows):return optimizer.choose(rows,options.objective,floor(),(baseline or {}).get("right",0))
     def leader(g):return choose(g["rows"])
     def leaders():return sorted([r for g in groups if (r:=leader(g))],key=rank)
-    def champion():return choose(all_local.values())
+    stand=lift["key"] if lift else "" # The base of an improvement stands as the best until another one was confirmed.
+    def champion():return all_local.get(stand) or lift if lift else choose(all_local.values())
     def metrics(r):
         return {k:r.get(k) for k in ("cold","warm","cached","cv","older","health","arm","key","reading","writing","first_word","estimated","score","step","ok","right","quality","why")} if r else {}
     def status(g,state):
@@ -681,7 +682,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     engine.release()
     def climb(g):
         """One setting after another around the result that the person chose."""
-        nonlocal total
+        nonlocal total,stand
         first=all_local.get(lift["key"]) or lift
         stock_of(g)
         bare=current(g)
@@ -698,14 +699,14 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             elif not known_:measure_one(g,"improve",layout)
             return all_local.get(key) if not stopping.is_set() else None
         def tell(**row):
-            nonlocal total
+            nonlocal stand
             # What is left: the rest of this setting and a few values of each setting after it.
             if row["event"]=="speed_improve":
                 spent=statistics.mean(g["durations"]) if g["durations"] else 75
                 if row["state"] in ("helped","same","nothing"):say(event="speed_eta",tries_left=0,seconds_left=round(spent*(4*climber.left+3)))
-                if row["state"]=="helped":say(event="speed_best",scope="champion",gain_pct=0,vs="start_point",**metrics(climber.base))
+                if row["state"]=="helped":stand=climber.base["key"];say(event="speed_best",scope="champion",gain_pct=0,vs="start_point",**metrics(climber.base))
             say(**row)
-        climber=improve.Climb(g,about,first,measure,more,tell);total=10**6
+        climber=improve.Climb(g,about,first,measure,more,tell,ident);total=10**6
         if not g.get("conflict"):climber.run()
         status(g,"done");return climber.base
     def switch(arm):
