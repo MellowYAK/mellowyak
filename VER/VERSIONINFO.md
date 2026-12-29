@@ -6736,4 +6736,4 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 2026-12-29. From 0.1.0-alpha.738. Files: adapters.py, catalogue.py, engine.py, engines.py, history.py, models.py, optimizer.py, planner.py, probe.py, Wizard.cs, languages.txt and packaging.
 Add private Ollama sessions, provider options, streamed timing and local server integration. External Vulkan endpoint requires a running compatible app and a session key. Device assignment for external servers is unverified. Some provider flags and API versions still require real hardware validation.
-Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: check each new engine on eligible hardware, opt in to downloads and verify a measurement or real reason.
+Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 7a105ba pushed to main. No installation or speed search by the assistant. Owner check: check each new engine on eligible hardware, opt in to downloads and verify a measurement or real reason.
