@@ -11,6 +11,13 @@ static class Configs {
     static double Number(Row row,string key){double v;return Double.TryParse(Value(row,key),NumberStyles.Float,CultureInfo.InvariantCulture,out v)?v:0;}
     static List<string> Texts(Row row,string key){object v;var many=row!=null && row.TryGetValue(key,out v)?v as System.Collections.IEnumerable:null;return many==null || many is string?new List<string>():many.Cast<object>().Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture)).ToList();}
     internal static string Card(string name){return name.Replace("NVIDIA ","").Replace("GeForce ","");}
+    // The way a configuration divides the model (models.py tuner.way), in words from the way.* keys.
+    internal static string WayName(Func<string,string> say,string way,Func<string,string> card){
+        if(String.IsNullOrEmpty(way))return "";int at=way.IndexOf(':');string kind=at<0?way:way.Substring(0,at);
+        if(kind=="ollama")return say("layout.engine_ollama");if(kind=="cpu")return say("way.cpu");
+        var names=String.Join(" + ",way.Substring(at+1).Split('+').Select(i=>i=="auto"?say("say.automatic"):card(i)));
+        return String.Format(say("way."+kind),names);
+    }
     internal static string Motor(Func<string,string> say,Row layout){var kind=Value(layout,"engine");return say(kind==""?"configs.engine_base":"layout.engine_"+kind);}
     internal static string Place(Func<string,string> say,Row layout,Row result,Func<string,string> card){
         if(Value(layout,"engine")=="ollama")return say("configs.ollama");

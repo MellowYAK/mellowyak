@@ -1,7 +1,7 @@
 <!-- Translation policy: this is a development record in English; every text a person sees comes from languages.txt keys. -->
 # Yak Studio speed search: hardware-aware plans and a fair comparison of every way
 
-Stage: B2 (Yak Studio). Source base: alpha.727, commit 7b90ff2. Status: PLANNED, not implemented.
+Stage: B2 (Yak Studio). Source base: alpha.727, commit 7b90ff2. Status: IMPLEMENTED in alpha.728 (see VER/B2/VERSIONINFO.md); the owner's physical check follows.
 Written for the engineer who implements it. Read AGENTS.md, PROJECT_HANDOFF.md, VER/VERSIONINFO.md and this file before you start.
 
 ## 1. What the owner wants

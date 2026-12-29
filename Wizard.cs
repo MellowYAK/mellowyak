@@ -11,11 +11,13 @@ using System.Windows.Controls;
 using Data=System.Collections.Generic.Dictionary<string,object>;
 // The five steps of the setup, from the first choice of a model to daily work, and the checks that belong to them.
 sealed partial class Calibration {
-    static readonly int[] Counts={5,10,20,40};
+    static readonly int[] Counts={10,20,30,40,60,100},PerWay={5,10,15,20};
     // Internet models that did the same practice tasks on one evening: name, tasks done, all tasks, dollars for one task.
     static readonly string[][] Tried={new[]{"qwen/qwen4-35b-a3b","8","8","0.004"},new[]{"deepseek/deepseek-v4.1-flash-1214","8","8","0.009"},new[]{"anthropic/claude-haiku-5.5","8","8","0.011"}};
     string model="",pick="",netPick="",netWords="",findWords="",others="",spend="1.00";bool local,server=true,loaded,finding,searched,webTips=true,quickTune,freshTest;int most=10,asked=20;string starring="";
     Data map,speed,tuned,failed,pc=new Data(),stored=new Data();List<Data> mine=new List<Data>(),library=new List<Data>(),motors=new List<Data>(),compared=new List<Data>();List<string> catalog;
+    // What Yak found on this computer for the chosen model (models.py --advise), what the person chose to compare, and how the ways stand during a search.
+    Data advice,speedPlan;string adviceFor="",scope="auto";int perWay=10;bool adaptiveMode,advancedOpen;readonly HashSet<string> offCards=new HashSet<string>();readonly Dictionary<string,Data> wayNow=new Dictionary<string,Data>();
     HashSet<string> rivals,fuels;string winner="",moreFor="",check="short";readonly HashSet<string> areas=new HashSet<string>(areaNames);
 
     static string CardName(Data pc,string id){var card=Rows(pc,"cards").FirstOrDefault(c=>Value(c,"id")==id);return card==null?id:PlainCard(Value(card,"name"));}
@@ -232,15 +234,71 @@ sealed partial class Calibration {
     }
     void SpeedPage(){
         Top(L("page.speed"),local?String.Format(L("say.on_pc"),Short(model)):Short(model));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
-        Put(Notice("info",L("say.find_fastest"),L("say.find_fastest_help")));
-        var fields=new Fields {Margin=new Thickness(0,0,0,10)};fields.Children.Add(HowMany());
-        fields.Children.Add(Labelled(L("say.current_engine"),Edit(Motor(EngineOf(Own)),true)));Put(fields);var tips=Mark(L("say.web_tips"),webTips,delegate(bool on){webTips=on;});tips.Margin=new Thickness(0,0,0,10);Put(tips);
-        Put(Group(new[]{Entry(L("say.engines_settings"),L("say.engines_settings_help"),"",B(L("btn.manage"),delegate {Go("engines");},"Plain",null,L("btn.manage")+", "+L("say.engines_settings"))),Entry(L("say.performance"),L("say.performance_help"),"",B(L("nav.diagnostics"),delegate {Go("diagnostics");},"Plain","OpenDiagnostics"))}));
-        Left(B(L("wizard.back"),delegate {Back("model");}));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));Right(B(L("btn.skip_speed"),delegate {Go("skills");}),B(L("btn.find_fastest"),FindFastest,"Primary"));
+        Advise();Action back=delegate {Back("model");};
+        if(advice==null){Put(T(L("task.wait")));Left(B(L("wizard.back"),back));return;}
+        var cards=Rows(advice,"cards");var cpu=Part(advice,"cpu");string gb=(Number(advice,"ram_total_mb")/1024).ToString("0",CultureInfo.CurrentCulture);
+        string found=cards.Count==0?String.Format(L("advice.found_none"),gb):String.Format(L("advice.found_cards"),cards.Count,String.Join(", ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+(Number(c,"total")/1024).ToString("0",CultureInfo.CurrentCulture)+" GB")),gb);
+        string fits=PlainCard(Value(cards.FirstOrDefault(c=>Yes(c,"fits")),"name"));
+        Put(Notice("info",L("advice.title"),Joined(" ",found,String.Format(L("advice.cpu_found"),Value(cpu,"cores"),Value(cpu,"threads")),String.Format(L("advice.need"),(Number(advice,"need_mb")/1024).ToString("0.#",CultureInfo.CurrentCulture)),String.Format(L("advice.case."+Value(advice,"case")),fits),L("advice.even"))));
+        // What to compare: a few large choices, Yak's recommendation already chosen.
+        var total=T("",15,"Text");total.Margin=new Thickness(2,0,0,14);AutomationProperties.SetLiveSetting(total,AutomationLiveSetting.Polite);
+        Action update=delegate {
+            var ways=ScopeWays(scope);int all=ways.Count*perWay+2,fair=3*ways.Count+2;string named=String.Join(" · ",ways.Select(WayName));
+            total.Text=adaptiveMode?Joined(" ",most<fair?String.Format(L("advice.too_few"),most,Counts.FirstOrDefault(n=>n>=fair)):"",named):String.Format(L("advice.total"),ways.Count,perWay,all,all*2)+" "+named;
+        };
+        Put(Under(L("advice.compare")));var tiles=new StackPanel {Margin=new Thickness(0,0,0,12)};
+        foreach(var one in Texts(advice,"scopes")){string s=one;var tile=Choice("scope",L("scope."+s),L("scope."+s+"_help"),s==Value(advice,"recommended_scope")?L("advice.recommended"):"",scope==s,delegate {scope=s;update();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);tiles.Children.Add(tile);}
+        Put(tiles);
+        var fields=new Fields {Margin=new Thickness(0,0,0,6)};int advised=(int)Math.Max(1,Number(advice,"per_way"));
+        if(adaptiveMode)fields.Children.Add(HowMany(update));
+        else fields.Children.Add(Labelled(L("advice.per_way"),Pick(PerWay.Select(n=>new KeyValuePair<string,string>(n.ToString(),n==advised?n+" · "+L("advice.recommended"):n.ToString())),perWay.ToString(),delegate(string v){perWay=Int32.Parse(v);update();})));
+        fields.Children.Add(Labelled(L("say.current_engine"),Edit(Motor(EngineOf(Own)),true)));Put(fields);Put(total);update();
+        // Advanced, folded away: the adaptive mode, which cards may be used, advice from the internet, manual settings and the engines.
+        var inside=new StackPanel {Margin=new Thickness(0,8,0,0)};
+        var adaptive=Mark(L("advice.adaptive"),adaptiveMode,delegate(bool on){adaptiveMode=on;Draw();});adaptive.Margin=new Thickness(0,0,0,8);inside.Children.Add(adaptive);
+        foreach(var c in cards){string id=Value(c,"id");var use=Mark(String.Format(L("advice.use_card"),PlainCard(Value(c,"name"))),!offCards.Contains(id),delegate(bool on){if(on)offCards.Remove(id);else offCards.Add(id);update();});use.Margin=new Thickness(0,0,0,8);inside.Children.Add(use);}
+        var tips=Mark(L("say.web_tips"),webTips,delegate(bool on){webTips=on;});tips.Margin=new Thickness(0,0,0,10);inside.Children.Add(tips);
+        inside.Children.Add(Group(new[]{Entry(L("page.manual"),"","",B(L("page.manual"),delegate {draft=null;Go("manual.cpu");},"Plain")),Entry(L("say.engines_settings"),L("say.engines_settings_help"),"",B(L("btn.manage"),delegate {Go("engines");},"Plain",null,L("btn.manage")+", "+L("say.engines_settings"))),Entry(L("say.performance"),L("say.performance_help"),"",B(L("nav.diagnostics"),delegate {Go("diagnostics");},"Plain","OpenDiagnostics"))}));
+        var more=new Expander {Header=T(L("advice.advanced"),16,"Text",true),Content=inside,IsExpanded=advancedOpen,Margin=new Thickness(0,0,0,12)};AutomationProperties.SetName(more,L("advice.advanced"));
+        more.Expanded+=delegate {advancedOpen=true;};more.Collapsed+=delegate {advancedOpen=false;};Put(more);
+        Left(B(L("wizard.back"),back));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));Right(B(L("btn.skip_speed"),delegate {Go("skills");}),B(L("btn.find_fastest"),FindFastest,"Primary"));
     }
-    FrameworkElement HowMany(){return Labelled(L("say.how_many"),Pick(Counts.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L("say.up_to"),n,n*2))),most.ToString(),delegate(string v){most=Int32.Parse(v);}));}
+    // Reads the hardware and the model once for each model; no model is loaded for this.
+    void Advise(){
+        if(adviceFor==model)return;adviceFor=model;advice=null;Data got=null;
+        Ask("models.py","--advise \""+model+"\"",false,delegate(Data r){if(Value(r,"event")=="advice" && Value(r,"case")!="")got=r;},delegate {
+            if(got==null || adviceFor!=model)return;advice=got;perWay=(int)Math.Max(1,Number(got,"per_way"));int tries=(int)Number(got,"recommended_tries");if(Counts.Contains(tries))most=tries;scope=Value(got,"recommended_scope")==""?"auto":Value(got,"recommended_scope");offCards.Clear();
+        });
+    }
+    // The ways one choice compares, as models.py scope_ways() lists them, without the cards the person switched off.
+    List<string> ScopeWays(string s){
+        var cards=Rows(advice,"cards");var adv=Rows(advice,"ways").Select(w=>Value(w,"way")).ToList();Func<string,string> kind=w=>w.Split(':')[0];
+        var fit=cards.Where(c=>Yes(c,"fits")).Select(c=>"card:"+Value(c,"id")).ToList();string ids=String.Join("+",cards.Select(c=>Value(c,"id")).OrderBy(x=>x,StringComparer.Ordinal));
+        var onCards=fit.Concat(adv.Where(w=>kind(w)=="cards")).ToList();IEnumerable<string> ways;
+        if(s=="one_card")ways=fit;else if(s=="cards")ways=onCards;else if(s=="cpu")ways=new[]{"cpu"};
+        else if(s=="cards_ram")ways=onCards.Concat(adv.Where(w=>kind(w)=="card_ram" || kind(w)=="cards_ram")).Concat(cards.Select(c=>"card_ram:"+Value(c,"id"))).Concat(cards.Count>1?new[]{"cards_ram:"+ids}:new string[0]);
+        else ways=adv;
+        var list=ways.Distinct().ToList();if(list.Count==0)list=adv;
+        if(offCards.Count>0)list=list.Where(w=>w=="cpu" || !w.Substring(w.IndexOf(':')+1).Split('+').Any(offCards.Contains)).ToList();
+        return list.Count==0?new List<string>{"cpu"}:list;
+    }
+    string WayName(string way){return Configs.WayName(L,way,id=>CardName(advice ?? pc,id));}
+    string WayState(Data now){
+        if(now==null)return L("way.waiting");string state=Value(now,"state");string best=Value(now,"best_step")==""?"":String.Format(L("way.best"),Number(now,"best_step").ToString("0.#",CultureInfo.CurrentCulture));
+        if(state=="slower")return String.Format(L("way.slower"),Value(now,"percent"));if(state=="no_room")return L("way.no_room");if(state=="failed")return Why("failed");
+        if(state=="leader")return Joined(" · ",L("way.leader"),best);return best==""?L("way.measuring"):best;
+    }
+    FrameworkElement HowMany(Action changed=null){int advised=advice==null?0:(int)Number(advice,"recommended_tries");return Labelled(L("say.how_many"),Pick(Counts.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L(n==advised?"say.up_to_recommended":"say.up_to"),n,n*2))),most.ToString(),delegate(string v){most=Int32.Parse(v);if(changed!=null)changed();}));}
     void FindFastest(){
-        Data end=null;Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Total=most},"models.py","--speed \""+model+"\" --most "+most+" --minutes "+most*2+(webTips?" --web":""),delegate(Data r){if(Value(r,"event")=="speed_end")end=r;},
+        var cards=Rows(advice,"cards").Select(c=>Value(c,"id")).ToList();bool none=cards.Count>0 && cards.All(offCards.Contains);
+        var on=cards.Where(c=>!offCards.Contains(c)).ToList();int total=adaptiveMode || advice==null?most:ScopeWays(scope).Count*perWay+2;
+        string how=" --scope "+(none?"cpu":scope)+(!none && offCards.Count>0?" --cards "+String.Join(",",on):"")+(adaptiveMode?" --adaptive --most "+most+" --minutes "+most*2:advice==null?"":" --per-way "+perWay+" --minutes "+total*2);
+        Data end=null;speedPlan=null;wayNow.Clear();
+        Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Total=total},"models.py","--speed \""+model+"\""+how+(webTips?" --web":""),delegate(Data r){
+                string kind=Value(r,"event");if(kind=="speed_end")end=r;
+                if(kind=="speed_plan"){speedPlan=r;if(job!=null)job.Total=(int)Number(r,"most");}
+                if(kind=="speed_way")wayNow[Value(r,"way")]=r;
+            },
             delegate {starring="";if(end!=null && (Part(end,"before")!=null || Tuned)){speed=end;Turn("speed.results");if(Value(end,"ended")=="stopped")note=L("say.stopped_kept");}else {Turn("speed");note=L(end==null?"say.ended_early":"say.stopped_kept");}Refresh();});
     }
     void SpeedRun(){
@@ -250,6 +308,11 @@ sealed partial class Calibration {
             var good=g.Where(r=>Yes(r,"ok")).OrderBy(r=>Number(r,"step")).FirstOrDefault();lines.Add(new Line {Cells=new[]{Motor(g.Key),good==null?"":Seconds(Number(good,"step")),good!=null?L("say.passed"):Why(Value(g.Last(),"why")),g.Count().ToString()}});
         }
         if(lines.Count>0)Put(Boxed(Sheet(new[]{L("col.engine"),L("col.best_step"),L("col.answers"),L("col.tries")},new[]{2.0,1.3,1.8,.8},lines)));
+        if(speedPlan!=null && Rows(speedPlan,"ways").Count>0){
+            Put(Under(L("way.title")));
+            Put(Boxed(Sheet(new[]{L("col.way"),L("col.state"),L("col.tries")},new[]{2.6,2.6,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"way"),out now);return new Line {Cells=new[]{WayName(Value(w,"way")),WayState(now),now==null?"0":Value(now,"tries")}};}))));
+            var left=Texts(speedPlan,"skipped");if(left.Count>0)Put(T(String.Format(L("way.skipped"),String.Join(" · ",left.Select(WayName))),15,"Soft"));
+        }
     }
     // Every configuration that was measured, the quickest first. The one with the star is loaded with the model.
     void SpeedResults(){
@@ -260,7 +323,19 @@ sealed partial class Calibration {
             Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("configs.same"),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));
         }
         if(tries.Count==0)Put(Notice("info",L("say.not_tested"),L("say.find_fastest_help")));
-        else {
+        var ways=Rows(Own,"ways");
+        if(ways.Count>0){
+            Put(Under(L("results.by_way")));var lines=new List<FrameworkElement>();string used=Value(tries.FirstOrDefault(r=>Yes(r,"star")),"way");
+            foreach(var w in ways){
+                string id=Value(w,"best_id"),name=WayName(Value(w,"way"));bool measured=Value(w,"best_step")!="";
+                string text=!measured?Why("no_room"):String.Format(L("results.way_line"),Number(w,"best_step").ToString("0.#",CultureInfo.CurrentCulture),Number(w,"reading").ToString("#,0",CultureInfo.CurrentCulture),Number(w,"writing").ToString("#,0",CultureInfo.CurrentCulture),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
+                string badge=Joined(" · ",Value(w,"state")=="leader"?L("results.quickest"):"",Value(w,"way")==used?L("results.in_use"):"");
+                lines.Add(Entry(name,text,badge,measured && Value(w,"way")!=used?B(L("btn.star"),delegate {starring=id;Star();},"Plain",null,L("btn.star")+", "+name):null));
+            }
+            if(advice!=null && adviceFor==model)foreach(var w in Rows(advice,"ways").Select(x=>Value(x,"way")).Where(x=>!ways.Any(y=>Value(y,"way")==x)))lines.Add(Entry(WayName(w),L("results.not_measured"),""));
+            Put(Group(lines));
+        }
+        if(tries.Count>0){
             double right=tries.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"right")).DefaultIfEmpty(0).Max();Func<Data,string,string> per=delegate(Data r,string k){return Yes(r,"ok")?Number(r,k).ToString("#,0",CultureInfo.CurrentCulture):"";};
             if(!tries.Any(r=>Value(r,"id")==starring))starring=Value(tries.FirstOrDefault(r=>Yes(r,"star")) ?? tries[0],"id");
             var about=T("",15,"Text");about.Margin=new Thickness(2,0,0,12);Button use=null;
@@ -269,7 +344,7 @@ sealed partial class Calibration {
                 about.Text=!fine?Why(Value(r,"why")):Joined(" · ",Motor(Value(Part(r,"layout"),"engine")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),String.Format(L("configs.right"),Value(r,"right")),L("strain.memory")+": "+Memory(r),String.Format(L("configs.measured"),Math.Max(1,Number(r,"runs")),Value(r,"time")));
                 if(use!=null)use.IsEnabled=fine && !Yes(r,"star") && job==null;
             };
-            var view=Sheet(new[]{L("configs.star"),L("col.config"),L("col.response"),L("col.tokens_in"),L("col.tokens_out")},new[]{.7,4.5,1.45,1.1,1.1},tries.Select(r=>new Line {Tag=r,Cells=new[]{Yes(r,"star")?"★":"",Joined(" · ",Where(Part(r,"layout"),r),Extras(Part(r,"layout")),Configs.Motor(L,Part(r,"layout")),!Yes(r,"ok")?Why(Value(r,"why")):Number(r,"right")<right?L("configs.wrong"):""),Yes(r,"ok")?Seconds(Number(r,"step")):L("configs.no_time"),per(r,"reading"),per(r,"writing")}}),
+            var view=Sheet(new[]{L("configs.star"),L("col.config"),L("col.response"),L("col.tokens_in"),L("col.tokens_out")},new[]{.7,4.5,1.45,1.1,1.1},tries.Select(r=>new Line {Tag=r,Cells=new[]{Yes(r,"star")?"★":"",Joined(" · ",WayName(Value(r,"way")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),Configs.Motor(L,Part(r,"layout")),!Yes(r,"ok")?Why(Value(r,"why")):Yes(r,"old_check")?L("results.old_check"):Number(r,"right")<right?L("configs.wrong"):""),Yes(r,"ok")?Seconds(Number(r,"step")):L("configs.no_time"),per(r,"reading"),per(r,"writing")}}),
                 delegate(Line l){starring=Value((Data)l.Tag,"id");show();},delegate(Line l){starring=Value((Data)l.Tag,"id");Star();});
             view.SelectedIndex=tries.FindIndex(r=>Value(r,"id")==starring);AutomationProperties.SetName(view,L("page.configs_list"));
             use=B(L("btn.star"),Star,"Primary");show();Put(Under(L("configs.chosen_row")));Put(about);Put(Boxed(view));Right(B(L("btn.more_configs"),FindFastest));Right(use);

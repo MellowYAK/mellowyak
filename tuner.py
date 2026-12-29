@@ -14,6 +14,18 @@ def partly(about,layout):
     """True when the processor does a part of the work."""
     return not layout.get("cards") or bool(about.get("table")) or bool(layout.get("experts_out")) or layout.get("layers",999)<about["layers"]
 mark=engine.mark
+def way(layout):
+    """The way a layout divides the model: one card, several cards, a card or cards with ordinary memory, or the processor alone. Small settings (batch, flash attention, guesser, split ratios, threads) do not change it."""
+    if layout.get("engine")=="ollama":return "ollama" # Ollama divides the model by itself, so it is a way of its own.
+    cards=tuple(sorted(layout.get("cards") or ()))
+    if layout.get("engine")=="lmstudio" and not cards:return "cpu" if layout.get("layers",1)==0 or "cards" in layout else "cards:auto"
+    ram=bool(layout.get("layers") or layout.get("experts_out")) # Some of the model lies in ordinary memory.
+    if not cards:return "cpu"
+    if len(cards)==1:return ("card_ram:" if ram else "card:")+cards[0]
+    return ("cards_ram:" if ram else "cards:")+"+".join(cards)
+def kind(name):
+    """The family of a way: card, cards, card_ram, cards_ram, cpu or ollama."""
+    return name.split(":")[0]
 def neighbours(about,layout,cards,cpu):
     """Every single small change of this layout that makes sense for this model and these cards."""
     out=[];kind=layout.get("engine","")
@@ -93,7 +105,7 @@ def round_of(number,about,best,rows,cards,cpu,most=6):
     def add(name,layout):
         layout=clean(layout)
         if mark(layout) not in seen:seen.add(mark(layout));fresh.append((name,layout))
-    single=neighbours(about,best["layout"],cards,cpu);good=sorted((r for r in rows if r["ok"] and r["step"]<best["step"]*1.03 and r["layout"]!=best["layout"]),key=lambda r:r["step"])[:4]
+    rows=[r for r in rows if way(r["layout"])==way(best["layout"])];single=neighbours(about,best["layout"],cards,cpu);good=sorted((r for r in rows if r["ok"] and r["step"]<best["step"]*1.03 and r["layout"]!=best["layout"]),key=lambda r:r["step"])[:4]
     # The quickest in writing, in reading and with pictures can each be another layout. What makes them so quick is joined with the best one first.
     fine=[r for r in rows if r["ok"] and r["right"]>=best.get("right",0) and r["layout"]!=best["layout"]];lead=[]
     for key,sign in (("writing",-1),("reading",-1),("look",1)):
@@ -105,13 +117,7 @@ def round_of(number,about,best,rows,cards,cpu,most=6):
     for r in lead+good:
         change={k:v for k,v in r["layout"].items() if best["layout"].get(k)!=v and k not in ("cards","split","layers","experts_out")}
         if change:add("together",dict(best["layout"],**change))
-    # Another division between the cards that is nearly as quick gets changes of its own. Joined with the right step size it can pass the best one.
-    where=lambda r:(tuple(r["layout"].get("cards") or ()),bool(r["layout"].get("experts_out")))
-    rival=min((r for r in fine if where(r)!=where(best) and r["step"]<best["step"]*1.06),key=lambda r:r["step"],default=None)
-    if rival:
-        near=neighbours(about,rival["layout"],cards,cpu);dice.shuffle(near);near.sort(key=lambda x:x[0] not in ("batch","several_cards","eyes"));room=len(fresh)+max(1,most//2)
-        for name,change in near:
-            if len(fresh)<room:add(name,dict(rival["layout"],**change))
+    # Only rows of the same way are given, so neighbours and pairs stay inside it. Other ways get tries of their own from the search.
     dice.shuffle(single)
     for name,change in single:add(name,dict(best["layout"],**change))
     pairs=[(a,b) for a in single for b in single if a[0]<b[0]];dice.shuffle(pairs)

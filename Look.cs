@@ -694,9 +694,13 @@ sealed partial class Yak {
         configsBody.Children.Add(Words(L("configs.which"),14,InkSoft));configsModel.Margin=new Thickness(0,4,0,10);System.Windows.Automation.AutomationProperties.SetName(configsModel,L("configs.which"));configsBody.Children.Add(configsModel);configsFilling=false;
         if(rows.Count==0){configsBody.Children.Add(Words(L("configs.none"),15,InkSoft));return;}
         configsBody.Children.Add(Words(L("configs.pick_help"),14,InkSoft));int place=0;
+        // Rows of the same way stand together, the quickest way first. Folded, only the best of each way and the one in use are shown.
+        Func<Dictionary<string,object>,string> wayOf=r=>{object w;return r.TryGetValue("way",out w) && w!=null?Convert.ToString(w):"";};
+        rows=rows.GroupBy(wayOf).SelectMany(g=>g).ToList();var headed=new HashSet<string>();int ways=rows.Select(wayOf).Distinct().Count();
         foreach(var r in rows){
-            bool now=yes(r,"star"),own=yes(r,"own");place++;if(!configsAll && place>5 && !now)continue;
+            bool now=yes(r,"star"),own=yes(r,"own");place++;string way=wayOf(r);bool first=!headed.Contains(way);if(!configsAll && !first && !now)continue;
             var layout=(Dictionary<string,object>)r["layout"];string id=Convert.ToString(r["id"]);Func<string,string> card=c=>cards.ContainsKey(c)?cards[c]:c;object deep;
+            if(first){headed.Add(way);var title=Words(Configs.WayName(L,way,card),14,InkSoft,true);title.Margin=new Thickness(0,12,0,0);configsBody.Children.Add(title);}
             string right=r.TryGetValue("quality",out deep) && deep!=null?String.Format(L("configs.right_ten"),deep):String.Format(L("configs.right"),number(r,"right"));
             string head=String.Format(L("configs.row"),place,number(r,"step").ToString("0.0"),right),motor=String.Format(L("configs.motor"),Configs.Motor(L,layout));
             var words=new StackPanel();words.Children.Add(Words(head,16,InkMain,true));words.Children.Add(Words(motor,15,InkMain,true));
@@ -709,7 +713,7 @@ sealed partial class Yak {
             line.Children.Add(words);configsBody.Children.Add(new Border {Child=line,Background=Ink("Page"),BorderBrush=Ink(now?"Accent":"Line"),BorderThickness=new Thickness(now?2:1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,8,0,0)});
         }
         {var wipe=new WrapPanel {Margin=new Thickness(0,8,0,0)};Press(wipe,"configs.delete_all",Role.Danger,delegate {DropConfigs(name,"");});configsBody.Children.Add(wipe);}
-        if(!configsAll && rows.Count>5){var more=new WrapPanel {Margin=new Thickness(0,8,0,0)};var all=Press(more,"configs.all",Role.Second,delegate {configsAll=true;ShowConfigs(found,name);});var word=all.Content as TextBlock;string count=String.Format(L("configs.all"),rows.Count);if(word!=null)word.Text=count;else all.Content=count;System.Windows.Automation.AutomationProperties.SetName(all,count);configsBody.Children.Add(more);}
+        if(!configsAll && rows.Count>ways){var more=new WrapPanel {Margin=new Thickness(0,8,0,0)};var all=Press(more,"configs.all",Role.Second,delegate {configsAll=true;ShowConfigs(found,name);});var word=all.Content as TextBlock;string count=String.Format(L("configs.all"),rows.Count);if(word!=null)word.Text=count;else all.Content=count;System.Windows.Automation.AutomationProperties.SetName(all,count);configsBody.Children.Add(more);}
     }
     // Measured configurations go away after a question: one, or all of the model. What is in use now goes on working.
     async void DropConfigs(string name,string id){

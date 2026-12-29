@@ -3778,3 +3778,56 @@ configs.delete|Delete|Удалить
 configs.delete_all|Delete all configurations of this model|Удалить все конфигурации этой модели
 configs.delete_one|Delete this configuration of {0}? The one in use stays in use.|Удалить эту конфигурацию {0}? Используемая сейчас останется.
 configs.delete_all_ask|Delete all measured configurations of {0}? The one in use stays in use until another is chosen.|Удалить все измеренные конфигурации {0}? Используемая сейчас останется, пока не выбрана другая.
+advice.title|Yak's recommendation for this computer|Рекомендация Яка для этого компьютера
+advice.found_cards|I found {0} graphics cards: {1}, and {2} GB of memory.|Я нашёл видеокарт: {0} ({1}) и {2} ГБ памяти.
+advice.found_none|I found no graphics card that Yak can use. The model runs on the processor and {0} GB of memory.|Я не нашёл видеокарту, которую Як может использовать. Модель работает на процессоре и {0} ГБ памяти.
+advice.cpu_found|Processor: {0} cores, {1} threads.|Процессор: {0} ядер, {1} потоков.
+advice.need|This model needs about {0} GB.|Этой модели нужно около {0} ГБ.
+advice.case.cpu_only|So I measure the processor with its own settings.|Поэтому я измеряю процессор с его собственными настройками.
+advice.case.one_card_fits|It fits on the card alone. I compare everything on the card with a part in memory, to be sure.|Она помещается на одну карту. Для проверки я сравниваю всё на карте и вариант с частью в памяти.
+advice.case.one_card_short|It does not fit on the card alone, so a part waits in memory. I compare that with the processor alone.|На одну карту она не помещается, поэтому часть ждёт в памяти. Я сравниваю это с одним процессором.
+advice.case.fits_big_card|It fits on {0} alone. Sometimes one card is quicker, sometimes a split between the cards is, so I compare both and tune each of them.|Она помещается на {0} целиком. Иногда быстрее одна карта, иногда разделение между картами, поэтому я сравниваю оба способа и настраиваю каждый.
+advice.case.fits_together|It does not fit on one card, but it fits on the cards together. I also compare ways with a part in memory.|На одну карту она не помещается, но помещается на все карты вместе. Я также сравниваю способы с частью в памяти.
+advice.case.too_big|It does not fit even on all cards together, so a part waits in memory. I compare the ways to divide it.|Она не помещается даже на все карты вместе, поэтому часть ждёт в памяти. Я сравниваю способы разделения.
+advice.even|So that the comparison is fair, every way gets the same number of tries, instead of random tries for a fixed time.|Чтобы сравнение было честным, каждый способ получает одинаковое число попыток, а не случайные попытки за фиксированное время.
+advice.compare|What to compare|Что сравнивать
+advice.recommended|Recommended|Рекомендуется
+advice.per_way|Tries for each way|Попыток на каждый способ
+advice.total|{0} ways × {1} tries = {2} tries, about {3} minutes.|{0} способа × {1} попыток = {2} попыток, около {3} минут.
+advice.too_few|With {0} tries some ways get only one try. For a fair comparison choose {1}.|При {0} попытках некоторые способы получат только одну. Для честного сравнения выберите {1}.
+advice.adaptive|Give more tries to the ways that are close to the best|Давать больше попыток способам, близким к лучшему
+advice.use_card|Use {0}|Использовать {0}
+advice.advanced|Advanced|Дополнительно
+say.up_to_recommended|{0} new, up to {1} minutes · recommended|{0} новых, до {1} минут · рекомендуется
+scope.auto|Let Yak choose|Пусть выберет Як
+scope.auto_help|Compares every way that makes sense on this computer.|Сравнивает все способы, которые имеют смысл на этом компьютере.
+scope.one_card|One card only|Только одна карта
+scope.one_card_help|Everything on one graphics card.|Всё на одной видеокарте.
+scope.cards|Graphics cards only|Только видеокарты
+scope.cards_help|One card and the cards together, nothing in memory.|Одна карта и карты вместе, ничего в памяти.
+scope.cards_ram|Cards and memory|Карты и память
+scope.cards_ram_help|Also ways where part of the model waits in memory. Slower, but larger models fit.|Также способы, где часть модели ждёт в памяти. Медленнее, зато помещаются большие модели.
+scope.cpu|Processor only|Только процессор
+scope.cpu_help|Without graphics cards.|Без видеокарт.
+way.card|Everything on {0}|Всё на {0}
+way.cards|Split between {0}|Разделение между {0}
+way.card_ram|{0} and memory|{0} и память
+way.cards_ram|{0} and memory|{0} и память
+way.cpu|Processor only|Только процессор
+way.title|The ways compared|Сравниваемые способы
+way.waiting|Waiting|Ожидает
+way.measuring|Measuring…|Измеряю…
+way.best|best so far {0} s a step|пока лучшее {0} с на шаг
+way.slower|stopped: {0}% slower than the best way|остановлено: на {0}% медленнее лучшего способа
+way.no_room|does not fit|не помещается
+way.leader|the quickest so far|пока самый быстрый
+way.skipped|Not measured this time: {0}|В этот раз не измерено: {0}
+col.way|Way|Способ
+col.state|State|Состояние
+results.by_way|The best of each way|Лучшее для каждого способа
+results.way_line|best {0} s a step, reads {1} and writes {2} tokens a second · {3} tries|лучшее {0} с на шаг, читает {1} и пишет {2} токенов в секунду · попыток: {3}
+results.one_try|measured only once — Continue the search to tune it|измерено только один раз — продолжите поиск, чтобы настроить
+results.not_measured|not measured yet|ещё не измерено
+results.old_check|measured with the old check|измерено старой проверкой
+results.quickest|Quickest|Самый быстрый
+results.in_use|In use|Используется
