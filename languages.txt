@@ -3870,3 +3870,6 @@ mode.too_small|too small for this model|мала для этой модели
 mode.how_many_all|2. How many tries in all?|2. Сколько попыток всего?
 mode.tries_each|{0} tries for each way|по {0} попыток на каждый способ
 mode.none_ticked|Tick at least one way.|Отметьте хотя бы один способ.
+mode.own_number|Or write a number of tries for each way|Или впишите число попыток на каждый способ
+way.no_more|no new configurations left after {0} tries|новых конфигураций не осталось после {0} попыток
+way.slow|cut short as slower after {0} tries; Continue the search tries other layouts of it|прервано как более медленное после {0} попыток; продолжение поиска попробует другие варианты

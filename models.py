@@ -431,6 +431,8 @@ def ways_of(rows):
     for r in rows:
         w=tuner.way(r["layout"]);one=out.setdefault(w,dict(way=w,kind=tuner.kind(w),best_step=None,best_id="",best_right=0,reading=0,writing=0,tries=0,state="no_room"))
         if r.get("ok") or r.get("places"):one["tries"]+=1
+        # The true reason a way has no result: it did not fit, it was cut short as slower, or the engine failed.
+        if one["state"]!="measured":one["state"]={"no_room":"no_room","slow":"slow"}.get(r.get("why"),"failed")
         if r.get("ok") and (one["best_step"] is None or (-r.get("right",0),r["step"])<(-one["best_right"],one["best_step"])):
             one.update(best_step=r["step"],best_id=r.get("id") or engine.short(r["layout"]),best_right=r.get("right",0),reading=round(r.get("reading") or 0),writing=round(r.get("writing") or 0),state="measured")
     ways=sorted(out.values(),key=lambda x:(x["best_step"] is None,-x["best_right"],x["best_step"] or 0))
@@ -512,9 +514,9 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
     for r in tried:
         if r.get("ok") and (best is None or r["right"]>best["right"] or r["right"]==best["right"] and r["step"]<best["step"]):best=r
     seen=lambda layout:any(engine.alike(layout,r["layout"]) for r in tried)
-    def attempt(name,layout,source=""):
+    def attempt(name,layout,source="",against="all"):
         nonlocal best,number
-        number+=1;say(event="speed_try",setting=name,value=layout,way=tuner.way(layout),number=number,all=most);result=lay(about,layout,best,note=name,source=source)
+        number+=1;say(event="speed_try",setting=name,value=layout,way=tuner.way(layout),number=number,all=most);result=lay(about,layout,best if against=="all" else against,note=name,source=source)
         if result is None:return False
         if result.get("why")=="no_room" and not result.get("places"):number-=1 # Nothing was measured, so it does not cost a try.
         row=dict(setting=name,layout=layout,source=source,**result);tried.append(row);good=result["ok"] and (best is None or result["right"]>=best["right"] and quicker(result,best,.96))
@@ -551,17 +553,67 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
         skipped+=new[room:];alive=[w for w in alive if w not in new[room:]]
     floor=per if even else max(2,(most-number-len([w for w in alive if not best_of(w)])-2)//max(1,2*len(alive)))
     say(event="speed_plan",case=advice["case"],scope=scope,mode="even" if even else "adaptive",per_way=per if even else 0,ways=[dict(way=w,kind=tuner.kind(w),cards=[names.get(i,i) for i in (w.split(":",1)[1].split("+") if ":" in w else [])],why=next((x["why"] for x in advice["ways"] if x["way"]==w),"scope")) for w in alive],most=most,floor=floor,skipped=skipped,minimum_fair=fair)
-    # Phase A: one baseline of every way. A way measured by an earlier search costs nothing.
-    for w in list(alive):
-        if best_of(w):tell(w,"measuring");continue
+    # The ways are measured one after another, never mixed: all tries of one way, then everything is unloaded and the computer settles before the next way. What one way leaves behind in the cards or in memory would make the next one look slower.
+    empty=False;closed={};spent={w:0 for w in alive}
+    def ideas_for(w,count):
+        """The next tries of one way: its own queued layouts first, advice from people for the leader, then small changes of the best of this way, built only from rows of this way."""
+        ground=best_of(w);out=[]
+        if not ground or count<=0:return out
+        while extra.get(w) and len(out)<count:
+            name,layout,source=extra[w].pop(0)
+            if not seen(layout):out.append((name,layout,source))
+        while w==leader() and ideas and len(out)<count:
+            tip=ideas.pop(0);layout=dict(ground["layout"],**tip["change"])
+            if "threads" in tip["change"] and not tuner.partly(about,ground["layout"]):continue # The processor has nothing to do then.
+            if tuner.way(layout)==w and not seen(layout):out.append(("tip",layout,tip["url"]))
+        if len(out)<count:
+            same=[r for r in tried if r["layout"].get("engine","")==ground["layout"].get("engine","")]
+            for name,layout in tuner.round_of(len(tried)+count,about,ground,same,cards,cpu,max(6,count*3)):
+                if len(out)>=count:break
+                if tuner.way(layout)==w and not seen(layout):out.append((name,layout,""))
+        return out
+    def pause():
+        engine.release();end=time.monotonic()+30
+        while time.monotonic()<end and not stopping.is_set():time.sleep(.5)
+        engine.settled(45,stopping.is_set)
+    def retries(w):
+        """Other layouts of a way whose layouts so far did not work: fewer or more parts in ordinary memory, another batch. One bad first layout does not end a way."""
+        out=[]
+        for r in [r for r in tried if tuner.way(r["layout"])==w and not r.get("ok")][::-1]:
+            layout=r["layout"]
+            for k in ("experts_out","layers"):
+                v=layout.get(k)
+                for f in (.6,1.4,.35,2.0) if v else ():
+                    n=max(1,min(about["layers"] or 1,round(v*f)))
+                    if n!=v:out.append(dict(layout,**{k:n}))
+            out+=[dict(layout,batch=256),dict(layout,batch=2048)]
+        return [("retry",l,"") for l in out if tuner.way(l)==w and not seen(l)]
+    def work_way(w,limit):
+        """All tries of one way in a row, until it has this many. Its own best is the measure for cutting a try short, never the best of another way."""
+        tell(w,"measuring");went=0
+        if not any(tuner.way(r["layout"])==w for r in tried):
+            name,layout=first_of[w]
+            if not attempt(name,layout,against=None):return False
+            went+=1
+        while more() and (even or number<most-2) and len(of_way(w))<limit and went<limit*2:
+            if best_of(w):batch=ideas_for(w,1)
+            else:
+                batch=[]
+                while extra.get(w) and not batch:
+                    one=extra[w].pop(0)
+                    if not seen(one[1]):batch=[one]
+                batch=batch or retries(w)[:1]
+            if not batch:
+                last=next((r for r in tried[::-1] if tuner.way(r["layout"])==w),{})
+                tell(w,"no_more" if best_of(w) else "no_room" if last.get("why")=="no_room" else "slow" if last.get("why")=="slow" else "failed");return True
+            name,layout,source=batch[0];went+=1;spent[w]=spent.get(w,0)+1
+            if not attempt(name,layout,source,against=best_of(w)):return False
+        tell(w,"measuring" if best_of(w) else "failed");return True
+    first_round=per if even else 3
+    for n_way,w in enumerate(list(alive)):
         if not more():break
-        name,layout=first_of[w];old=next((r for r in tried if engine.alike(layout,r["layout"])),None)
-        if old is None:
-            tell(w,"measuring")
-            if not attempt(name,layout):break
-            old=tried[-1]
-        if not old.get("ok"):alive.remove(w);tell(w,"no_room" if old.get("why")=="no_room" else "failed")
-        else:tell(w,"measuring")
+        if n_way:pause()
+        if not work_way(w,first_round):break
     # Every engine that is here runs the model the way that was quickest so far, and the quickest engine is the one that is adjusted further.
     for other in [] if own else [""]+[n for n in engines.KNOWN if engine.program(n) and engines.suits(n,about)]:
         if not best or not more():break
@@ -584,69 +636,12 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
         if row["ok"] and row["right"]>=first["right"] and row["step"]<(usual or first)["step"]*.96:usual=dict(row,options=with_size)
     if web and best and more():
         say(event="speed_web");ideas,looked=tuner.tips(model,about,cards,cpu,stopping.is_set);say(event="speed_tips",pages=looked,tips=len(ideas))
-    empty=False;closed={};spent={w:0 for w in alive}
-    def ideas_for(w,count):
-        """The next tries of one way: its own queued layouts first, advice from people for the leader, then small changes of the best of this way, built only from rows of this way."""
-        ground=best_of(w);out=[]
-        if not ground or count<=0:return out
-        while extra.get(w) and len(out)<count:
-            name,layout,source=extra[w].pop(0)
-            if not seen(layout):out.append((name,layout,source))
-        while w==leader() and ideas and len(out)<count:
-            tip=ideas.pop(0);layout=dict(ground["layout"],**tip["change"])
-            if "threads" in tip["change"] and not tuner.partly(about,ground["layout"]):continue # The processor has nothing to do then.
-            if tuner.way(layout)==w and not seen(layout):out.append(("tip",layout,tip["url"]))
-        if len(out)<count:
-            same=[r for r in tried if r["layout"].get("engine","")==ground["layout"].get("engine","")]
-            for name,layout in tuner.round_of(len(tried)+count,about,ground,same,cards,cpu,max(6,count*3)):
-                if len(out)>=count:break
-                if tuner.way(layout)==w and not seen(layout):out.append((name,layout,""))
-        return out
-    def run(w,batch):
-        for name,layout,source in batch:
-            if not more() or (not even and number>=most-2):return False
-            if not attempt(name,layout,source):return False
-            spent[w]=spent.get(w,0)+1
-        return True
-    if even:
-        # Every way gets the same number of tries, two at a time, so that a stopped search has measured every way about equally. Earlier tries of a way count.
-        going=True;dry=set()
-        while going and more():
-            moved=False
-            for w in alive:
-                want=per-len(of_way(w))
-                if want<=0 or w in dry:continue
-                batch=ideas_for(w,min(2,want))
-                if not batch:dry.add(w);continue
-                tell(w,"tuning")
-                if not run(w,batch):going=False;break
-                moved=True
-            if not moved:empty=bool(dry);break
-    else:
-        # Phase B: every way gets a guaranteed floor of tuning tries, the quickest first. Not in mode fastest first.
-        for w in [] if greedy else sorted((w for w in alive if best_of(w)),key=lambda w:best_of(w)["step"]):
-            while spent[w]<floor and more() and number<most-2:
-                batch=ideas_for(w,min(2,floor-spent[w]))
-                if not batch:break
-                tell(w,"tuning")
-                if not run(w,batch):break
-        # Phase C: successive halving. A way stays while it is at most 20% slower than the leader; each round gives every open way two tries, the leader first.
-        while more() and number<most-2:
-            lead=leader()
-            if not lead:break
-            top=best_of(lead)["step"];open_=[]
-            for w in alive:
-                b=best_of(w)
-                if not b or w in closed:continue
-                if greedy and w!=lead:continue
-                if w!=lead and b["step"]>top*1.20 and spent[w]>=floor:closed[w]="slower";tell(w,"slower",percent=round(100*(b["step"]/top-1)));continue
-                open_.append(w)
-            tell(lead,"leader");moved=False
-            for w in [lead]+[w for w in open_ if w!=lead]:
-                batch=ideas_for(w,2 if len(open_)>1 else 6)
-                if batch and run(w,batch):moved=True
-                if not more() or number>=most-2:break
-            if not moved:empty=True;break
+    if not even and more():
+        # Find the best: after the fair first round only the quickest way is tuned further, still in one row.
+        lead=leader()
+        if lead:
+            pause();tell(lead,"leader");work_way(lead,10**6)
+            empty=not stopping.is_set() and time.time()<until and number<most-2
     lead=leader()
     if lead:tell(lead,"leader")
     again=None;saved=False;kept={};way=""

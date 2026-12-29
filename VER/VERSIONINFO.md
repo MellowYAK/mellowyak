@@ -6676,3 +6676,12 @@ Date: 2026-12-29. Source before: alpha.729 (8137b32). Files: models.py Wizard.cs
 - Checks: Python parses; CheckLanguages passes; `--advise` with no model loaded gave fits_big_card, card:CUDA1, cards:CUDA0+CUDA1, card_ram:CUDA1; build. No speed search was run.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.731 Speed search: many more tries for each way
+
+Date: 2026-12-28. Source before: alpha.730 (7eecfdf). Files: Wizard.cs models.py languages.txt
+
+- Owner (via the parent session): wants more than 20 tries for one way (for example only the Tesla P40), up to 100 or 1200; a configuration already measured must not be measured again.
+- alpha.731: tries for each way 5 to 1200 in the list, and any number from 1 to 5000 can be written; earlier tries count and only new configurations are measured; when a way has no new configuration left near its best, the run page says so for that way.
+
+STATUS: built. The result in the real Yak follows.

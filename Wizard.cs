@@ -11,7 +11,7 @@ using System.Windows.Controls;
 using Data=System.Collections.Generic.Dictionary<string,object>;
 // The five steps of the setup, from the first choice of a model to daily work, and the checks that belong to them.
 sealed partial class Calibration {
-    static readonly int[] Counts={10,20,30,40,60,100},PerWay={5,10,15,20};
+    static readonly int[] Counts={10,20,30,40,60,100},PerWay={5,10,15,20,30,50,100,200,500,1200};
     // Internet models that did the same practice tasks on one evening: name, tasks done, all tasks, dollars for one task.
     static readonly string[][] Tried={new[]{"qwen/qwen4-35b-a3b","8","8","0.004"},new[]{"deepseek/deepseek-v4.1-flash-1214","8","8","0.009"},new[]{"anthropic/claude-haiku-5.5","8","8","0.011"}};
     string model="",pick="",netPick="",netWords="",findWords="",others="",spend="1.00";bool local,server=true,loaded,finding,searched,webTips=true,quickTune,freshTest;int most=10,asked=20;string starring="";
@@ -268,6 +268,8 @@ sealed partial class Calibration {
         Put(Under(L(testMode=="even"?"mode.how_many":"mode.how_many_all")));var fields=new Fields {Margin=new Thickness(0,0,0,6)};int advised=(int)Math.Max(1,Number(advice,"per_way"));
         if(testMode=="fastest")fields.Children.Add(HowMany(update));
         else fields.Children.Add(Labelled(L("mode.each_way"),Pick(PerWay.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L("mode.tries_each"),n)+(n==advised?" · "+L("advice.recommended"):""))),perWay.ToString(),delegate(string v){perWay=Int32.Parse(v);update();})));
+        // Any number can be written too. Earlier tries count, so only what is missing is measured, and a configuration already measured is never measured again.
+        if(testMode!="fastest"){var own=Edit(perWay.ToString(),false,L("mode.own_number"));AutomationProperties.SetName(own,L("mode.own_number"));own.TextChanged+=delegate {int n;if(Int32.TryParse(own.Text.Trim(),out n) && n>=1 && n<=5000){perWay=n;update();}};fields.Children.Add(Labelled(L("mode.own_number"),own));}
         fields.Children.Add(Labelled(L("say.current_engine"),Edit(Motor(EngineOf(Own)),true)));Put(fields);Put(summary);update();
         // Advanced, folded away: which cards may be used, advice from the internet, manual settings and the engines.
         var inside=new StackPanel {Margin=new Thickness(0,8,0,0)};
@@ -315,7 +317,7 @@ sealed partial class Calibration {
     string WayName(string way){return Configs.WayName(L,way,id=>CardName(advice ?? pc,id));}
     string WayState(Data now){
         if(now==null)return L("way.waiting");string state=Value(now,"state");string best=Value(now,"best_step")==""?"":String.Format(L("way.best"),Number(now,"best_step").ToString("0.#",CultureInfo.CurrentCulture));
-        if(state=="slower")return String.Format(L("way.slower"),Value(now,"percent"));if(state=="no_room")return L("way.no_room");if(state=="failed")return Why("failed");
+        if(state=="slower")return String.Format(L("way.slower"),Value(now,"percent"));if(state=="no_room")return L("way.no_room");if(state=="slow")return String.Format(L("way.slow"),Value(now,"tries"));if(state=="no_more")return String.Format(L("way.no_more"),Value(now,"tries"));if(state=="failed")return Why("failed");
         if(state=="leader")return Joined(" · ",L("way.leader"),best);return best==""?L("way.measuring"):best;
     }
     FrameworkElement HowMany(Action changed=null){int advised=advice==null?0:(int)Number(advice,"recommended_tries");return Labelled(L("say.how_many"),Pick(Counts.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L(n==advised?"say.up_to_recommended":"say.up_to"),n,n*2))),most.ToString(),delegate(string v){most=Int32.Parse(v);if(changed!=null)changed();}));}
@@ -367,7 +369,7 @@ sealed partial class Calibration {
             Put(Under(L("results.by_way")));var lines=new List<FrameworkElement>();string used=Value(tries.FirstOrDefault(r=>Yes(r,"star")),"way");
             foreach(var w in ways){
                 string id=Value(w,"best_id"),name=WayName(Value(w,"way"));bool measured=Value(w,"best_step")!="";
-                string text=!measured?Why("no_room"):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Number(w,"best_step").ToString("0.#",CultureInfo.CurrentCulture),Number(w,"reading").ToString("#,0",CultureInfo.CurrentCulture),Number(w,"writing").ToString("#,0",CultureInfo.CurrentCulture),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
+                string text=!measured?(Value(w,"state")=="slow"?String.Format(L("way.slow"),Value(w,"tries")):Why(Value(w,"state")=="failed"?"failed":"no_room")):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Number(w,"best_step").ToString("0.#",CultureInfo.CurrentCulture),Number(w,"reading").ToString("#,0",CultureInfo.CurrentCulture),Number(w,"writing").ToString("#,0",CultureInfo.CurrentCulture),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
                 string badge=Joined(" · ",Value(w,"state")=="leader"?L("results.quickest"):"",Value(w,"way")==used?L("results.in_use"):"");
                 lines.Add(Entry(name,text,badge,measured && Value(w,"way")!=used?B(L("btn.star"),delegate {starring=id;Star();},"Plain",null,L("btn.star")+", "+name):null));
             }
