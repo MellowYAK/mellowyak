@@ -173,7 +173,13 @@ class Kobold(engine.Server):
     def command(self,record):
         found=engine.for_layout(self.layout)
         if not found:raise RuntimeError("no engine")
-        about,layout=self.about,self.layout;cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:str(max(low,min(high,int(layout.get(key,standard)))))
+        about,layout=self.about,self.layout
+        if layout.get("stock"):
+            # Only the model and the room for the text, as when a person opens it. How the model lies is its own choice.
+            out=[str(found[0]),"--model",about["file"],"--host","127.0.0.1","--port",str(self.port),"--skiplauncher","--quiet","--contextsize",str(int(layout.get("context",16384))),"--jinja","--jinja_kwargs",json.dumps(dict(enable_thinking=bool(layout.get("think"))))]
+            if about.get("quiet") and not layout.get("think"):out+=["--jinjatemplate",about["quiet"]]
+            return out+(["--mmproj",about["eyes"]] if about["eyes"] else []),found[1]
+        cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:str(max(low,min(high,int(layout.get(key,standard)))))
         out=[str(found[0]),"--model",about["file"],"--host","127.0.0.1","--port",str(self.port),"--skiplauncher","--quiet","--contextsize",number("context",2048,262144,16384),"--batchsize",str(max(2048,int(number("batch",32,4096,512)))),"--ubatchsize",number("batch",32,4096,512),"--jinja","--jinja_kwargs",json.dumps(dict(enable_thinking=bool(layout.get("think"))))]
         import probe
         flags=probe.flag_map(found)
@@ -232,7 +238,7 @@ class LmStudio:
                 self.ready=bool(self.instance)
                 self.seconds=round(time.monotonic()-began,1)
                 return
-            self.lms(30,"unload",about["model"]);done=self.lms(limit,"load",key,"--identifier",about["model"],"--context-length",str(max(2048,min(262144,int(layout.get("context",16384))))),"--gpu",share,"--parallel","1","--ttl","3600","-y");self.ready=done==0 and self.held()
+            self.lms(30,"unload",about["model"]);done=self.lms(limit,"load",key,"--identifier",about["model"],"--context-length",str(max(2048,min(262144,int(layout.get("context",16384))))),*([] if layout.get("stock") else ["--gpu",share,"--parallel","1"]),"--ttl","3600","-y");self.ready=done==0 and self.held()
         self.seconds=round(time.monotonic()-began,1)
     def wake(self):
         """Its own tool starts the service without a console, and then every helper of the service opens a black window. Started from here they all share one hidden console."""

@@ -16,7 +16,7 @@ One JSON line for each event on stdout. "stop" on stdin ends it. Nothing is dele
 import argparse,itertools,json,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-import contest,engine,engines,exam,studio,tuner,history
+import bench,contest,engine,engines,exam,studio,tuner,history
 import hardware as devices
 import planner,catalogue,optimizer,adapters
 HOME=exam.HOME;stopping=exam.stopping
@@ -130,8 +130,7 @@ def keep(model,options):
     finally:c.close()
 
 # ---- speed ----
-FILLER=" ".join(f"Window {i}: a list with the entry number {i*7%90}, a button named Save {i} and a field for a name." for i in range(130))
-TESTS=[("Six times seven.",42),("The sum of the whole numbers from 1 through 20.",210),("17 squared minus 3.",286)]
+FILLER=" ".join(f"Window {i}: a list with the entry number {i*7%90}, a button named Save {i} and a field for a name." for i in range(130)) # The text of the capacity test in contest.py.
 # ---- layouts: which card, how divided, what stays in ordinary memory ----
 def unload(model):
     """Frees the cards of a model that Ollama holds, so that the next one finds room."""
@@ -212,47 +211,20 @@ def timed_answer(talk,messages,form):
     # Non-streaming providers supply the prompt duration through their token counts.
     return talk.chat(messages,600,getattr(talk,"request_limit",180),**form)
 
-def workload(talk,sees,best=None,short=False,phase=unchanged,monitor=False):
-    """What one step of Yak needs, measured the same way for every setting: reading a long description, writing a decision, looking at a picture."""
+def workload(talk,sees,best=None,short=False,phase=unchanged,monitor=False,warm=bench.WARM):
+    """What one step of Yak needs, measured the same way for every setting: reading the screen, writing a decision, looking at a picture."""
     throttled=False
-    text=FILLER[:len(FILLER)//5] if short else FILLER;form=dict(response_format=dict(type="json_object"));rows=[];right=0;ask="Answer only with JSON that has one numeric field named result. "
-    phase("warming")
-    talk.chat([dict(role="user",content=ask+"One plus one.")],24,240,**form) # Loading is not measured.
-    # As in the work of Yak: rules and tools that stay the same, and in every step a new description after them. A model reads the more slowly the more it already holds, so a short text alone would promise too much.
-    same=dict(role="system",content=f"Request {time.time_ns()}. {text} {text}")
-    for question,answer in TESTS[:2]:
-        if stopping.is_set():return None
-        # Room for a model that thinks before it answers, such as gpt-oss: with too few tokens its answer is cut before it is written and counts as wrong.
-        messages=[same,dict(role="user",content=f"Step {time.time_ns()}. {text} {ask}{question}")]
-        phase("reading",request=len(rows)+1)
-        reply=timed_answer(talk,messages,form) if rows else talk.chat(messages,600,getattr(talk,"request_limit",180),**form)
+    def hot():
+        nonlocal throttled
         if monitor:throttled=optimizer.throttled() or throttled
-        rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
-        if len(rows)==1 and optimizer.prune(rows[0],best):return dict(ok=False,throttled=throttled,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
-    if stopping.is_set():return None
-    # A good setting keeps what stays the same and reads only what is new.
-    spent=[r.get("prompt_n",0)/max(.1,r["prompt_per_second"]) for r in rows];kept=spent[1]<spent[0]*.7
-    # Ollama counts what it kept as read. Only one of the three parts of the text was new.
-    if kept and rows[1]["prompt_n"]>rows[0]["prompt_n"]*.8:rows[1]=dict(rows[1],prompt_per_second=rows[1]["prompt_per_second"]/3,prompt_n=rows[1]["prompt_n"]/3)
-    # New text, because repeated text can be guessed ahead and would look quicker than the decisions of Yak are.
-    phase("writing")
-    long=talk.chat([dict(role="user",content=f"{time.time_ns()} Tell a long story about a lighthouse and a lost boat. Never repeat a sentence.")],48 if short else 128,getattr(talk,"request_limit",120))["timings"]
-    if monitor:throttled=optimizer.throttled() or throttled
-    look=0
-    if sees:
-        phase("looking")
+    def look(talk):
         frame=picture(lambda d:[button(d,(60+i%6*200,60+i//6*110,220+i%6*200,110+i//6*110),f"Item {i}") for i in range(30)]);times=[]
         for n in range(2):
+            if stopping.is_set():return None
             began=time.monotonic();talk.chat([dict(role="user",content=[dict(type="text",text=f"{time.time_ns()} Is this a screen? Answer yes or no."),frame])],3,120);times.append(time.monotonic()-began)
-            if monitor:throttled=optimizer.throttled() or throttled
-        look=round(min(times),2)
-    out=dict(ok=True,throttled=throttled,why="",right=right,reading=round(rows[1]["prompt_per_second"] if kept else statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look,kept=kept)
-    # Some engines keep only whole pieces, so they read more again than the third that was new. A step takes that much longer.
-    again=max(1,rows[1]["prompt_n"]/max(1,rows[0]["prompt_n"]/3)) if kept else 1;out["again"]=round(again,2)
-    wait=rows[1].get("first_token_s") or spent[1]
-    out.update(first_word=round(wait,3) if wait else None,estimated=not rows[1].get("first_token_s"))
-    # Internal balanced score, retained as step for older profiles.
-    out["score"]=out["step"]=round((5000*again if kept else 12000)/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
+        return round(min(times),2)
+    out=bench.measure(talk,timed_answer,sees,stopping.is_set,phase,look,(lambda first:optimizer.prune(first,best)) if best else None,short,warm,hot)
+    return out and dict(out,throttled=throttled)
 def fitted(about,layout):
     """The part outside the cards is normally kept twice, once rearranged for the processor. When that would leave Windows without memory it is kept once, and when even that is too much the layout is not tried."""
     import psutil
@@ -288,7 +260,7 @@ def understands(talk):
 
 def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=unchanged,persist=True,devices=()):
     """Starts the model with this layout, measures, and frees the cards again."""
-    server=None;engine.settled(45,stopping.is_set);ready=layout if layout.get("engine") in ("localmaxxer","foundry","openvino","tabby","vllm") else fitted(about,layout)
+    server=None;engine.settled(45,stopping.is_set);ready=layout if layout.get("engine") in ("localmaxxer","foundry","openvino","tabby","vllm") else layout if layout.get("stock") else fitted(about,layout)
     if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
     try:
         initial=optimizer.adapter_memory(devices) if best else {}
@@ -301,7 +273,7 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=un
             if persist and not short:engine.remember(about["model"],layout,bad,note,source)
             return bad
         loaded=optimizer.adapter_memory(devices) if initial else {}
-        server.request_limit=max(120,3*(best or {}).get("step",60))
+        server.request_limit=900 if layout.get("stock") else max(120,4*(best or {}).get("step",60))
         out=workload(server,bool(about["eyes"]) and not short,best,short,phase,monitor=not persist)
         if out is not None:
             if best and out.get("ok") and out.get("writing",0)<.5*best.get("writing",0) and any(loaded[k]-initial[k]>500 for k in initial.keys() & loaded.keys()):
@@ -521,6 +493,7 @@ def processor():
 def quicker(one,other,share):
     """Clearly less time for a step, or as good as the same time and clearly quicker in writing, which counts in every longer answer."""
     return one["step"]<other["step"]*share or one["step"]<=other["step"]*1.01 and one["writing"]>other["writing"]*1.15
+STOCK=("base","llama","ik","lemonade","kobold","lmstudio","ollama") # Engines that place a model by themselves when nothing is told.
 def fastest(*args,**kwargs):
     live=Live()
     try:return run_search(live,*args,**kwargs)
@@ -621,7 +594,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     def leaders():return sorted([r for g in groups if (r:=leader(g))],key=rank)
     def champion():return choose(all_local.values())
     def metrics(r):
-        return {k:r.get(k) for k in ("arm","key","reading","writing","first_word","estimated","score","step","ok","right","quality","why")} if r else {}
+        return {k:r.get(k) for k in ("cold","warm","cached","cv","older","arm","key","reading","writing","first_word","estimated","score","step","ok","right","quality","why")} if r else {}
     def status(g,state):
         top=leader(g)
         detail=metrics(top);detail["arm"]=g["arm"]
@@ -660,6 +633,18 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             if stopping.wait(12):return False
         last_arm=arm
         return more()
+    def renewed(g):
+        """After a check with the newer test the older rows of this way get a better estimate."""
+        now={r["key"]:r for r in history.rows(model) if r.get("older")}
+        for r in g["rows"]:
+            if r.get("older") and r.get("key") in now:r.update({k:now[r["key"]][k] for k in ("step","score")})
+    def stock_of(g):
+        """The engine of this group as a person installs it, measured once for each build."""
+        if g["engine"] not in STOCK:return None
+        layout=dict(context=context,stock=True,**{k:v for k,v in g["zero"].items() if k in ("engine","build","backend")});key=ident(layout)
+        found=all_local.get(key)
+        if found or not more():return found
+        return measure_one(dict(g,arm=history.arm_of(about,layout)["arm"],way="stock",requested="stock",devices=g["devices"],rows=[],durations=[],failures=0),"stock",layout)
     def measure_one(g,stage,layout,check=False):
         nonlocal number,check_time
         key=ident(layout)
@@ -670,7 +655,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if not switch(g["arm"]):return None
         busy=optimizer.preflight(options,continuing,more,live.phase,stopping)
         if not more():return None
-        if not check:say(event="speed_arm",**dict(brief(g),state="running",of=len(groups),tries_done=count(g),tries_planned=g.get("target",g["tries_planned"])))
+        aside=check or stage=="stock" # Not one of the tries that the person asked for.
+        if not aside:say(event="speed_arm",**dict(brief(g),state="running",of=len(groups),tries_done=count(g),tries_planned=g.get("target",g["tries_planned"])))
         then=time.monotonic();top=leader(g);w=g["way"]
         names={d["id"]:d["name"] for d in g.get("devices",cards)}
         prior=(top or {}).get("layout",{})
@@ -678,10 +664,10 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         def value(data):
             v=data.get(k,"")
             return "/".join(names.get(i,str(i)) for i in v) if isinstance(v,list) else str(v)
-        why="run.recheck" if check else "run.config_zero" if stage=="zero" else "run.seed" if not prior or stage=="seed" else "run.changing"
+        why="run.recheck" if check else "run.config_stock" if stage=="stock" else "run.config_zero" if stage=="zero" else "run.seed" if not prior or stage=="seed" else "run.changing"
         say(event="speed_change",arm=g["arm"],setting=k,old=value(prior),new=value(layout),stage=stage,why_key=why)
-        live.phase("checking" if check else "preparing",arm=g["arm"],way=w,engine=layout.get("engine") or "base",devices=[names.get(c,c) for c in layout.get("cards",[])],number=0 if check else count(g)+1,of=g.get("target",per),index=0 if check else g["index"],groups=len(groups),overall=0 if check else number+1,total=total,check=check)
-        if not check:say(event="speed_try",setting=stage,value=layout,way=w,number=number+1,all=total,arm=g["arm"])
+        live.phase("checking" if check else "preparing",arm=g["arm"],way=w,engine=layout.get("engine") or "base",devices=[names.get(c,c) for c in layout.get("cards",[])],number=0 if aside else count(g)+1,of=0 if stage=="stock" else g.get("target",per),index=0 if aside else g["index"],groups=len(groups),overall=0 if aside else number+1,total=total,check=check)
+        if not aside:say(event="speed_try",setting=stage,value=layout,way=w,number=number+1,all=total,arm=g["arm"])
         if layout.get("engine")=="ollama":
             private=None
             try:
@@ -696,7 +682,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         else:result=lay(about,layout,None if check else top,note=stage,deep=not check,phase=live.phase,persist=False,devices=g.get("devices",()))
         if not result:return None
         result.update(busy=busy,need=optimizer.estimate(about,layout))
-        if check and baseline and top and result.get("ok") and result["step"]>top["step"]*(1+max(.02,2*cv)):result["drift"]=True
+        if check and baseline and top and not top.get("older") and result.get("ok") and result["step"]>top["step"]*(1+max(.02,2*cv)):result["drift"]=True
         result["experimental"]=g.get("experimental",False)
         if result.get("start_failed") and result.get("why")!="no_room":
             g["failures"]=g.get("failures",0)+1
@@ -711,7 +697,11 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
                 change=round(100*(baseline["step"]/max(.001,best_now["step"])-1),1) if baseline.get("ok") else 0
                 say(event="speed_best",scope="champion",gain_pct=change,vs="start_point",**metrics(best_now))
             check_time+=time.monotonic()-check_started
+            renewed(g)
             return result
+        if stage=="stock":
+            say(event="speed_stock",**metrics(row))
+            return row
         number+=1;g["durations"].append(duration)
         say(event="speed_result",setting=stage,value=layout,way=w,better=leader(g) is row,**metrics(row))
         if stage=="zero":say(event="speed_zero",**metrics(row))
@@ -729,7 +719,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         z=current(g)
         if z:say(event="speed_zero",**metrics(z))
     star=next((r for r in known if r.get("star") and r.get("ok")),None)
-    first=groups[0]
+    first=groups[0];began_with=None
     if not star and before and before.get("result",{}).get("ok"):
         star=dict(before["result"],layout=before["layout"])
         star.update(history.fields(about,before["layout"]))
@@ -741,10 +731,12 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         # The way with the star was not chosen (or is not first): its stored numbers are the starting point, and nothing outside the chosen ways is measured.
         first=groups[0];checks_open=False
     elif star:first=starred;checks_open=True
-    elif not current(first) and more() and (continuing or count(first)<first["tries_planned"]):
-        measure_one(first,"zero",first["zero"])
+    elif more() and (continuing or count(first)<first["tries_planned"]):
+        began_with=stock_of(first)
+        if not (began_with and began_with.get("ok")) and not current(first):measure_one(first,"zero",first["zero"])
     if not star:checks_open=True
-    start=star or current(first) or leader(first)
+    if began_with and not began_with.get("ok"):began_with=None
+    start=star or began_with or current(first) or leader(first)
     samples=[]
     opening=(total>=60 if not continuing else end-time.time()>=60*max(90,(start or {}).get("load") or 0))
     if checks and checks_open and opening and start and start.get("ok"):
@@ -784,6 +776,10 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             target=count(g)+max(1,options.rounds_block)-int(turn==0 and g is groups[0] and not star and number==1) if continuing else (count(g)+min(10,total-number) if turn else 3) if adaptive else g["tries_planned"]
             g["target"]=target
             if not more():break
+            if turn==0:
+                stock_of(g)
+                held_by=leader(g)
+                if checks and held_by and held_by.get("older") and more():measure_one(g,"check",held_by["layout"],True)
             say(event="speed_arm",**dict(brief(g),state="starting",of=len(groups),tries_done=count(g),tries_planned=target))
             while count(g)<target and more() and (continuing or number<total):
                 proposal=next_layout(g)
@@ -836,12 +832,13 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if not held:keep(model,ollama_options(model,best["layout"]));engine.choose(model,"")
     elif saved:engine.store(model,best["layout"].get("engine") or "fast",best["layout"],metrics(best),choose=not held)
     gain=round(100*(baseline["step"]/max(.001,best["step"])-1),1) if baseline.get("ok") and best else None
-    # Out of the box: the engine as installed, nothing changed (the zero try), on the way of the best; else the quickest zero.
-    zeros=[r for r in history.rows(model) if r.get("stage")=="zero" and r.get("ok") and r.get("step")]
-    plain=next((r for r in zeros if best and r.get("arm")==best.get("arm")),None) or min(zeros,key=lambda r:r["step"],default=None)
+    # Out of the box: the engine as a person installs it. First that of the best result, else the quickest one that was measured.
+    plains=[r for r in all_local.values() if r.get("stage")=="stock" and r.get("ok") and r.get("step")]
+    plain=next((r for r in plains if best and r.get("build")==best.get("build")),None) or min(plains,key=lambda r:r["step"],default=None)
     say(event="speed_end",plain=metrics(plain),model=model,saved=saved,keep_reason=reason,before=baseline,after=metrics(best),start_point=baseline,champion=metrics(best),leaders=list(map(metrics,ranked)),exhausted=sorted(exhausted),gain_pct=gain,tried=number,known=len(known),held=held,empty=len(exhausted)==len(groups),moved=saved and not held,quicker=saved and held,online_read=bool(web and pages),pages=pages,ended="stopped" if stopping.is_set() else "done",ways=ways_of([r for g in groups for r in g["rows"]]))
 
 def ollama_options(model,layout):
+    if layout.get("stock"):return dict(num_ctx=layout["context"])
     options=dict(stored(model),num_ctx=layout["context"])
     for axis,field in (("batch","num_batch"),("threads","num_thread"),("num_gpu","num_gpu")):
         options.pop(field,None)
@@ -1353,7 +1350,7 @@ def main():
         measured=engine.tries(row["name"]);row["tried"]=len(measured) # Configurations that were measured on this computer.
         # The configuration that is used (with the star), else the best measured one: its speed of reading and writing and how often it answered right, so that models can be compared at a glance.
         top=next((r for r in measured if r.get("star") and r.get("ok")),None) or next((r for r in measured if r.get("ok")),None)
-        if top:row.update(first_word=top.get("first_word"),estimated=top.get("estimated"),best_reading=round(top.get("reading") or 0),best_writing=round(top.get("writing") or 0),best_right=top.get("right",0),best_of=len(TESTS),best_quality=top.get("quality",""))
+        if top:row.update(first_word=top.get("first_word"),estimated=top.get("estimated"),best_reading=round(top.get("reading") or 0),best_writing=round(top.get("writing") or 0),best_right=top.get("right",0),best_of=2,best_quality=top.get("quality",""))
         row["proof"]=engine.read(engine.PROOFS).get(row["name"]);row["strain"]=(contest.held().get("strain") or {}).get(row["name"])
         row["contest"]=[r for r in (contest.held().get("rows") or {}).values() if r.get("model")==row["name"]]
         done=[r for r in studio.history(row["name"]).values() if r["passed"] or r.get("verdict",r["cause"].split(" ")[0]) not in ("yak","program","practice")]

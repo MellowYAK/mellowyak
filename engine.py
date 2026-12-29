@@ -267,6 +267,11 @@ def raw_arguments(about,layout,port):
         "-c",str(number("context",2048,262144,16384)),"-ngl",str(number("layers",0,999,999) if cards else 0),"-dev",",".join(cards) or "none","-b",str(max(number("logical_batch",512,8192,2048),number("batch",32,8192,512))),"-ub",str(number("batch",32,8192,512)),
         "--reasoning","on" if layout.get("think") else "off"]
     if about.get("quiet") and not layout.get("think"):out+=["--chat-template-file",about["quiet"]]
+    if layout.get("stock"):
+        # What a person types after installing it. Only the room for the text that Yak needs, and what makes it answer without thinking aloud, are added.
+        out=out[:out.index("-np")]+["--no-webui","--jinja","-c",str(number("context",2048,262144,16384)),"--reasoning","on" if layout.get("think") else "off"]
+        if about.get("quiet") and not layout.get("think"):out+=["--chat-template-file",about["quiet"]]
+        return out+(["-mm",about["eyes"]] if about.get("eyes") else [])
     if layout.get("zero"):
         out=out[:out.index("-fit")]+["--no-webui","--jinja","-c",str(512 if layout.get("probe") else number("context",2048,262144,16384)),"-dev",",".join(cards) or "none"]
         out+=["-sm","none","-ngl","999"] if layout.get("engine")=="ik" else ["-fit","on","-ngl","auto"]
@@ -469,13 +474,13 @@ def alike(a,b):
     one,two=a.get("split") or [],b.get("split") or []
     return len(one)==len(two)>0 and sum(one)>0 and sum(two)>0 and mark(dict(a,split=0))==mark(dict(b,split=0)) and all(abs(x/sum(one)-y/sum(two))<=.03 for x,y in zip(one,two))
 def short(layout):return hashlib.sha1(mark(layout).encode()).hexdigest()[:8]
-SHOWN=("busy","need","drift","throttled","spilled","error","experimental","start_failed","first_word","estimated","score","quality","ok","why","right","step","reading","writing","look","kept","places","load")
+SHOWN=("bench","cold","warm","cached","lost","cv","again","health","busy","need","drift","throttled","spilled","error","experimental","start_failed","first_word","estimated","score","quality","ok","why","right","step","reading","writing","look","kept","places","load")
 def remember(model,layout,result,setting="",source=""):
     import history
     return history.add(model,layout,result,setting,source)
 def tries(model):
     """Every configuration that was measured with the cards of now. First those that answer rightly, and among them the quickest. The one with the star is loaded together with the model."""
-    import history
+    import bench,history
     about=history.facts(model)
     kept=profiles(model);out={}
     for r in history.rows(model):
@@ -489,6 +494,7 @@ def tries(model):
         else:out.setdefault(key,dict(r))
     for p in (kept.get("profiles") or {}).values():
         r=p.get("result") or {}
+        if r.get("ok",True) and r.get("bench")!=bench.VERSION:r=bench.scaled(dict(r,ok=True))
         if p.get("history_deleted") or not about or not same_cards(p.get("cards")) or not r.get("step"):continue
         meta=history.fields(about,p["layout"])
         if r.get("key") and r["key"]!=meta["key"]:continue

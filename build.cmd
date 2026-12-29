@@ -30,6 +30,8 @@ copy /y engine.py dist\engine.py >nul
 copy /y expert_plan.py dist\expert_plan.py >nul
 if errorlevel 1 exit /b 1
 copy /y tuner.py dist\tuner.py >nul
+copy /y bench.py dist\bench.py >nul
+if errorlevel 1 exit /b 1
 copy /y adapters.py dist\adapters.py >nul
 if errorlevel 1 exit /b 1
 copy /y optimizer.py dist\optimizer.py >nul

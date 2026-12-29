@@ -2,7 +2,7 @@
 """One deterministic search space per build and placement."""
 import itertools,math,random,statistics,time
 import psutil
-import engine,history,probe,tuner
+import bench,engine,history,probe,tuner
 
 SHARES={"P":35,"C":25,"M":20,"X":10,"E":10}
 ENV={
@@ -169,7 +169,7 @@ def tpe(axes,base,rows,rank,rng,valid):
 def prune(first,leader):
     read=first.get("prompt_per_second") or 0
     if not leader or read>=.7*leader.get("reading",0):return False
-    predicted=(5000 if leader.get("kept") else 12000)/max(.1,read)+110/max(.1,first.get("predicted_per_second") or leader.get("writing") or 1)
+    predicted=bench.expected(dict(leader,look=leader.get("look") or 0,reading=read,writing=first.get("predicted_per_second") or leader.get("writing") or 1))
     return predicted>leader["step"]*1.4
 
 def estimate(about,layout):

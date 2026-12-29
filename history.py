@@ -2,7 +2,7 @@
 """Local measurement history. Only an explicit check adds a sample to an existing key."""
 import functools,hashlib,json,shutil,statistics,time
 from pathlib import Path
-import engine,tuner
+import bench,engine,tuner
 
 def digest(data):
     return hashlib.sha1(json.dumps(data,sort_keys=True).encode()).hexdigest()
@@ -45,6 +45,7 @@ def installed(kind):
     return (kind or "base")+"@"+version+"/"+backend,backend
 
 def canon(about,layout):
+    if layout.get("stock"):return {k:layout[k] for k in ("stock","context","think") if layout.get(k)}
     out={k:v for k,v in layout.items() if k not in ("plain","engine","build","backend","env","zero_way") and v not in ("",None,False)}
     if layout.get("engine")=="ollama":
         return {k:layout[k] for k in ("context","batch","threads","num_gpu","pack","flash","spread","library") if k in layout}
@@ -125,13 +126,16 @@ def add(model,layout,result,setting="",source="",check=False):
     old=next((r for r in rows if r["key"]==row["key"]),None)
     if old and not check:return old
     row.update({k:result[k] for k in engine.SHOWN if k in result})
-    row.update(layout={k:v for k,v in layout.items() if k!="plain"},time=time.strftime("%Y-%m-%d %H:%M:%S"),score=result.get("step"),stage="zero" if layout.get("zero") else setting,setting=setting,source=source,cards=engine.fingerprint(),samples=[],check_only=check)
+    row.update(layout={k:v for k,v in layout.items() if k!="plain"},time=time.strftime("%Y-%m-%d %H:%M:%S"),score=result.get("step"),stage="stock" if layout.get("stock") else "zero" if layout.get("zero") else setting,setting=setting,source=source,cards=engine.fingerprint(),samples=[],check_only=check)
     if not old:rows.append(row)
     target=old or row
     target["samples"].append(sample(row,check))
-    if check and row.get("ok") and not target.get("ok"):target.update({k:row[k] for k in engine.SHOWN if k in row})
-    for k in ("reading","writing","first_word","step","score","load","look"):
-        values=[s[k] for s in target["samples"] if s.get("ok") and s.get(k) is not None]
+    # A check with the newer test replaces what the older one measured, because their steps are not the same work.
+    newer=row.get("ok") and target.get("bench")!=row.get("bench")
+    if check and row.get("ok") and (newer or not target.get("ok")):target.update({k:row[k] for k in engine.SHOWN if k in row})
+    same=[s for s in target["samples"] if s.get("ok") and s.get("bench")==target.get("bench")]
+    for k in ("reading","writing","first_word","step","score","load","look","cold","warm","cached","cv"):
+        values=[s[k] for s in same if s.get(k) is not None]
         if values:target[k]=round(statistics.median(values),3)
     target.update(runs=len(target["samples"]),time=row["time"])
     engine.write(engine.TRIES,data)
@@ -140,7 +144,18 @@ def add(model,layout,result,setting="",source="",check=False):
 def rows(model,arm=None):
     about=facts(model)
     migrate(model,about)
-    return [r for r in load().get(model,[]) if not arm or r.get("arm")==arm]
+    found=[r for r in load().get(model,[]) if not arm or r.get("arm")==arm]
+    # A configuration that both tests measured shows how far the estimate for the older rows of its way is off.
+    off={}
+    for r in found:
+        old=[bench.expected(s) for s in r.get("samples",[]) if s.get("ok") and s.get("bench")!=bench.VERSION and s.get("reading") and s.get("writing")]
+        if r.get("bench")==bench.VERSION and r.get("ok") and old:off.setdefault(r.get("arm"),[]).append(r["step"]/max(.01,statistics.median(old)))
+    out=[]
+    for r in found:
+        r=bench.scaled(r)
+        if r.get("older") and off.get(r.get("arm")):r["step"]=r["score"]=round(r["step"]*statistics.median(off[r["arm"]]),2)
+        out.append(r)
+    return out
 
 def seen(key):
     return any(r.get("key")==key for group in load().values() for r in group)
@@ -158,7 +173,7 @@ def export(model,target):
     """Write the best working configurations of one model to a file the person chose. No paths, names or keys of this computer go into it."""
     import hardware
     about=facts(model) or {}
-    found=sorted((r for r in rows(model) if r.get("ok") and r.get("stage")!="zero"),key=lambda r:(-r["right"],r["score"]))
+    found=sorted((r for r in rows(model) if r.get("ok") and r.get("stage") not in ("zero","stock")),key=lambda r:(-r["right"],r["score"]))
     best={};[best.setdefault(r["arm"],r) for r in found]
     def clean(layout):return {k:v for k,v in layout.items() if k not in ("plain","env","build","file","path") and not (isinstance(v,str) and ("\\" in v or "/" in v and ":" in v))}
     info=hardware.probe()
@@ -180,7 +195,7 @@ def shared(model,arm):
     return [dict(r,ok=True,shared=True,right=r.get("right",0),score=r.get("score") or 1e9) for r in engine.read(SHARED).get(model,[]) if r.get("way")==arm["way"] and r.get("engine")==arm["engine"]]
 
 def seeds(model,arm,n=5):
-    old=shared(model,arm)+[r for r in rows(model) if r.get("model_id")==arm["model_id"] and r.get("way")==arm["way"] and r.get("engine")==arm["engine"] and r.get("build")!=arm["build"] and r.get("ok") and r.get("stage")!="zero"]
+    old=shared(model,arm)+[r for r in rows(model) if r.get("model_id")==arm["model_id"] and r.get("way")==arm["way"] and r.get("engine")==arm["engine"] and r.get("build")!=arm["build"] and r.get("ok") and r.get("stage") not in ("zero","stock")]
     return sorted(old,key=lambda r:(not r.get("shared"),-r["right"],r["score"]))[:n]
 
 def delete(model,ident):

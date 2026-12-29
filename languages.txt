@@ -3813,6 +3813,7 @@ way.card|Only on {0}|Только на {0}
 way.cards|Split between {0}|Разделение между {0}
 way.card_ram|{0} + computer memory (part of the model in RAM)|{0} + память компьютера (часть модели в ОЗУ)
 way.cards_ram|{0} + computer memory (part of the model in RAM)|{0} + память компьютера (часть модели в ОЗУ)
+way.stock|As installed: the engine places the model by itself|Как после установки: движок сам размещает модель
 way.cpu|Processor only|Только процессор
 way.title|The ways compared|Сравниваемые способы
 way.waiting|Waiting|Ожидает
@@ -3911,7 +3912,9 @@ run.now_testing|Now testing|Сейчас проверяется
 run.phase_preparing|Preparing|Подготовка
 run.phase_loading|Loading the model|Загрузка модели
 run.phase_warming|Warming up|Прогрев
-run.phase_reading|Reading|Чтение
+run.phase_reading|First step: reading everything|Первый шаг: чтение всего текста
+run.phase_step|Doing one Yak step after another|Выполняю шаги Яка один за другим
+run.config_stock|The engine as installed, before any tuning|Движок как после установки, без настройки
 run.phase_writing|Writing|Запись
 run.phase_looking|Looking at a picture|Анализ изображения
 run.phase_checking|Checking answers|Проверка ответов
@@ -3923,7 +3926,7 @@ run.try_number|Try {0}|Попытка {0}
 run.way_of|Part {0} of {1} (one engine on one way)|Часть {0} из {1} (один движок на одном способе)
 run.overall_of|{0} of {1} new tries|Новая попытка {0} из {1}
 run.changing|Trying {0} — {1} instead of {2}|Проверяю параметр «{0}» — {1} вместо {2}
-run.config_zero|Engine defaults|Исходные настройки движка
+run.config_zero|First try: the engine places the model by itself|Первая попытка: движок сам размещает модель
 run.seed|Starting settings|Начальные настройки
 run.time_left|About {0} min left|Осталось примерно {0} мин
 run.start_point|Starting point|Исходный результат
@@ -3970,7 +3973,7 @@ budget.start_forever|Search until I stop it|Искать, пока я не ос�
 budget.checks|Check the best again (recommended)|Перепроверять лучший результат (рекомендуется)
 budget.checks_help|Under 20 new tries Yak uses stored results without repeat checks. Three opening checks are reserved for long searches. Checks aim for 5% of search time and do not count as tries.|Если новых попыток меньше 20, Як использует сохранённые результаты без повторных проверок. Три начальные проверки проводятся при долгом поиске. На проверки отводится около 5% времени, они не считаются попытками.
 results.start_point|Starting point|Исходный результат
-results.config_zero|Engine defaults|Исходные настройки движка
+results.config_zero|Placed by the engine itself|Размещено самим движком
 results.gain|Best recorded Yak step speed vs. starting point · {0}%|Скорость лучшего записанного шага Яка по сравнению с начальной · {0}%
 results.exhausted|Everything near the best result has been tried.|Все варианты вблизи лучшего результата проверены.
 configs.delete_arm|Delete this group|Удалить эту группу

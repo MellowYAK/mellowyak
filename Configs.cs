@@ -15,13 +15,14 @@ static class Configs {
     internal static string WayName(Func<string,string> say,string way,Func<string,string> card){
         if(String.IsNullOrEmpty(way))return "";int at=way.IndexOf(':');string kind=at<0?way:way.Substring(0,at);
         if(kind=="localmaxxer" || kind=="foundry" || kind=="openvino" || kind=="tabby" || kind=="vllm")return say("way.localmaxxer");
-        if(kind=="ollama")return say("layout.engine_ollama");if(kind=="cpu")return say("way.cpu");
+        if(kind=="stock")return say("way.stock");if(kind=="ollama")return say("layout.engine_ollama");if(kind=="cpu")return say("way.cpu");
         var names=String.Join(" + ",way.Substring(at+1).Split('+').Select(i=>i=="auto"?say("say.automatic"):card(i)));
         return String.Format(say("way."+kind),names);
     }
     internal static string Motor(Func<string,string> say,Row layout){var kind=Value(layout,"engine");return say(kind==""?"configs.engine_base":"layout.engine_"+kind);}
     internal static string Place(Func<string,string> say,Row layout,Row result,Func<string,string> card){
         if(new[]{"localmaxxer","foundry","openvino","tabby","vllm"}.Contains(Value(layout,"engine")))return say("way.localmaxxer");
+        if(Value(layout,"stock")=="True")return say("way.stock");
         if(Value(layout,"engine")=="ollama")return say("configs.ollama");
         var cards=Texts(layout,"cards").Select(card).ToList();var split=Texts(layout,"split").Select(x=>Double.Parse(x,CultureInfo.InvariantCulture)).ToList();double all=split.Sum();
         var text=cards.Count==0?say("layout.memory"):split.Count==cards.Count && all>0?String.Join(" + ",cards.Select((c,i)=>c+" "+Math.Round(100*split[i]/all)+"%")):String.Join(" + ",cards);

@@ -227,14 +227,14 @@ sealed class DeviceArt : Canvas {
         foreach(var b in new[]{ram,cpu})b.SetResourceReference(Border.BorderBrushProperty,"Accent");
         Arrange();Sign();if(still)Frame();
     }
-    bool Busy {get {return phase=="reading" || phase=="writing" || phase=="checking" || phase=="warming";}}
+    bool Busy {get {return phase=="reading" || phase=="step" || phase=="writing" || phase=="checking" || phase=="warming";}}
     // The sign above the devices says what happens now: an arrow in while loading, an eye while reading, a pen while writing,
     // a tick while answers are checked, a snowflake while cooling, an arrow out while unloading, an hourglass while waiting.
     void Sign(){
         sign.Children.Clear();
         Func<string,Shape> pen=data=>{var p=new Path {Data=Geometry.Parse(data),StrokeThickness=4,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round};p.SetResourceReference(Shape.StrokeProperty,"Accent");return p;};
         string d=phase=="loading"?"M20,4 L20,30 M10,20 L20,30 L30,20":phase=="unloading"?"M20,30 L20,4 M10,14 L20,4 L30,14":
-                 phase=="reading"?"M4,18 Q20,2 36,18 Q20,34 4,18 M20,13 A5,5 0 1 1 19.9,13":phase=="writing"?"M8,32 L12,22 L30,4 L36,10 L18,28 Z":
+                 phase=="reading" || phase=="step"?"M4,18 Q20,2 36,18 Q20,34 4,18 M20,13 A5,5 0 1 1 19.9,13":phase=="writing"?"M8,32 L12,22 L30,4 L36,10 L18,28 Z":
                  phase=="checking"?"M6,18 L16,28 L34,6":phase=="cooling"?"M20,2 L20,34 M5,10 L35,26 M5,26 L35,10":
                  phase=="settling" || phase=="busy" || phase=="idle" || phase=="preparing"?"M8,4 L32,4 L20,18 L32,32 L8,32 L20,18 Z":"";
         if(d!=""){var mark=pen(d);if(phase=="cooling")mark.Stroke=new SolidColorBrush(Color.FromRgb(0x3A,0x9B,0xE0));sign.Children.Add(mark);}
@@ -254,7 +254,7 @@ sealed class DeviceArt : Canvas {
                 else if(on)lit=.35;
                 g.Chips[i].Fill=lit>.05?(Brush)S(0x76,0xC7,0xFF,(byte)(70+180*Math.Min(1,lit))):S(0x4A,0x50,0x5A);
             }
-            if(g.Scan!=null){g.Scan.Opacity=on && phase=="reading" && !still ? 0.9 : 0;if(on && phase=="reading")Canvas.SetLeft(g.Scan,10+((t*150)%(g.W-30)));}
+            if(g.Scan!=null){g.Scan.Opacity=on && (phase=="reading" || phase=="step") && !still ? 0.9 : 0;if(on && (phase=="reading" || phase=="step"))Canvas.SetLeft(g.Scan,10+((t*150)%(g.W-30)));}
             // the light bar of a screen card changes colour while it works; the vents of a compute card glow warm
             if(g.Light!=null && on && Busy && !still && g.D.Display && !g.D.Integrated){var hue=(t*60)%360;g.Light.Fill=new SolidColorBrush(Hue(hue));}
             else if(g.Light!=null && g.D.Display && !g.D.Integrated)g.Light.Fill=new SolidColorBrush(g.Accent);

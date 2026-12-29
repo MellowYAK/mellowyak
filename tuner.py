@@ -16,6 +16,7 @@ def partly(about,layout):
 mark=engine.mark
 def way(layout):
     """The way a layout divides the model: one card, several cards, a card or cards with ordinary memory, or the processor alone. Small settings (batch, flash attention, guesser, split ratios, threads) do not change it."""
+    if layout.get("stock"):return "stock" # The engine as a person installs it: it places the model by itself.
     if layout.get("zero") and layout.get("zero_way"):return layout["zero_way"]
     if layout.get("engine")=="ollama":return "ollama" # Ollama divides the model by itself, so it is a way of its own.
     if layout.get("engine") in ("localmaxxer","foundry","openvino","tabby","vllm"):return layout["engine"] # Its own server places the model.
