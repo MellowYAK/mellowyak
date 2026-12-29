@@ -175,7 +175,7 @@ def estimate(about,layout):
     need={"ram":round(ram)}
     for card,ratio in zip(cards,splits):
         size=(weights*share+(kv if layout.get("talk")!="memory" else 0))*ratio/max(1,sum(splits))
-        if card==cards[0]:size+=cache+about.get("eyes_mb",0)
+        if card==cards[0]:size+=cache+(about.get("eyes_mb") or 0)
         need[card]=round(size+450+layout.get("batch",512)*.1)
     return need
 
@@ -192,7 +192,7 @@ def valid(g,about,l):
     if max(l.get("threads",1),l.get("threads_batch",1))>(psutil.cpu_count() or 1):return False
     if l.get("draft_min",0)>l.get("ahead",8):return False
     if any(k in l for k in ("draft_min","draft_p","ahead")) and not (l.get("guess") or l.get("guesser")):return False
-    if l.get("guess") and l["guess"].startswith("draft-") and not l.get("guesser"):return False
+    if str(l.get("guess","")).startswith("draft-") and not l.get("guesser"):return False
     if l.get("see_min",0)>l.get("see_max",8192):return False
     if l.get("zero"):return True
     need=estimate(about,l)
@@ -206,18 +206,26 @@ def valid(g,about,l):
 
 def propose(g,about,top,rank,seen,options,continuing):
     rows=g["rows"];number=len(rows);rng=random.Random(number)
-    if "space" not in g:g["space"]=axes(g,about,options.experimental)
+    if "space" not in g:configure(g,about,options)
     spaces=g["space"]
-    def fresh(l):return not seen(l) and valid(g,about,l)
+    def fresh(l):
+        return not l.get("zero") and all(l.get(k) in values for k,(_,values) in g["rules"].items()) and valid(g,about,l) and not seen(l)
     if not seen(g["zero"]):return "zero",g["zero"]
     if g["engine"] in ("localmaxxer","mistral"):return None
+    if g.get("conflict"):
+        g["error"]=g["conflict"]
+        return None
     while g["queue"] and (sum(r.get("stage") in ("seed","shared","tip","way") for r in rows)<4 or not spaces):
         stage,candidate=g["queue"].pop(0)
+        candidate=constrained(g,candidate)
         if fresh(candidate):return stage,candidate
     if not spaces:return None
     base=top["layout"] if top and not top["layout"].get("zero") else g["seed"]
+    base=constrained(g,base)
+    if g["rules"] and fresh(base):return "seed",base
     limit=100 if continuing else g["tries_planned"]
     stages=stage_order(number,rows,limit)
+    if spaces.get("U"):stages.insert(0 if number%10==0 else len(stages),"U")
     if continuing and number>limit and number%2:
         combined={k:v for stage,space in spaces.items() if stage!="E" for k,v in space.items()}
         result=tpe(combined,base,rows,rank,rng,fresh)
@@ -307,3 +315,42 @@ def preflight(options,continuing,more,phase,stop):
             if now-start>=5:phase("busy")
         stop.wait(1)
     return False
+
+def configure(g,about,options):
+    spaces=axes(g,about,options.experimental)
+    prefs=engine.read(engine.HOME/"tuner-settings.json").get(g["build"],{})
+    seed=g["seed"]
+    rules={}
+    if g["engine"] in ("base","llama","ik","lemonade"):
+        flags=probe.flag_map(engine.for_layout(seed))
+        spaces["U"]={k:v for k,v in probe.experimental(flags).items() if prefs.get("unknown") or prefs.get(k,{}).get("mode") in ("keep_value","search_values")}
+    for stage,space in spaces.items():
+        for key,values in list(space.items()):
+            rule=prefs.get(key,{})
+            mode=rule.get("mode")
+            if mode=="never_change":
+                rules[key]=(mode,[seed.get(key)])
+                del space[key]
+            elif mode in ("keep_value","search_values"):
+                wanted=rule.get("values",[])
+                allowed=[v for v in values if str(v) in wanted]
+                if not allowed:
+                    g["conflict"]=key
+                    continue
+                rules[key]=(mode,allowed)
+                if mode=="keep_value":del space[key]
+                else:space[key]=allowed
+    for key,rule in prefs.items():
+        if key in rules or not isinstance(rule,dict):continue
+        if rule.get("mode")=="never_change":rules[key]=("never_change",[seed.get(key)])
+    g.update(space=spaces,rules=rules)
+
+def constrained(g,layout):
+    result=dict(layout)
+    for k in list(result):
+        if k.startswith("--") and k not in g["space"].get("U",{}):result.pop(k)
+    for k,(mode,values) in g["rules"].items():
+        if result.get(k) in values:continue
+        if values[0] is None:result.pop(k,None)
+        else:result=assign(result,k,values[0])
+    return result

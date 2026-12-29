@@ -4075,3 +4075,31 @@ layout.why_spilled|Shared memory slowed writing|Общая память заме
 eng.not_here_reason_vulkan13|Requires Vulkan 1.3|Нужен Vulkan 1.3
 eng.local_key|Create a session key|Создать ключ сеанса
 eng.local_instructions|Set this key in the unofficial server on port 8484 and open the same model. Keep the server running during comparison.|Укажите этот ключ в неофициальном сервере на порту 8484 и откройте ту же модель. Не закрывайте сервер во время сравнения.
+adv.engine_settings|Settings of each engine|Настройки каждого движка
+adv.yak_decides|Yak decides|Решает Як
+adv.keep_value|Keep this value|Закрепить значение
+adv.never_change|Never change|Не изменять
+adv.search_values|Search these values|Перебрать значения
+adv.other_settings|Other settings of this engine|Другие настройки движка
+adv.try_unknown|Try unknown performance settings too (experimental)|Пробовать также неизвестные параметры скорости (экспериментально)
+adv.engine_help|Engine help|Справка движка
+adv.save|Save settings|Сохранить настройки
+adv.saved|Settings saved for this build|Настройки сборки сохранены
+adv.invalid|Choose one listed value to keep or separate search values with semicolons.|Закрепите одно значение из списка или разделите варианты точкой с запятой.
+adv.values|Values to try|Варианты для проверки
+adv.reference|Configuration zero uses engine defaults. Never change keeps the initial setting for this way. Only performance settings with supported values can be edited.|Нулевая конфигурация использует стандартные настройки движка. «Не изменять» сохраняет исходное значение для способа. Можно менять только параметры скорости с поддерживаемыми значениями.
+adv.empty|No adjustable settings reported|Нет доступных настроек
+adv.failed|Could not read or save settings|Не удалось прочитать или сохранить настройки
+adv.logical_batch|Logical batch size|Размер логической порции
+adv.poll|CPU polling|Опрос процессора
+adv.main_gpu|Primary GPU|Основная видеокарта
+adv.load_mode|Model loading method|Способ загрузки модели
+adv.repack|Repack weights|Переупаковка весов
+adv.host|Host buffers|Буферы в ОЗУ
+adv.offload|Move operations to GPU|Перенос операций на видеокарту
+adv.reuse|Reuse cached tokens|Повторное использование токенов
+adv.swa|Full sliding window cache|Полный кеш скользящего окна
+adv.draft_min|Minimum draft length|Минимальная длина черновика
+adv.draft_p|Minimum draft probability|Минимальная вероятность черновика
+adv.see_min|Minimum image tokens|Минимум токенов изображения
+adv.see_max|Maximum image tokens|Максимум токенов изображения

@@ -358,12 +358,86 @@ sealed partial class Calibration {
         inside.Children.Add(T(L("budget.checks_help"),14,"Soft",false,10));
         var tips=Mark(L("say.web_tips"),webTips,delegate(bool on){webTips=on;});tips.Margin=new Thickness(0,0,0,10);inside.Children.Add(tips);
         inside.Children.Add(Group(new[]{Entry(L("page.manual"),"","",B(L("page.manual"),delegate {draft=null;Go("manual.cpu");},"Plain")),Entry(L("say.engines_settings"),L("say.engines_settings_help"),"",B(L("btn.manage"),delegate {Go("engines");},"Plain",null,L("btn.manage")+", "+L("say.engines_settings"))),Entry(L("say.performance"),L("say.performance_help"),"",B(L("nav.diagnostics"),delegate {Go("diagnostics");},"Plain","OpenDiagnostics"))}));
+        inside.Children.Add(EnginePreferences());
         var more=new Expander {Header=T(L("advice.advanced"),16,"Text",true),Content=inside,IsExpanded=advancedOpen,Margin=new Thickness(0,0,0,12)};AutomationProperties.SetName(more,L("advice.advanced"));
         more.Expanded+=delegate {advancedOpen=true;};more.Collapsed+=delegate {advancedOpen=false;};Put(more);
         Left(B(L("wizard.back"),back));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));Right(B(L("btn.skip_speed"),delegate {Go("skills");}),start);
     }
     // How many tries a way already has on this computer.
     string budgetUnit="per_way",untilTime="07:00";
+    FrameworkElement EnginePreferences(){
+        var tabs=new StackPanel();
+        foreach(string id in availableArms.Select(a=>Value(a,"build")).Concat(builds.Where(a=>Yes(a,"installed")).Select(a=>Value(a,"build"))).Where(a=>a!="").Distinct()){
+            string build=id;
+            var panel=new StackPanel();
+            var page=new Expander {Header=T(build,16,"Text",true),Content=panel};
+            AutomationProperties.SetName(page,build);
+            page.Expanded+=delegate {
+                if(panel.Children.Count!=0)return;
+                panel.Children.Add(T(L("task.wait")));
+                Data result=null;
+                Ask("models.py","--space \""+build+"\"",false,delegate(Data d){if(Value(d,"event")=="space")result=d;},delegate {
+                    panel.Children.Clear();
+                    try{RenderPreferences(panel,build,Rows(result,"settings"));}
+                    catch(Exception){panel.Children.Add(T(L("adv.failed")));}
+                });
+            };
+            tabs.Children.Add(page);
+        }
+        if(tabs.Children.Count==0)tabs.Children.Add(T(L("adv.empty")));
+        return new Expander {Header=T(L("adv.engine_settings"),16,"Text",true),Content=tabs};
+    }
+    void RenderPreferences(StackPanel panel,string build,List<Data> settings){
+        if(settings.Count==0){panel.Children.Add(T(L("adv.empty")));return;}
+        string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","tuner-settings.json");
+        var json=new System.Web.Script.Serialization.JavaScriptSerializer {MaxJsonLength=Int32.MaxValue};
+        Func<Data> read=()=>File.Exists(path)?json.Deserialize<Data>(File.ReadAllText(path)):new Data();
+        var state=Part(read(),build)??new Data();
+        var edits=new List<Func<bool>>();
+        panel.Children.Add(T(L("adv.reference"),14,"Soft",false,8));
+        panel.Children.Add(Mark(L("adv.try_unknown"),Yes(state,"unknown"),delegate(bool v){state["unknown"]=v;}));
+        var other=new StackPanel();
+        var manual=new HashSet<string>("batch threads threads_batch keep guess prio layers experts_out flash way pack talk lock cache ahead eyes".Split(' '));
+        var names=new HashSet<string>("logical_batch poll main_gpu load_mode repack host offload reuse swa draft_min draft_p see_min see_max".Split(' '));
+        foreach(var item in settings){
+            string key=Value(item,"setting"),flag=Value(item,"flag");
+            var dest=Value(item,"stage")=="unknown"?other:panel;
+            var vals=Texts(item,"search");
+            string label=manual.Contains(key)?L("manual."+key):names.Contains(key)?L("adv."+key):flag;
+            var group=new StackPanel();
+            group.Children.Add(T(Joined(" · ",L("adv.engine_help"),Value(item,"help"),L("tune.default"),Value(item,"default")),14,"Soft",false,5));
+            if(vals.Count>0){
+                var old=Part(state,key);
+                string mode=old==null?"yak_decides":Value(old,"mode");
+                var input=Edit(String.Join("; ",Texts(old,"values")));
+                group.Children.Add(T(L("adv.values")+" · "+String.Join("; ",vals),14,"Soft",false,5));
+                group.Children.Add(Labelled(label,Pick(new[]{"yak_decides","keep_value","never_change","search_values"}.Select(v=>new KeyValuePair<string,string>(v,L("adv."+v))),mode,delegate(string v){mode=v;input.IsEnabled=v=="keep_value" || v=="search_values";})));
+                input.IsEnabled=mode=="keep_value" || mode=="search_values";
+                group.Children.Add(Labelled(L("adv.values"),input));
+                edits.Add(delegate {
+                    if(mode=="yak_decides"){state.Remove(key);return true;}
+                    var values=input.Text.Split(';').Select(v=>v.Trim()).Where(v=>v!="").Distinct().ToArray();
+                    if(mode!="never_change" && (values.Length==0 || mode=="keep_value" && values.Length!=1 || values.Any(v=>!vals.Contains(v)))){
+                        MessageBox.Show(window,L("adv.invalid"),label);return false;
+                    }
+                    state[key]=new Data{{"mode",mode},{"values",values}};
+                    return true;
+                });
+            }
+            dest.Children.Add(new Expander {Header=T(label==flag?flag:label+" · "+flag,15,"Text",false),Content=group});
+        }
+        if(other.Children.Count>0)panel.Children.Add(new Expander {Header=T(L("adv.other_settings")),Content=other});
+        panel.Children.Add(B(L("adv.save"),delegate {
+            if(edits.Any(validate=>!validate()))return;
+            try{
+                var all=read();all[build]=state;
+                string pending=path+".new";
+                File.WriteAllText(pending,json.Serialize(all),new System.Text.UTF8Encoding(false));
+                if(File.Exists(path))File.Replace(pending,path,null);else File.Move(pending,path);
+                Say(L("adv.saved"));
+            }catch(Exception){Say(L("adv.failed"));}
+        }));
+    }
     string objective="balanced";
     bool? pauseWork=null;
     bool recheck=true;

@@ -115,12 +115,13 @@ def inspect(build):
     if row:kind=row["engine"];found=catalogue.program(build)
     else:
         kind=build.split("@")[0]
+        if kind in ("ollama","lmstudio","strata"):return dict(build=build,settings=provider_settings(kind,build,{}))
         if kind not in ("llama","base","kobold","ik","mistral"):return None
         found=engine.program("" if kind=="base" else kind)
         if build!=history.installed("" if kind=="base" else kind)[0]:return None
     if not found:return None
     info=capabilities(found,kind,build)
-    return dict(build=build,version=info["version"],devices=info["devices"],settings=space(info["flags"],kind),unparsed=info["unparsed"],loads=info["loads"],error=info["load_error"])
+    return dict(build=build,version=info["version"],devices=info["devices"],settings=provider_settings(kind,build,info["flags"]),unparsed=info["unparsed"],loads=info["loads"],error=info["load_error"])
 
 def validate(entry,about,stop):
     """Only installation calls this load check. Information commands never start a model."""
@@ -188,3 +189,33 @@ def flag_map(found):
             try:_maps[digest]=parse(read_tool(path,env,["--help"]))[0]
             except (OSError,subprocess.SubprocessError):return {}
     return _maps[digest]
+
+# Unrecognised options can also control authentication, paths or networking.
+EXPERIMENTS={"--cache-prompt","--spec-draft-backend-sampling","--no-cache-prompt","--direct-io","--no-direct-io","--cpu-strict","--cpu-strict-batch","--no-kv-offload"}
+def experimental(flags):
+    return {k:["on"] for k in EXPERIMENTS if k in flags and flags[k]["type"]=="flag" and k not in AXES["talk"][0].split()}
+
+def provider_settings(kind,build,flags):
+    import adapters
+    if kind in ("llama","base","ik","lemonade"):
+        result=space(flags,kind)
+        extras=experimental(flags)
+        for item in result:
+            if item["stage"]=="unknown":item["search"]=extras.get(item["flag"],[])
+            elif item["setting"] in ("layers","experts_out"):item["search"]=list(range(1,257))
+            elif item["setting"] in ("fit","fit_target","keep","pack_v"):item["search"]=[]
+        return result
+    seed=dict(engine=kind)
+    if kind=="kobold":
+        import catalogue
+        if build in catalogue.builds():seed["build"]=build
+    ranges=adapters.settings(kind,seed)
+    names={"batch":"--blasbatchsize","threads_batch":"--blasthreads","pack":"--quantkv","flash":"--flashattention","lock":"--usemlock","mmap":"--usemmap","mtp":"--usemtp","kv_streaming":"--kv-streaming","reserve":"--vram-reserve-mib","resident":"--resident-experts"}
+    rows=[]
+    for stage,axes in ranges.items():
+        for k,values in axes.items():
+            flag=names.get(k,"--"+k)
+            if kind=="ollama":flag=dict(flash="OLLAMA_FLASH_ATTENTION",spread="OLLAMA_SCHED_SPREAD",pack="OLLAMA_KV_CACHE_TYPE",library="OLLAMA_LLM_LIBRARY",batch="num_batch",threads="num_thread").get(k,k)
+            if kind=="lmstudio":flag=dict(batch="eval_batch_size",flash="flash_attention",talk="offload_kv_cache_to_gpu")[k]
+            rows.append(dict(flags.get(flag,{}),flag=flag,setting=k,stage=stage,search=values))
+    return rows

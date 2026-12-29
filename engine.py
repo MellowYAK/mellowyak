@@ -328,6 +328,7 @@ def arguments(about,layout,port):
         if layout.get("build"):raise ValueError("Missing capabilities")
         return args
     out=probe.supported(args,flags)
+    out.extend(k for k in sorted(probe.experimental(flags)) if layout.get(k)=="on")
     if layout.get("engine")=="ik" and not layout.get("zero"):
         for key,(names,stage,values) in probe.IK.items():
             flag=names.split()[0]
