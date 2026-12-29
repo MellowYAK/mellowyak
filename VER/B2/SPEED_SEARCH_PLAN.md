@@ -23,6 +23,12 @@ In the code:
 
 So the search is greedy: the way that happens to win the first raw comparison takes all the tuning budget. That is the defect to fix.
 
+## 2a. Owner's addition (2026-12-29): equal tries for every way
+
+Owner's words (from Hebrew): Yak explains to the person "this is your setup: we found these graphics cards, this much RAM, this CPU. So that the test is worth it, we recommend not to run random tries for a time, but equal tries for every way: for example 10 tries on one graphics card, 10 tries split between the cards, and 10 tries split between a card and RAM."
+
+So the budget is chosen **per way**, not as one total: the person picks "tries for each way" and the total is `tries_per_way × number_of_ways + 2` (2 for the final confirmation). This is the default mode, called **even**. The adaptive mode of 4.3 (floor, then more tries to the ways still close to the leader) stays as an option under Advanced, called **adaptive**. Sections 4.3, 5.1 and 8 below describe both.
+
 ## 3. The design in one paragraph
 
 Every layout belongs to a **way** (a family: one card, several cards, card plus RAM, cards plus RAM, CPU only). Before the search, an **advisor** reads the hardware and the model and returns the ways that make sense here, a plain-language explanation, and a recommended number of tries. The search then measures **one baseline of every way**, gives **every way a guaranteed minimum of tuning tries**, and only after that spends the rest of the budget on the ways that are still close to the leader (successive halving). The confirmation at the end compares **the best of the two best ways**, not two neighbours of one way. The results page shows **the best of each way** at the top, each with a Choose button. The person picks what to compare from 3 to 5 large, plain choices with Yak's recommendation preselected; card-by-card choices and the existing manual settings live under "Advanced".
@@ -99,11 +105,15 @@ Facts that only guide the order, never the limits (put them in `advise()` as com
 
 ### 4.3 `models.py fastest()`: budget per way
 
-New parameters: `fastest(model,minutes,most,web,scope="auto",only_cards=None)`. Command line: `--scope auto|one_card|cards|cards_ram|cpu` and `--cards CUDA1,CUDA0` (both optional, default auto and all cards). Keep the Ollama first measurement, the other engines step, the Ollama batch step and the web tips exactly as they are, but count them inside the way they belong to.
+New parameters: `fastest(model,minutes,most,web,scope="auto",only_cards=None)`. Command line: `--scope auto|one_card|cards|cards_ram|cpu`, `--cards CUDA1,CUDA0`, `--per-way N` (mode even) or `--adaptive` with `--most` (all optional; default auto, all cards, even with the advisor's N). Keep the Ollama first measurement, the other engines step, the Ollama batch step and the web tips exactly as they are, but count them inside the way they belong to.
 
 Replace the plan loop and the tuning loop with these phases. Use one `rows_by_way` dict built from `tried` with `tuner.way`.
 
 **Phase A, baselines.** `plan = layouts(about,cards,context,kind)` as now, then keep only layouts whose `tuner.way()` is in the advised ways of the chosen scope. For each way, take its first layout in `layouts()` order (one card first, then splits, then RAM). Measure the ways in this order: the advisor's first way, then the rest. A way that already has an ok row in `known` (earlier searches) counts as measured and costs nothing. A way whose baseline fails with `no_room` is dropped and reported (event `speed_way`, `state:"no_room"`). The remaining split ratios of `several_cards` are **not** baselines: they become tuning candidates of the `cards:*` way.
+
+**Mode even (default).** Parameter `--per-way N` (5, 10, 15 or 20; default from the advisor, 10). Then `most = N * ways + 2` and `minutes = most * 2`. After Phase A every alive way gets exactly `N - 1` tuning tries (its baseline is the first of its N), in rounds of 2 tries per way so that all ways progress together and a stopped search has measured every way about equally. A way that fails with `no_room` gives its tries back to nobody: the search simply ends sooner. Phases B and C are not used; Phase D is the same. A way that already has tries from earlier searches gets only what is missing to reach N (so "Continue the search" with the same N measures nothing again, and with a larger N adds the difference to each way).
+
+**Mode adaptive (Advanced, `--adaptive`).** `--most` as now, then Phases B and C:
 
 **Phase B, guaranteed tuning.** `left = most - used - 2` (2 are kept for confirmation). `floor = max(2, left // (2 * ways_alive))`. For each alive way, in order of its best step, run up to `floor` tries from `tuner.round_of(number, about, ground=best_of_way, rows=rows_of_that_way, cards, cpu, floor)`. Pass only the rows of that way, so the neighbours and pairs are built inside the way. In `round_of`, the `rival` block must also only consider rows of the same way (or be removed: the rival idea is replaced by this phase).
 
@@ -139,7 +149,8 @@ Principles: one sentence that explains, a few large choices, the recommended one
 2. **Yak's recommendation** (a `Notice("info", ...)` at the top). Text from keys, filled with facts:
    - `advice.found_cards`: "I found {0} graphics cards: {1}, and {2} GB of memory." (`{1}` = "Tesla P40 24 GB, RTX 3050 8 GB")
    - `advice.found_none`: "I found no graphics card that Yak can use. The model runs on the processor and {0} GB of memory."
-   - `advice.need`: "This model needs about {0} GB."
+   - `advice.cpu_found`: "Processor: {0} cores, {1} threads." (from `processor()`; the advice event carries `cpu:{cores,threads}` and `ram_total_mb`)
+- `advice.need`: "This model needs about {0} GB."
    - one sentence per case: `advice.case.cpu_only`, `advice.case.one_card_fits`, `advice.case.one_card_short`, `advice.case.fits_big_card` ("It fits on {0} alone. Sometimes one card is quicker, sometimes a split between the cards is, so I compare both and tune each of them."), `advice.case.fits_together`, `advice.case.too_big`.
    - `advice.tries`: "Recommended: {0} tries, about {1} minutes. Fewer tries still work, but then not every way gets a fair chance."
 3. **What to compare**: large radio tiles (one `RadioButton` per scope, styled like the existing `Entry` rows, 56 px high, title + one line). Only the scopes of `advice.scopes` are shown. The recommended one has the tag "Recommended" (`advice.recommended`) and is chosen when the page opens.
@@ -148,7 +159,9 @@ Principles: one sentence that explains, a few large choices, the recommended one
    - `scope.cards` "Graphics cards only" / "One card and the cards together, nothing in memory."
    - `scope.cards_ram` "Cards and memory" / "Also ways where part of the model waits in memory. Slower, but larger models fit."
    - `scope.cpu` "Processor only" / "Without graphics cards."
-4. **How many tries**: the existing `HowMany()` picker with the new counts. The item equal to `recommended_tries` reads "{0} tries, up to {1} minutes · recommended" (`say.up_to_recommended`). When the chosen count is lower than `minimum_fair`, show under it, in the soft colour: `advice.too_few` "With {0} tries some ways get only one try. For a fair comparison choose {1}."
+4. **How many tries, for each way** (mode even, the default): a picker `advice.per_way` "Tries for each way" with 5, 10, 15, 20; the advisor's choice (10) is marked recommended. Right under it, one line that does the arithmetic for the person, from the chosen scope: `advice.total` "{0} ways × {1} tries = {2} tries, about {3} minutes." and the list of the ways in words (`WayName`), for example "Everything on Tesla P40 · Split between RTX 3050 + Tesla P40 · Tesla P40 and memory". Changing the scope or the number updates the line at once.
+   The setup sentence of 2. ends with `advice.even` "So that the comparison is fair, every way gets the same number of tries, instead of random tries for a fixed time."
+   Under Advanced: a checkbox `advice.adaptive` "Give more tries to the ways that are close to the best" (mode adaptive). When it is ticked, the picker changes to the total count (the existing `HowMany()` with the new counts, the recommended item `say.up_to_recommended`, and the warning `advice.too_few` "With {0} tries some ways get only one try. For a fair comparison choose {1}." when the count is lower than `minimum_fair`).
 5. **Advanced** (an `Expander`, collapsed, `advice.advanced`): a checkbox per card (`advice.use_card` "Use {0}"), the existing "Try online recommendations", "Manual settings" and "Manage engines" buttons. Move those three here from the main area.
 6. The Start button passes `--scope` and, when not all cards are ticked, `--cards`.
 
@@ -170,7 +183,7 @@ Group the rows the same way: the first row of each way is shown, the rest folded
 
 ## 6. Translation keys to add (`languages.txt`, `key|English|Russian`)
 
-`advice.found_cards`, `advice.found_none`, `advice.need`, `advice.case.cpu_only`, `advice.case.one_card_fits`, `advice.case.one_card_short`, `advice.case.fits_big_card`, `advice.case.fits_together`, `advice.case.too_big`, `advice.tries`, `advice.recommended`, `advice.too_few`, `advice.advanced`, `advice.use_card`, `scope.auto`, `scope.auto_help`, `scope.one_card`, `scope.one_card_help`, `scope.cards`, `scope.cards_help`, `scope.cards_ram`, `scope.cards_ram_help`, `scope.cpu`, `scope.cpu_help`, `say.up_to_recommended`, `way.card`, `way.cards`, `way.card_ram`, `way.cards_ram`, `way.cpu`, `way.measuring`, `way.best`, `way.slower`, `way.no_room`, `way.leader`, `results.by_way`, `results.one_try`, `results.not_measured`, `results.old_check`. Hebrew text goes in the matching `he.` keys as for the other Studio texts. Placeholders `{0}` `{1}` must stay in every language. Run `CheckLanguages.ps1` through `build.cmd`.
+`advice.found_cards`, `advice.found_none`, `advice.need`, `advice.case.cpu_only`, `advice.case.one_card_fits`, `advice.case.one_card_short`, `advice.case.fits_big_card`, `advice.case.fits_together`, `advice.case.too_big`, `advice.tries`, `advice.recommended`, `advice.too_few`, `advice.advanced`, `advice.use_card`, `advice.per_way`, `advice.total`, `advice.even`, `advice.adaptive`, `advice.cpu_found` ("Processor: {0} cores, {1} threads."), `scope.auto`, `scope.auto_help`, `scope.one_card`, `scope.one_card_help`, `scope.cards`, `scope.cards_help`, `scope.cards_ram`, `scope.cards_ram_help`, `scope.cpu`, `scope.cpu_help`, `say.up_to_recommended`, `way.card`, `way.cards`, `way.card_ram`, `way.cards_ram`, `way.cpu`, `way.measuring`, `way.best`, `way.slower`, `way.no_room`, `way.leader`, `results.by_way`, `results.one_try`, `results.not_measured`, `results.old_check`. Hebrew text goes in the matching `he.` keys as for the other Studio texts. Placeholders `{0}` `{1}` must stay in every language. Run `CheckLanguages.ps1` through `build.cmd`.
 
 ## 7. Order of work
 
@@ -190,7 +203,7 @@ The owner tests by himself and gives feedback; the assistant does not start spee
 
 What the owner will look at: the sentence on the speed page, the tiles, the recommended count; during a 30-try search, that the P40-alone way gets several tuning tries before it is closed or wins; the "best of each way" block on the results page.
 
-Done means: on this computer with this model, a 30-try search in scope "auto" tunes `card:CUDA1` at least `floor` times and shows the best of each way; a 10-try search warns that it is too few; nothing is shown about a model other than the chosen one.
+Done means: on this computer with this model, the default search (mode even, 10 for each way, scope "auto") shows "3 ways × 10 tries = 32 tries" before it starts and measures exactly 10 on `card:CUDA1`, 10 on `cards:CUDA0+CUDA1` and 10 on `card_ram:CUDA1`; in mode adaptive, a 30-try search tunes `card:CUDA1` at least `floor` times and shows the best of each way; a 10-try search warns that it is too few; nothing is shown about a model other than the chosen one.
 
 ## 9. Limits and open points
 
