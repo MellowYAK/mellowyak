@@ -352,6 +352,8 @@ sealed partial class Calibration {
         fields.Children.Add(Labelled(L("say.current_engine"),Edit(Motor(EngineOf(Own)),true)));Put(fields);Put(summary);update();
         // Advanced, folded away: which cards may be used, advice from the internet, manual settings and the engines.
         var inside=new StackPanel {Margin=new Thickness(0,8,0,0)};
+        inside.Children.Add(Labelled(L("budget.objective"),Pick(new[]{"balanced","writing","start"}.Select(v=>new KeyValuePair<string,string>(v,L("budget."+(v=="start"?"start_fast":v)))),objective,delegate(string v){objective=v;})));
+        inside.Children.Add(Mark(L("budget.pause_work"),pauseWork??OpenBudget,delegate(bool on){pauseWork=on;}));
         inside.Children.Add(Mark(L("budget.checks"),recheck,delegate(bool on){recheck=on;}));
         inside.Children.Add(T(L("budget.checks_help"),14,"Soft",false,10));
         var tips=Mark(L("say.web_tips"),webTips,delegate(bool on){webTips=on;});tips.Margin=new Thickness(0,0,0,10);inside.Children.Add(tips);
@@ -362,6 +364,8 @@ sealed partial class Calibration {
     }
     // How many tries a way already has on this computer.
     string budgetUnit="per_way",untilTime="07:00";
+    string objective="balanced";
+    bool? pauseWork=null;
     bool recheck=true;
     bool OpenBudget {get{return testMode!="fastest" && (budgetUnit=="forever" || budgetUnit=="until");}}
     bool ValidTime(){DateTime at;return DateTime.TryParseExact(untilTime,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out at);}
@@ -428,6 +432,12 @@ sealed partial class Calibration {
         how+=" --engines "+String.Join(",",selected.Select(x=>Value(x,"build")).Distinct());
         if(experimental)how+=" --experimental";
         if(retryEngines)how+=" --retry-engines";
+        how+=" --objective "+objective;
+        if(pauseWork??OpenBudget)how+=" --pause-work";
+        if(SystemParameters.PowerLineStatus==PowerLineStatus.Offline){
+            if(MessageBox.Show(window,L("budget.battery"),L("run.speed"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            how+=" --battery";
+        }
         if(!recheck)how+=" --no-checks";
         Data end=null;speedPlan=livePhase=liveChange=liveEta=liveStart=liveBest=null;wayNow.Clear();liveRevision=0;
         var history=Rows(Own,"tries").Where(r=>Yes(r,"ok")).ToList();

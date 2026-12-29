@@ -264,7 +264,7 @@ def quiet_template(file):
 def raw_arguments(about,layout,port):
     cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:max(low,min(high,int(layout.get(key,standard))))
     out=["-m",about["file"],"--alias",about["model"],"--host","127.0.0.1","--port",str(port),"-np","1","-fit","off","--no-webui","--jinja","--cache-ram","1024",
-        "-c",str(number("context",2048,262144,16384)),"-ngl",str(number("layers",0,999,999) if cards else 0),"-dev",",".join(cards) or "none","-b",str(max(2048,number("batch",32,8192,512))),"-ub",str(number("batch",32,8192,512)),
+        "-c",str(number("context",2048,262144,16384)),"-ngl",str(number("layers",0,999,999) if cards else 0),"-dev",",".join(cards) or "none","-b",str(max(number("logical_batch",512,8192,2048),number("batch",32,8192,512))),"-ub",str(number("batch",32,8192,512)),
         "--reasoning","on" if layout.get("think") else "off"]
     if about.get("quiet") and not layout.get("think"):out+=["--chat-template-file",about["quiet"]]
     if layout.get("zero"):
@@ -274,7 +274,7 @@ def raw_arguments(about,layout,port):
         if about.get("eyes"):out+=["-mm",about["eyes"]]
         return out
     if len(cards)>1:
-        out+=["-sm",layout["way"] if layout.get("way") in ("layer","row") else "layer"]
+        out+=["-sm",layout["way"] if layout.get("way") in ("layer","row","tensor") else "layer"]
         if layout.get("split"):out+=["-ts",",".join(str(max(0,float(x))) for x in layout["split"])]
     if layout.get("experts_out"):out+=["-ncmoe",str(number("experts_out",0,999,0))]
     if layout.get("talk")=="memory":out+=["-nkvo"]
@@ -283,13 +283,19 @@ def raw_arguments(about,layout,port):
     if layout.get("keep"):out+=["-cms",str(number("keep",1,16384,8192))]
     if layout.get("threads"):out+=["-t",str(number("threads",1,256,4))]
     if layout.get("threads_batch"):out+=["-tb",str(number("threads_batch",1,256,4))]
-    if layout.get("lock"):out+=["-lm","mmap+mlock"]
+    for key,flag in (("main_gpu","-mg"),("poll","--poll"),("host_cache","--moe-cache-host-mib"),("cache_fit","--moe-cache-fit"),("cpu_share","--moe-cache-cpu-share"),("ffn","-ncffn"),("reuse","--cache-reuse"),("draft_min","--spec-draft-n-min"),("draft_p","--spec-draft-p-min"),("load_mode","-lm")):
+        if key in layout:out+=[flag,str(layout[key])]
+    for key,value,flag in (("swa","on","--swa-full"),("host","off","--no-host"),("offload","off","--no-op-offload"),("repack","off","--no-repack")):
+        if layout.get(key)==value:out.append(flag)
+    if layout.get("pack") in ("bf16","f16"):out+=["-ctk",layout["pack"],"-ctv",layout["pack"]]
+    if layout.get("lock") and not layout.get("load_mode"):out+=["-lm","mmap+mlock"]
     if layout.get("prio"):out+=["--prio",str(number("prio",0,2,0))]
     if layout.get("plain"):out+=["--no-repack"]
     if layout.get("guess") and not layout.get("guesser"):out+=["--spec-type",layout["guess"] if layout["guess"] in ("ngram-mod","ngram-simple","ngram-map-k","ngram-cache") else "ngram-mod"]
     fixed=["per_layer_token_embd=CPU"] if about.get("table") else []
     # The guesser inside a model is its last layer. It can have a card of its own, whatever share of the model that card holds.
     if about.get("built") and layout.get("guesser")=="built" and layout.get("draft") in cards and about["layers"]:fixed.append(rf"blk\.{about['layers']-1}\.={layout['draft']}")
+    if layout.get("overrides"):fixed.append(layout["overrides"])
     if fixed:out+=["-ot",",".join(fixed)]
     if about.get("table"):out+=["--lazy-mode","on"]+([] if layout.get("lock") else ["-lm","dio"]) # Read straight from the disk, a large model is ready in a quarter of the time.
     if layout.get("cache"):out+=["--moe-cache-mib",str(number("cache",0,65536,0))]
@@ -341,6 +347,10 @@ class Server:
     def alive(self):return self.process.poll() is None
     def __init__(self,about,layout,limit=300,stop=lambda:False,record=False,on_wait=None):
         self.port=free_port();self.about=about;self.layout=layout;command,env=self.command(record);self.log=HOME/"Logs"/"Private"/"LocalAI"/"engine.log";self.log.parent.mkdir(parents=True,exist_ok=True);began=time.monotonic()
+        if layout.get("env"):
+            import optimizer
+            env=dict(env or os.environ)
+            env.update({k:v for k,v in layout["env"].items() if v in optimizer.ALLOWED_ENV.get(k,())})
         with open(self.log,"wb") as out:self.process=subprocess.Popen(command,env=env,cwd=str(Path(command[0]).parent),stdin=subprocess.DEVNULL,stdout=out,stderr=out,creationflags=QUIET)
         try:
             self.together();self.ready=False
@@ -355,7 +365,8 @@ class Server:
         if not self.ready:self.close()
     def together(self):
         import win32api,win32con,win32job
-        self.job=win32job.CreateJobObject(None,"");limits=win32job.QueryInformationJobObject(self.job,win32job.JobObjectExtendedLimitInformation);limits["BasicLimitInformation"]["LimitFlags"]|=win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        self.job=win32job.CreateJobObject(None,"");limits=win32job.QueryInformationJobObject(self.job,win32job.JobObjectExtendedLimitInformation);limits["BasicLimitInformation"]["LimitFlags"]|=win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE|win32job.JOB_OBJECT_LIMIT_PROCESS_MEMORY
+        limits["ProcessMemoryLimit"]=int(.85*psutil.virtual_memory().available)
         win32job.SetInformationJobObject(self.job,win32job.JobObjectExtendedLimitInformation,limits);win32job.AssignProcessToJobObject(self.job,win32api.OpenProcess(win32con.PROCESS_ALL_ACCESS,False,self.process.pid))
     def chat(self,messages,most=160,limit=120,**more):
         return web(f"http://127.0.0.1:{self.port}/v1/chat/completions",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more),limit)
@@ -450,7 +461,7 @@ def alike(a,b):
     one,two=a.get("split") or [],b.get("split") or []
     return len(one)==len(two)>0 and sum(one)>0 and sum(two)>0 and mark(dict(a,split=0))==mark(dict(b,split=0)) and all(abs(x/sum(one)-y/sum(two))<=.03 for x,y in zip(one,two))
 def short(layout):return hashlib.sha1(mark(layout).encode()).hexdigest()[:8]
-SHOWN=("error","experimental","start_failed","first_word","estimated","score","quality","ok","why","right","step","reading","writing","look","kept","places","load")
+SHOWN=("busy","need","drift","throttled","spilled","error","experimental","start_failed","first_word","estimated","score","quality","ok","why","right","step","reading","writing","look","kept","places","load")
 def remember(model,layout,result,setting="",source=""):
     import history
     return history.add(model,layout,result,setting,source)

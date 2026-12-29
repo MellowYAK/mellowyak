@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import contest,engine,engines,exam,studio,tuner,history
 import hardware as devices
-import planner,catalogue
+import planner,catalogue,optimizer
 HOME=exam.HOME;stopping=exam.stopping
 _output=threading.RLock()
 def say(**row):
@@ -201,16 +201,16 @@ def letters(size):
 def button(d,box,text,size=20,fill="#E1E6EA",ink="#1B1B1B"):d.rectangle(box,fill=fill,outline="#8A959C");d.text(((box[0]+box[2])/2,(box[1]+box[3])/2),text,fill=ink,font=letters(size),anchor="mm")
 def timed_answer(talk,messages,form):
     # Native timings arrive in the last chunk. Measure the first token on this computer.
-    if isinstance(talk,Ollama):return talk.chat(messages,600,180,time_first=True,**form)
+    if isinstance(talk,Ollama):return talk.chat(messages,600,getattr(talk,"request_limit",180),time_first=True,**form)
     if type(talk) is engine.Server or isinstance(talk,engines.Strata):
         kind="strata" if isinstance(talk,engines.Strata) else "llama"
         body=dict(model=talk.about["model"],messages=messages,temperature=0,max_tokens=600,**form)
         if kind=="strata" and talk.layout.get("think"):body["chat_template_kwargs"]=dict(enable_thinking=True)
-        try:return engines.spoken(talk.port,kind,body,180)
+        try:return engines.spoken(talk.port,kind,body,talk.request_limit)
         except urllib.error.HTTPError as exc:
             if exc.code not in (400,404,422,501):raise
     # Non-streaming providers supply the prompt duration through their token counts.
-    return talk.chat(messages,600,180,**form)
+    return talk.chat(messages,600,getattr(talk,"request_limit",180),**form)
 
 def workload(talk,sees,best=None,short=False,phase=unchanged):
     """What one step of Yak needs, measured the same way for every setting: reading a long description, writing a decision, looking at a picture."""
@@ -224,9 +224,9 @@ def workload(talk,sees,best=None,short=False,phase=unchanged):
         # Room for a model that thinks before it answers, such as gpt-oss: with too few tokens its answer is cut before it is written and counts as wrong.
         messages=[same,dict(role="user",content=f"Step {time.time_ns()}. {text} {ask}{question}")]
         phase("reading",request=len(rows)+1)
-        reply=timed_answer(talk,messages,form) if rows else talk.chat(messages,600,180,**form)
+        reply=timed_answer(talk,messages,form) if rows else talk.chat(messages,600,getattr(talk,"request_limit",180),**form)
         rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
-        if best and (5000 if best.get("kept") else 12000)/max(.1,rows[-1]["prompt_per_second"])>best["step"]*1.5:return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
+        if len(rows)==1 and optimizer.prune(rows[0],best):return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
     if stopping.is_set():return None
     # A good setting keeps what stays the same and reads only what is new.
     spent=[r.get("prompt_n",0)/max(.1,r["prompt_per_second"]) for r in rows];kept=spent[1]<spent[0]*.7
@@ -287,7 +287,7 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=un
     server=None;engine.settled(45,stopping.is_set);ready=fitted(about,layout)
     if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
     try:
-        server=engine.start(about,ready,240,stopping.is_set,record=True,on_wait=lambda seconds,name:phase(name) if not seconds else None)
+        server=engine.start(about,ready,120+15*about["mb"]/1024,stopping.is_set,record=True,on_wait=lambda seconds,name:phase(name) if not seconds else None)
         if not server.ready:
             if stopping.is_set():return None
             bad=dict(ok=False,why="no_room" if engine.ran_out(server) else "failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
@@ -295,10 +295,13 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=un
             if getattr(server,"log",None) and server.log.exists():bad["error"]=(server.log.read_text(encoding="utf-8",errors="replace").splitlines() or [""])[-1][-300:]
             if persist and not short:engine.remember(about["model"],layout,bad,note,source)
             return bad
+        server.request_limit=max(120,3*(best or {}).get("step",60))
         out=workload(server,bool(about["eyes"]) and not short,best,short,phase)
         if out is not None:
+            if getattr(server,"process",None) and best and out.get("writing",0)<.5*best.get("writing",0) and optimizer.shared(server.process.pid)>500:
+                out.update(spilled=True,ok=False,why="spilled")
             out.update(places=server.places(),load=server.seconds,ignored=ignored(server))
-            if deep and out["ok"] and (not best or (-out["right"],out["step"])<(-best["right"],best["step"])):
+            if deep and out["ok"] and (layout.get("guess") or layout.get("pack") or layout.get("env") or not best or (-out["right"],out["step"])<(-best["right"],best["step"])):
                 phase("checking")
                 out["quality"]=understands(server)
             if persist and not short:engine.remember(about["model"],layout,out,note,source)
@@ -589,10 +592,12 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         end=finish.timestamp()
     def more():return not stopping.is_set() and time.time()<end
     def count(g):return sum(not r.get("check_only") for r in g["rows"])
-    def rank(r):return (-r.get("right",0),r.get("score") or r["step"])
-    def leader(g):return min((r for r in g["rows"] if r.get("ok")),key=rank,default=None)
+    cv=0
+    def rank(r):return (-r.get("right",0),optimizer.score(r,options.objective))
+    def choose(rows):return optimizer.choose(rows,options.objective,cv,(baseline or {}).get("right",0))
+    def leader(g):return choose(g["rows"])
     def leaders():return sorted([r for g in groups if (r:=leader(g))],key=rank)
-    def champion():return min((r for r in all_local.values() if r.get("ok")),key=rank,default=None)
+    def champion():return choose(all_local.values())
     def metrics(r):
         return {k:r.get(k) for k in ("arm","key","reading","writing","first_word","estimated","score","step","ok","right","quality","why")} if r else {}
     def status(g,state):
@@ -604,31 +609,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         key=ident(g["zero"])
         return next((r for r in g["rows"] if r.get("key")==key),None)
     def next_layout(g):
-        if ident(g["zero"]) not in saved_keys:return "zero",g["zero"]
-        cards=g["devices"];queue=g["queue"];top=leader(g)
-        queue[:]=[(stage,l) for stage,l in queue if ident(l) not in saved_keys]
-        if not queue and g["engine"]=="ollama":return None
-        if not queue:
-            ground=dict(top,layout=g["seed"]) if top and top["layout"].get("zero") else top
-            if ground:
-                queue.extend(tuner.round_of(len(g["rows"]),about,ground,[r for r in g["rows"] if not r["layout"].get("zero")],cards,cpu,50))
-            else:
-                for r in reversed(g["rows"]):
-                    layout=r["layout"]
-                    if layout.get("zero"):continue
-                    for k in ("layers","experts_out"):
-                        for factor in (.6,1.4,.35,2) if layout.get(k) else ():
-                            queue.append(("retry",dict(layout,**{k:max(1,min(about["layers"],round(layout[k]*factor)))})))
-                    queue.extend(("retry",dict(layout,batch=b)) for b in (256,1024,2048,4096))
-                    if len(queue)>=50:break
-        for _ in range(50):
-            if not queue:break
-            stage,l=queue.pop(0)
-            if not l.get("zero") and tuner.way(l)==g["way"] and ident(l) not in saved_keys:return stage,l
-        if top and not queue:
-            for stage,l in tuner.round_of(len(g["rows"])+1,about,dict(top,layout=g["seed"]) if top["layout"].get("zero") else top,g["rows"],cards,cpu,50):
-                if not l.get("zero") and tuner.way(l)==g["way"] and ident(l) not in saved_keys:return stage,l
-        return None
+        return optimizer.propose(g,about,leader(g),rank,lambda l:ident(l) in saved_keys,options,continuing)
     total=0 if continuing else most if adaptive else sum(max(0,g["tries_planned"]-count(g)) for g in groups)
     say(event="speed_start",model=model,settings=(before or {}).get("layout",{}),cards=cards,mb=about["mb"],most=total,known=len(known))
     def brief(g):
@@ -653,6 +634,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         key=ident(layout)
         if not check and key in saved_keys:return None
         if not more() or not switch(g["arm"]):return None
+        busy=optimizer.preflight(options,continuing,more,live.phase,stopping)
+        if not more():return None
         if not check:say(event="speed_arm",**dict(brief(g),state="running",of=len(groups),tries_done=count(g),tries_planned=g.get("target",g["tries_planned"])))
         then=time.monotonic();top=leader(g);w=g["way"]
         names={d["id"]:d["name"] for d in g.get("devices",cards)}
@@ -674,6 +657,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             finally:unload(model)
         else:result=lay(about,layout,None if check else top,note=stage,deep=not check,phase=live.phase,persist=False)
         if not result:return None
+        result.update(busy=busy,throttled=optimizer.throttled(),need=optimizer.estimate(about,layout))
+        if check and baseline and top and result.get("ok") and result["step"]>top["step"]*(1+max(.02,2*cv)):result["drift"]=True
         result["experimental"]=g.get("experimental",False)
         if result.get("start_failed") and result.get("why")!="no_room":
             g["failures"]=g.get("failures",0)+1
@@ -765,7 +750,10 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
                 if checks and (number-at>=20 or time.monotonic()-last_check>=2700) and champion():
                     champ=champion()
                     if champ["arm"]==g["arm"] and check_time+statistics.mean(g["durations"])<=.05*(time.monotonic()-started):
-                        measure_one(g,"check",champ["layout"],True)
+                        sample=measure_one(g,"check",champ["layout"],True)
+                        if sample and sample.get("drift"):
+                            live.phase("drift",of_seconds=60)
+                            if not stopping.wait(60) and more():measure_one(g,"check",champ["layout"],True)
                         last_check=time.monotonic();at=number
             if g["arm"] not in exhausted:status(g,"done")
             elif g["state"] not in ("refused","not_compatible"):
@@ -788,7 +776,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     best=champion()
     for g in groups:
         if best and g["arm"]==best["arm"]:status(g,"leader")
-    saved=bool(best and best in ranked and best.get("quality") is not None and not stopping.is_set() and (not baseline.get("ok") or best["right"]>=baseline["right"] and best["step"]*(1+max(.02,2*cv))<baseline["step"]))
+    saved=bool(best and best in ranked and best.get("quality") is not None and not stopping.is_set() and (not baseline.get("ok") or best["right"]>=baseline["right"] and optimizer.score(best,options.objective)*(1+max(.02,2*cv))<optimizer.score(baseline,options.objective)))
     if saved and best["layout"].get("engine")=="ollama":
         if not held:keep(model,ollama_options(model,best["layout"]));engine.choose(model,"")
     elif saved:engine.store(model,best["layout"].get("engine") or "fast",best["layout"],metrics(best),choose=not held)
@@ -1163,6 +1151,9 @@ def main():
     ap.add_argument("--budget",type=int)
     ap.add_argument("--unit",choices=("way","engine","total"),default="way")
     ap.add_argument("--rounds-block",type=int,default=10)
+    ap.add_argument("--objective",choices=["balanced","writing","start"],default="balanced")
+    ap.add_argument("--pause-work",action="store_true")
+    ap.add_argument("--battery",action="store_true")
     ap.add_argument("--no-checks",action="store_true")
     duration=ap.add_mutually_exclusive_group()
     duration.add_argument("--forever",action="store_true")

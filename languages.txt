@@ -4061,3 +4061,14 @@ mode.experimental|Also try engines that do not say they support this model (expe
 mode.experimental_help|These engines can refuse the model. Yak keeps the reason and moves on.|Движок может отказаться загрузить модель. Yak сохранит причину и продолжит.
 run.engine_error|Engine message|Сообщение движка
 layout.why_refused|The engine refused this model.|Движок отказался загрузить эту модель.
+budget.objective|Optimise for|Цель поиска
+budget.balanced|Balanced|Баланс
+budget.writing|Fastest writing|Быстрая запись
+budget.start_fast|Fastest first word|Быстрое первое слово
+budget.pause_work|Pause while I work|Приостанавливать, пока я работаю
+budget.battery|Run the search on battery power?|Запустить поиск от батареи?
+run.phase_busy|Waiting for the computer to be free|Ожидание снижения нагрузки
+run.phase_idle|Paused while you work|Пауза, пока вы работаете
+run.phase_power|Waiting for mains power|Ожидание подключения к сети
+run.phase_drift|The computer slowed down briefly. Waiting a minute.|Компьютер временно замедлился. Ждём минуту.
+layout.why_spilled|Shared memory slowed writing|Общая память замедлила запись

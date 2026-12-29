@@ -5688,3 +5688,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 2026-12-29. From 0.1.0-alpha.736. Files: planner.py, models.py, engine.py, engines.py, Wizard.cs, languages.txt and packaging.
 Plan engine, build and device groups, allocate by way, engine or total and rotate open rounds. Count history, report incompatible starts and preserve failed rows when trying other settings. Add experimental opt-in and provider error display. Read-only arms reported two installed engines times three ways and retained prior counts. Real scheduling and experimental errors await owner verification.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source f0cb3f1 pushed to main. No installation or speed search by the assistant. Owner check: choose two engines, three ways and ten tries each, verify ordering, visible settle pauses and real errors for experimental engines.
+
+### Alpha.738 Studio tuner v2 phase 7 — Staged search and safeguards
+
+2026-12-29. From 0.1.0-alpha.737. Files: optimizer.py, engine.py, history.py, models.py, Wizard.cs, languages.txt and packaging.
+Wire staged proposals, noise thresholds, objectives, drift checks, memory estimates and process limits. Pause for power or input and flag load, spill and throttle when counters are available. Throttle sampled after the workload. GPU counters and search behavior await physical verification.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: run two arms overnight until 07:00, check leaders against zero, unique tries and responsiveness.

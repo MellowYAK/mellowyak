@@ -52,6 +52,9 @@ def canon(about,layout):
         return {k:out[k] for k in ("zero","cards","context","think") if k in out}
     cards=out.get("cards",[])
     out.setdefault("batch",512)
+    if out.get("logical_batch")==max(2048,out["batch"]):out.pop("logical_batch")
+    for k,v in dict(host="on",repack="on",offload="on",swa="off",talk="device",load_mode="auto").items():
+        if out.get(k)==v:out.pop(k)
     out.setdefault("context",16384)
     out.setdefault("flash","auto")
     if not about.get("experts"):
@@ -68,7 +71,7 @@ def canon(about,layout):
     else:out["layers"]=layout.get("layers",999)
     if not tuner.partly(about,layout):
         out.pop("threads",None);out.pop("threads_batch",None)
-    if out.get("pack"):out["flash"]="on"
+    if str(out.get("pack")).startswith("q"):out["flash"]="on"
     for k in ("features","disabled"):
         if k in out:out[k]=sorted(out[k])
     return out

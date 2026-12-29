@@ -1,0 +1,304 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
+"""One deterministic search space per build and placement."""
+import itertools,math,random,statistics,time
+import psutil
+import engine,history,probe,tuner
+
+SHARES={"P":35,"C":25,"M":20,"X":10,"E":10}
+ENV={
+    "cuda":{"GGML_CUDA_DISABLE_GRAPHS":["1"],"CUDA_SCALE_LAUNCH_QUEUES":["4x"],"GGML_CUDA_P2P":["1"]},
+    "vulkan":{"GGML_VK_DISABLE_COOPMAT":["1"],"GGML_VK_DISABLE_F16":["1"],"GGML_VK_PREFER_HOST_MEMORY":["1"]},
+    "rocm":{"ROCBLAS_USE_HIPBLASLT":["1"]},
+    "sycl":{"GGML_SYCL_ENABLE_OPT":["0","1"],"GGML_SYCL_ENABLE_GRAPH":["1"],"GGML_SYCL_DEV2DEV_MEMCPY":["2"]},
+    "cpu":{"GGML_KLEIDIAI_SME":["1"]}
+}
+ALLOWED_ENV={k:set(values) for table in ENV.values() for k,values in table.items()}
+ALLOWED_ENV["GGML_OP_OFFLOAD_MIN_BATCH"]={"32","128","512"}
+
+def axes(g,about,experimental):
+    seed=g["seed"];devices=g["devices"];many=len(devices)>1
+    kind=g["engine"];partial=tuner.partly(about,seed)
+    if kind not in ("llama","base","ik","lemonade"):return {}
+    flags=probe.flag_map(engine.for_layout(seed))
+    result={stage:{} for stage in SHARES}
+    for item in probe.space(flags,kind):
+        k=item["setting"];stage=item["stage"];values=item["search"]
+        if stage not in result:continue
+        if k in ("layers","experts_out"):
+            if not devices or not partial or k not in seed:continue
+            values=list(range(1,about["layers"]+1))
+        if k in ("threads","threads_batch","offload") and not partial:continue
+        if k in ("cards","split","way","main_gpu") and not many:continue
+        if k=="cards":values=[list(p) for p in itertools.islice(itertools.permutations(seed["cards"]),24)]
+        if k=="split":
+            values=[[n,100-n] for n in range(5,100,5)] if len(devices)==2 else [[1]*len(devices),[max(1,d["free"]) for d in devices]]
+        if k=="main_gpu":values=list(range(len(devices)))
+        if k=="overrides":
+            if not devices or not about.get("experts"):continue
+            values=["blk\\.\\d+\\.ffn_.*_exps=CPU",f"blk\\.[0-3]\\.ffn_.*_exps={devices[0]['id']}"]
+        if k in ("pack_v","keep"):continue
+        if k=="pack" and not any(x in flags for x in ("-ctv","--cache-type-v")):continue
+        if k in ("cache","host_cache","cache_fit","cpu_share"):
+            if not (about.get("experts") and seed.get("experts_out") and devices):continue
+            if k in ("cache","host_cache"):values=[round(devices[0]["free"]*i/4) for i in range(4)]
+        if k in ("eyes","see_min","see_max"):
+            if not about.get("eyes"):continue
+            if k=="eyes":values=["none"]+seed.get("cards",[])
+        if k=="swa" and not about.get("sliding"):continue
+        if k=="guess":
+            values=[v for v in values if not v.startswith("draft-") or v=="draft-mtp" and about.get("built") or v!="draft-mtp" and about.get("draft")]
+        if k=="flash" and item["type"]=="flag":values=["on","auto"]
+        if values:result[stage][k]=values
+    backend=g["backend"]
+    if backend.startswith("cuda"):backend="cuda"
+    if not devices:backend="cpu"
+    for name,values in ENV.get(backend,{}).items():
+        if name=="GGML_CUDA_P2P" and not experimental:continue
+        if name in ("GGML_CUDA_P2P","CUDA_SCALE_LAUNCH_QUEUES","GGML_SYCL_DEV2DEV_MEMCPY") and not many:continue
+        if backend=="cpu" and not about.get("arm_cpu"):continue
+        result["E"][name]=values
+    if partial and devices:result["E"]["GGML_OP_OFFLOAD_MIN_BATCH"]=["32","128","512"]
+    return result
+
+def assign(layout,k,v):
+    out=dict(layout)
+    if k in ALLOWED_ENV:out["env"]=dict(out.get("env",{}),**{k:v})
+    else:out[k]=v
+    if k=="cards" and layout.get("split"):out["split"]=[layout["split"][layout["cards"].index(c)] for c in v]
+    if k=="batch":out["logical_batch"]=max(v,out.get("logical_batch",2048))
+    if k=="pack" and str(v).startswith("q"):out["flash"]="on"
+    if k=="cache" and v:out.update(batch=32,load_mode="none")
+    if k=="guess" and v=="none":out.pop("guess",None)
+    if k=="guess" and str(v).startswith("draft-"):
+        out["guesser"]="built" if v=="draft-mtp" else "beside"
+        if v!="draft-mtp" and out.get("cards"):out["draft"]=out["cards"][0]
+    return out
+
+def ordered_values(k,values,rows):
+    if k not in ("layers","experts_out","cache"):return values
+    reverse=k=="experts_out"
+    domain=list(reversed(values)) if reverse else values
+    lo=0;hi=len(domain)-1
+    for row in rows:
+        v=row["layout"].get(k)
+        if v not in domain:continue
+        i=domain.index(v)
+        if row.get("why")=="no_room":hi=min(hi,i-1)
+        elif row.get("ok"):lo=max(lo,i+1)
+    if lo>hi:return []
+    mid=(lo+hi)//2
+    return [domain[mid]]+[domain[i] for i in range(hi,lo-1,-1) if i!=mid]
+
+def sweeps(space,base,rows):
+    for name,choices in space.items():
+        for value in ordered_values(name,choices,rows):
+            if value!=base.get(name):yield assign(base,name,value)
+
+def stage_order(number,rows,limit):
+    width=max(1,limit-1)
+    position=100*((number-1)%width)/width
+    stages=list(SHARES)
+    for i,stage in enumerate(stages):
+        if position<SHARES[stage]:break
+        position-=SHARES[stage]
+    if number>width:
+        wins={}
+        for r in rows:
+            if r.get("ok"):wins[r.get("stage")]=min(wins.get(r.get("stage"),math.inf),r["step"])
+        stages.sort(key=lambda k:wins.get(k,math.inf))
+    return stages[i:]+stages[:i]
+def ordinal(values):return all(isinstance(v,(int,float)) for v in values)
+
+def probabilities(rows,k,values):
+    masses=[1.0]*len(values)
+    for r in rows:
+        value=r["layout"].get(k)
+        if value not in values:continue
+        i=values.index(value)
+        if ordinal(values):
+            kernel=[(j,math.exp(-.5*(j-i)**2)) for j in range(max(0,i-3),min(len(values),i+4))]
+            total=sum(v for j,v in kernel)
+            for j,v in kernel:masses[j]+=v/total
+        else:masses[i]+=1
+    total=sum(masses)
+    return [x/total for x in masses]
+
+def feasible(layout,axes,rows):
+    def distance(row):
+        total=0;other=row["layout"]
+        for k,values in axes.items():
+            a,b=layout.get(k),other.get(k)
+            if a==b:continue
+            if ordinal(values) and a in values and b in values:total+=abs(values.index(a)-values.index(b))
+            else:total+=1
+        return total
+    nearest=sorted(rows,key=distance)[:5]
+    return sum(r.get("why") not in ("no_room","failed","refused") for r in nearest)/len(nearest) if nearest else 1
+
+def tpe(axes,base,rows,rank,rng,valid):
+    ordered=sorted([r for r in rows if r.get("ok")],key=rank)
+    split=max(1,math.ceil(.25*len(ordered)))
+    distributions={k:(probabilities(ordered[:split],k,v),probabilities(ordered[split:],k,v)) for k,v in axes.items()}
+    best=-math.inf;winner=None
+    for _ in range(24):
+        candidate=dict(base);gain=0
+        explore=len(rows)<10 or rng.random()<.1
+        for k,values in axes.items():
+            good,bad=distributions[k]
+            i=rng.randrange(len(values)) if explore else rng.choices(range(len(values)),weights=good)[0]
+            candidate=assign(candidate,k,values[i])
+            if not explore:gain+=math.log(good[i]/bad[i])
+        if not valid(candidate):continue
+        probability=feasible(candidate,axes,rows)
+        if probability<.2:continue
+        gain+=math.log(probability)
+        if gain>best:best=gain;winner=candidate
+    return winner
+
+def prune(first,leader):
+    read=first.get("prompt_per_second") or 0
+    if not leader or read>=.7*leader.get("reading",0):return False
+    predicted=(5000 if leader.get("kept") else 12000)/max(.1,read)+110/max(.1,first.get("predicted_per_second") or leader.get("writing") or 1)
+    return predicted>leader["step"]*1.4
+
+def estimate(about,layout):
+    cards=layout.get("cards",[]);layers=max(1,about["layers"])
+    share=min(1,layout.get("layers",layers)/layers) if cards else 0
+    if layout.get("experts_out"):share*=1-.85*min(1,layout["experts_out"]/layers)
+    kv=layout.get("context",16384)*.03*{"q8_0":.53,"q4_0":.28}.get(layout.get("pack"),1)
+    weights=about["mb"]*1.04;cache=layout.get("cache",0)
+    ram=weights*(1-share)+layout.get("host_cache",0)+(kv if not cards or layout.get("talk")=="memory" else 0)
+    splits=layout.get("split") or [1]*len(cards)
+    need={"ram":round(ram)}
+    for card,ratio in zip(cards,splits):
+        size=(weights*share+(kv if layout.get("talk")!="memory" else 0))*ratio/max(1,sum(splits))
+        if card==cards[0]:size+=cache+about.get("eyes_mb",0)
+        need[card]=round(size+450+layout.get("batch",512)*.1)
+    return need
+
+def valid(g,about,l):
+    if tuner.way(l)!=g["way"]:return False
+    if l.get("batch",512)>l.get("logical_batch",max(2048,l.get("batch",512))):return False
+    quant=str(l.get("pack","")).startswith("q")
+    if quant and l.get("flash")=="off":return False
+    if g["backend"].startswith("cuda") and l.get("pack_v",l.get("pack"))!=l.get("pack"):return False
+    if l.get("way")=="tensor" and (l.get("flash")!="on" or quant or l.get("zero") or len(g["devices"])<2 or len({c["vendor"] for c in g["devices"]})!=1):return False
+    if l.get("cache") and (l.get("batch",512)>32 or l.get("repack")=="on"):return False
+    if l.get("rtr") and l.get("experts_out"):return False
+    if max(l.get("threads",1),l.get("threads_batch",1))>(psutil.cpu_count() or 1):return False
+    if l.get("draft_min",0)>l.get("ahead",8):return False
+    if any(k in l for k in ("draft_min","draft_p","ahead")) and not (l.get("guess") or l.get("guesser")):return False
+    if l.get("guess") and l["guess"].startswith("draft-") and not l.get("guesser"):return False
+    if l.get("see_min",0)>l.get("see_max",8192):return False
+    if l.get("zero"):return True
+    need=estimate(about,l)
+    if need["ram"]>.85*psutil.virtual_memory().available/2**20:return False
+    if any(need.get(c["id"],0)>c["free"]+250 for c in g["devices"]):return False
+    for r in g["rows"]:
+        if r.get("why")!="no_room" or r["layout"].get("zero"):continue
+        prior=r.get("need") or estimate(about,r["layout"])
+        if any(need.get(d,0)>size for d,size in prior.items() if size>0 and d!="ram"):return False
+    return True
+
+def propose(g,about,top,rank,seen,options,continuing):
+    rows=g["rows"];number=len(rows);rng=random.Random(number)
+    if "space" not in g:g["space"]=axes(g,about,options.experimental)
+    spaces=g["space"]
+    def fresh(l):return not seen(l) and valid(g,about,l)
+    if not seen(g["zero"]):return "zero",g["zero"]
+    while g["queue"] and (sum(r.get("stage") in ("seed","shared","tip","way") for r in rows)<4 or not spaces):
+        stage,candidate=g["queue"].pop(0)
+        if fresh(candidate):return stage,candidate
+    if not spaces:return None
+    base=top["layout"] if top and not top["layout"].get("zero") else g["seed"]
+    limit=100 if continuing else g["tries_planned"]
+    stages=stage_order(number,rows,limit)
+    if continuing and number>limit and number%2:
+        combined={k:v for stage,space in spaces.items() if stage!="E" for k,v in space.items()}
+        result=tpe(combined,base,rows,rank,rng,fresh)
+        if result:return "audit",result
+    for stage in stages:
+        space=spaces.get(stage,{})
+        if not space:continue
+        if stage=="E":
+            for k,values in space.items():
+                for v in values:
+                    if any(r["layout"].get("env",{}).get(k)==v for r in rows):continue
+                    candidate=assign(base,k,v)
+                    if fresh(candidate):return stage,candidate
+            continue
+        if limit>20:
+            result=tpe(space,base,rows,rank,rng,fresh)
+            if result:return stage,result
+        for candidate in sweeps(space,base,rows):
+            if fresh(candidate):return stage,candidate
+    return None
+
+def score(row,objective,reading_floor=0):
+    if objective=="writing":
+        return 1/max(.001,row.get("writing") or 0) if (row.get("reading") or 0)>=reading_floor else math.inf
+    if objective=="start":return row.get("first_word") or math.inf
+    return row.get("score") or row.get("step",math.inf)
+
+def choose(rows,objective,cv=0,right=0):
+    rows=[r for r in rows if r.get("ok") and r.get("right",0)>=right and not r.get("spilled")]
+    if not rows:return None
+    floor=.8*max((r.get("reading") or 0) for r in rows)
+    best=None
+    for row in sorted(rows,key=lambda r:r.get("time","")):
+        value=score(row,objective,floor)
+        if not math.isfinite(value):continue
+        if not best or row.get("right",0)>best.get("right",0) or (row.get("right",0)==best.get("right",0) and value*(1+max(.02,2*cv))<score(best,objective,floor)):best=row
+    return best
+
+def counters(category,counter,instance="*"):
+    import win32pdh as pdh
+    query=pdh.OpenQuery()
+    try:
+        names=set(pdh.EnumObjectItems(None,None,category,pdh.PERF_DETAIL_WIZARD)[1])
+        items=[pdh.AddCounter(query,pdh.MakeCounterPath((None,category,name,None,-1,counter))) for name in names if instance in ("*",name) or name.startswith(instance+"_")]
+        pdh.CollectQueryData(query)
+        if category=="GPU Engine":
+            time.sleep(.25)
+            pdh.CollectQueryData(query)
+        return sum(pdh.GetFormattedCounterValue(c,pdh.PDH_FMT_DOUBLE)[1] for c in items)
+    finally:pdh.CloseQuery(query)
+
+def counter(*args):
+    try:return counters(*args)
+    except Exception:return 0
+
+def shared(pid):return counter("GPU Process Memory","Shared Usage","pid_"+str(pid))/2**20
+
+def throttled():
+    import subprocess,shutil
+    path=shutil.which("nvidia-smi")
+    if not path:return False
+    for field in ("clocks_event_reasons.active","clocks_throttle_reasons.active"):
+        try:
+            lines=subprocess.check_output([path,"--query-gpu="+field,"--format=csv,noheader"],creationflags=engine.QUIET,timeout=3,stderr=subprocess.DEVNULL)
+            return any(int(x,16)&0x6c for x in lines.splitlines())
+        except (OSError,ValueError,subprocess.SubprocessError):pass
+    return False
+
+def occupied():
+    import ctypes as c
+    info=(c.c_uint*2)(8,0)
+    return c.windll.user32.GetLastInputInfo(c.byref(info)) and (c.windll.kernel32.GetTickCount()-info[1])%2**32<60000
+
+def preflight(options,continuing,more,phase,stop):
+    start=None
+    while more():
+        battery=psutil.sensors_battery()
+        if battery and battery.power_plugged:options.battery=False
+        if continuing and battery and not battery.power_plugged and not options.battery:
+            phase("power")
+        elif options.pause_work and occupied():phase("idle")
+        else:
+            if psutil.cpu_percent(.5)<=15 and counter("GPU Engine","Utilization Percentage")<=15:return False
+            now=time.monotonic()
+            if start is None:start=now
+            if now-start>=120:return True
+            if now-start>=5:phase("busy")
+        stop.wait(1)
+    return False
