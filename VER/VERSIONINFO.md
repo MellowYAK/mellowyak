@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.757 Memory box fits its text
+2026-12-29. From alpha.756. Screen check: the explanation in the Memory and processor box ran past its frame; the box is wider and taller now.
+
 ### Alpha.756 Memory and processor in one box
 2026-12-29. From alpha.755. Owner: computer memory and processor shown apart was confusing. A way with part of the model in computer memory now shows one box, Memory and processor, with one line saying the part that does not fit on the card is kept there and worked by the processor; the processor box alone is only for the processor-only way. Card size weighs memory more (a 12 GB card is drawn bigger than an 8 GB card of the same tier). The run card no longer says 0 left in this way.
 

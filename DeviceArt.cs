@@ -146,12 +146,12 @@ sealed class DeviceArt : Canvas {
         }
     }
     Border Ram(){
-        var c=new Canvas {Width=154,Height=124};
+        var c=new Canvas {Width=176,Height=150};
         var stick=new Rectangle {Width=140,Height=40,RadiusX=4,RadiusY=4,Fill=G(Color.FromRgb(0x2A,0x7A,0x52),Color.FromRgb(0x1A,0x4F,0x35))};At(stick,4,14);c.Children.Add(stick);
         for(int i=0;i<7;i++){var chip=new Rectangle {Width=14,Height=22,RadiusX=2,RadiusY=2,Fill=S(0x22,0x24,0x28)};At(chip,12+i*18,23);c.Children.Add(chip);}
         for(double x=12;x<138;x+=5){var f=new Rectangle {Width=3,Height=6,Fill=S(0xD4,0xA5,0x3A)};At(f,x,54);c.Children.Add(f);}
         var t=Label(say("art.ram"),15,true);At(t,4,66);c.Children.Add(t);
-        var why=new TextBlock {Text=say("art.ram_why"),FontSize=11,TextWrapping=TextWrapping.Wrap,Width=146,Opacity=.75};why.SetResourceReference(TextBlock.ForegroundProperty,"Text");At(why,4,86);c.Children.Add(why);
+        var why=new TextBlock {Text=say("art.ram_why"),FontSize=11,TextWrapping=TextWrapping.Wrap,Width=170,Opacity=.75};why.SetResourceReference(TextBlock.ForegroundProperty,"Text");At(why,4,86);c.Children.Add(why);
         var b=new Border {CornerRadius=new CornerRadius(12),BorderThickness=new Thickness(2),Padding=new Thickness(4),Child=c,Visibility=Visibility.Collapsed};Children.Add(b);return b;
     }
     Border Cpu(){
@@ -177,7 +177,7 @@ sealed class DeviceArt : Canvas {
             if(!show)continue;At(g.Frame,x,4);x+=g.W+44;
         }
         ram.Visibility=useRam?Visibility.Visible:Visibility.Collapsed;cpu.Visibility=useCpu?Visibility.Visible:Visibility.Collapsed;
-        if(useRam){At(ram,x,24);x+=184;}
+        if(useRam){At(ram,x,14);x+=206;}
         if(useCpu){At(cpu,x,24);x+=140;}
         lens.Opacity=useRam?1:0;
         At(sign,Math.Max(6,x-40),2);
