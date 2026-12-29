@@ -84,6 +84,7 @@ def _clean(value,now,key=""):
         if key=="tools" and value:return _once(json.dumps([_clean(v,now) for v in value],ensure_ascii=False),now,"=json")
         return [_clean(v,now) for v in value]
     if not isinstance(value,str):return value
+    if key=="mediaData" and value:return "[attached sound, %d]"%(len(value)*3//4)
     if len(value)>800 and (value.startswith("data:") or value[:5] in PICTURE_HEADS or value[:4] in PICTURE_HEADS):
         shown=_picture(value,now)
         if shown:return shown
@@ -123,6 +124,14 @@ def verdict(turn,**said):
     """What the person said about the request. Details that come later are added to the same verdict."""
     place=find(turn)
     if not place:return False
+    if said.get("pictures"):
+        # The pictures of the person stay with the request, so that a file for training or for an assistant holds them too.
+        kept=[]
+        for source in map(Path,said["pictures"]):
+            try:data=source.read_bytes()
+            except OSError:continue
+            name="yours-"+hashlib.sha1(data).hexdigest()[:16]+source.suffix.casefold();(place/name).write_bytes(data);kept.append(name)
+        said["pictures"]=kept
     old=read(place/"verdict.json");old.update({k:v for k,v in said.items() if v is not None or k=="worked"},at=time.time());put(place/"verdict.json",old);return True
 
 def close(place):
@@ -392,8 +401,8 @@ def view(turn):
     place=find(turn)
     if not place:return dict(missing=True)
     lines=rows(place);row=short(place);calls,steps,fixes=calls_and_steps(lines);all_=listing()["runs"];first=lines[0][2] if lines else {};said=read(place/"verdict.json")
-    engine=next((p for _,k,p in lines if k=="engine"),None)
-    return dict(run=row,folder=str(place),timeline=timeline(calls,steps,fixes),alike=alike(row,all_),learned=learned(row,said,all_),remembered=remembered(lines),said=said,
+    engine=next((p for _,k,p in lines if k=="engine"),None);given,after=attached(lines,said)
+    return dict(run=row,given=given,shown=after,folder=str(place),timeline=timeline(calls,steps,fixes),alike=alike(row,all_),learned=learned(row,said,all_),remembered=remembered(lines),said=said,
         situation=plain({k:v for k,v in first.items() if k not in HIDDEN and v not in ("",None,[],{})}),engine=plain(engine) if engine else "",settings=plain(settings_of(next((c for c in calls if c["body"].get("tools")),calls[0]))) if calls else "")
 
 FACTS=("worked","result","reason","model","provider","upstream","engine","number_type","effort","temperature","thinking","seconds","first","calls","steps","looks","failed","fixes","input","cached","output","reasoning","cost","program","window","spoken","request","remembered","version")
@@ -450,8 +459,20 @@ def export(path,turns):
             out.writestr("record.md",head+"\n\n".join(texts))
             for turn in turns:
                 for file in find(turn).iterdir():
-                    if file.suffix in (".jpg",".png",".webp"):out.write(file,turn[:8]+"/"+file.name)
+                    if file.suffix in (".jpg",".jpeg",".png",".webp"):out.write(file,turn[:8]+"/"+file.name)
     return dict(saved=str(path),bytes=path.stat().st_size)
+
+def attached(lines,said):
+    """The pictures that the person gave: with the request, and with the answer whether it worked."""
+    photo=str((lines[0][2] if lines else {}).get("photo") or "")
+    return [photo[8:]] if photo.startswith("picture:") else [],list(said.get("pictures") or [])
+
+def review(row,place,lines,said,calls,steps,fixes,picture):
+    """A whole request with the judgement of the person, in the form in which a model learns to judge: what was asked, done and shown, and then what was right or wrong."""
+    given,after=attached(lines,said);done=[dict(action=s["tool"],arguments=s["arguments"],shown=title_of(s)[0],failed=s["failed"]) for s in steps if not s["look"]]
+    asked=json.dumps(dict(request=row["request"],actions=done,refused_by_yak=[f["name"] for f in fixes],answer=row["answer"],pictures_with_the_request=len(given),pictures_with_the_judgement=len(after)),ensure_ascii=False)
+    told_=dict(worked=row["worked"],what=row["kinds"],in_own_words=row["note"])
+    return dict(messages=[dict(role="user",content=[*({"type":"image","image":picture(place,p)} for p in given+after),{"type":"text","text":asked}] if given+after else asked),dict(role="assistant",content=json.dumps(told_,ensure_ascii=False))],turn=row["turn"],model=row["model"])
 
 def lesson(call,step,place,picture):
     """One question to the model with the answer that it gave, in the form in which chat models are trained: messages and tools."""
@@ -477,18 +498,18 @@ def training(path):
     counts=dict(worked=0,failed=0,lines=0,left=0);pictures={}
     def picture(place,name):pictures[name]=place/name;return "images/"+name
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as out:
-        good=[];bad=[];about=[]
+        good=[];bad=[];about=[];judged=[]
         for place in folders():
             row=short(place)
             if row.get("worked") is None:continue
             clean=row["worked"] and not {"partly","extra","slow"}&set(row["kinds"]);counts["worked" if row["worked"] else "failed"]+=1
-            calls,steps,fixes=calls_and_steps(rows(place));refused={f["after"] for f in fixes if "reject" in f["name"] or "refus" in f["name"] or f["name"] in ("native_failure","repeat_guard")}
+            lines=rows(place);calls,steps,fixes=calls_and_steps(lines);judged.append(json.dumps(review(row,place,lines,read(place/"verdict.json"),calls,steps,fixes,picture),ensure_ascii=False));refused={f["after"] for f in fixes if "reject" in f["name"] or "refus" in f["name"] or f["name"] in ("native_failure","repeat_guard")}
             for n,c in enumerate(calls,1):
                 step=next((s for s in steps if s["after"]==n),None);made=lesson(c,step,place,picture)
                 if not made or c["problem"]:counts["left"]+=1;continue
                 fine=clean and not (step and step["failed"]) and n not in refused;(good if fine else bad).append(json.dumps(made[0],ensure_ascii=False))
                 about.append(json.dumps(dict(file="worked.jsonl" if fine else "not_worked.jsonl",line=len(good if fine else bad),turn=row["turn"],call=n,purpose=c["phase"],request=row["request"],model=c["model"],provider=c["provider"],person_said="worked" if row["worked"] else "did not work",kinds=row["kinds"],note=row["note"],step_failed=bool(step and step["failed"]),answer_rebuilt_from_the_action=made[1]),ensure_ascii=False))
-        counts["lines"]=len(good);out.writestr("worked.jsonl","\n".join(good));out.writestr("not_worked.jsonl","\n".join(bad));out.writestr("about.jsonl","\n".join(about))
+        counts["lines"]=len(good);out.writestr("worked.jsonl","\n".join(good));out.writestr("not_worked.jsonl","\n".join(bad));out.writestr("about.jsonl","\n".join(about));out.writestr("reviews.jsonl","\n".join(judged))
         for name,file in pictures.items():
             if file.is_file():out.write(file,"images/"+name)
         out.writestr("README.md",GUIDE)
@@ -501,7 +522,8 @@ Made on one computer from requests that its user judged. It can hold private tex
 - `worked.jsonl`: one line for each question to a model whose answer was carried out in a request that the user called successful. Chat format: `messages` (the last one is the answer to learn), `tools`, and `reasoning_content` where the thinking was returned.
 - `not_worked.jsonl`: the same form, from requests that did not work, that worked only in part, or steps that failed or were refused. Never train on these as good answers. They serve for preference training or for study.
 - `about.jsonl`: for each line of both files its request, model, provider, purpose, and what the user said and wrote.
-- `images/`: the pictures that the messages name.
+- `reviews.jsonl`: one line for each judged request as a whole: what was asked, every action, the answer and the pictures that the user attached, followed by the judgement of the user, what was right or wrong and in which words. It serves to teach a model to judge and to correct itself.
+- `images/`: the pictures that the messages name. Those beginning with `yours-` came from the user together with the judgement.
 
 ## For the assistant that prepares the training
 1. Remove private text, names, addresses and pictures that must not be learned.
@@ -540,6 +562,9 @@ def older():
             for worked,kinds,scope,note_ in c.execute("SELECT worked,kinds,scope,note FROM task_feedback WHERE turn=? ORDER BY stamp",(turn,)):said.update(worked=said.get("worked",bool(worked)),kinds=json.loads(kinds),scope=scope,note=note_)
             if said:put(place/"verdict.json",dict(said,at=begun))
             close(place)
+        for ident,turn,names in c.execute("SELECT id,turn,pictures FROM task_feedback WHERE pictures!='[]' ORDER BY stamp").fetchall():
+            place=find(turn) if re.fullmatch(r"[0-9a-f]{32}",turn) else None
+            if place and not read(place/"verdict.json").get("pictures"):verdict(turn,worked=read(place/"verdict.json").get("worked"),pictures=[str(HOME/"Feedback"/ident/n) for n in json.loads(names)])
 
 def main():
     given=sys.argv[1:]

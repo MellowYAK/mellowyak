@@ -50,6 +50,14 @@ public sealed partial class Yak {
         var b=new ShownButton {Content=inside,HorizontalContentAlignment=HorizontalAlignment.Stretch,HorizontalAlignment=HorizontalAlignment.Stretch};Dress(b,Role.Quiet);b.FontWeight=FontWeights.Normal;b.Padding=new Thickness(10,8,10,8);b.MinHeight=44;
         AutomationProperties.SetName(b,name);b.Click+=delegate {action();};where.Children.Add(b);return b;
     }
+    static void RunPicture(Panel where,string file,string name,double height){
+        if(!File.Exists(file))return;
+        try{
+            var source=new BitmapImage();source.BeginInit();source.CacheOption=BitmapCacheOption.OnLoad;source.DecodePixelWidth=1100;source.UriSource=new Uri(file);source.EndInit();
+            var picture=new Image {Source=source,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=height,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,8,10,0)};
+            var open=new ShownButton {Content=picture,HorizontalAlignment=HorizontalAlignment.Left,ToolTip=L("runs.picture_open")};Dress(open,Role.Quiet);open.Padding=new Thickness(0);AutomationProperties.SetName(open,name);open.Click+=delegate {try{System.Diagnostics.Process.Start(file);}catch(Exception){}};where.Children.Add(open);
+        }catch(Exception){}
+    }
     void ShowRuns(string turn=null){
         if(runsWindow!=null){if(runsWindow.WindowState==WindowState.Minimized)runsWindow.WindowState=WindowState.Normal;runsWindow.Activate();if(!String.IsNullOrEmpty(turn))runsOpen(turn);return;}
         var win=new Window {Title=L("runs.title"),Width=Math.Min(1160,SystemParameters.WorkArea.Width-20),Height=Math.Min(800,SystemParameters.WorkArea.Height-20),MinWidth=760,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink(Side),FontFamily=new FontFamily("Segoe UI"),FontSize=15,Topmost=Topmost};
@@ -98,10 +106,7 @@ public sealed partial class Yak {
                         text.FlowDirection=RightToLeft(text.Text)?FlowDirection.RightToLeft:FlowDirection.LeftToRight;AutomationProperties.SetName(text,L("runs.part."+part));text.ScrollToHome();
                     });b.FontSize=14;b.MinHeight=40;
                 }
-                foreach(string name in RunText(one,"pictures").Split(new[]{", "},StringSplitOptions.RemoveEmptyEntries)){
-                    string file=Path.Combine(folder,name);if(!File.Exists(file))continue;
-                    try{var source=new BitmapImage();source.BeginInit();source.CacheOption=BitmapCacheOption.OnLoad;source.DecodePixelWidth=1100;source.UriSource=new Uri(file);source.EndInit();var picture=new Image {Source=source,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=420,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,8,0,0)};AutomationProperties.SetName(picture,L("runs.picture"));more.Children.Add(picture);}catch(Exception){}
-                }
+                foreach(string name in RunText(one,"pictures").Split(new[]{", "},StringSplitOptions.RemoveEmptyEntries))RunPicture(more,Path.Combine(folder,name),L("runs.picture"),420);
                 if(RunNumber(one,"pictures_lost")>0)more.Children.Add(RunPlain(L("runs.pictures_lost"),13,InkSoft,6));
             });
             box.Children.Add(more);return box;
@@ -121,6 +126,10 @@ public sealed partial class Yak {
             var head=new StackPanel();var title=Words(RunText(run,"request"),22,InkMain,true);var row=new DockPanel();var mark=RunBadge(run);mark.VerticalAlignment=VerticalAlignment.Top;mark.Margin=new Thickness(12,5,0,0);DockPanel.SetDock(mark,Dock.Right);row.Children.Add(mark);row.Children.Add(title);head.Children.Add(row);
             head.Children.Add(RunPlain(RunWhen(run)+" · "+L((RunRaw(run,"spoken") as bool?)==true?"runs.spoken":"runs.typed")+" · "+RunName("runs.result.",RunText(run,"result")),14,InkSoft,4));
             if(RunText(run,"note")!="" || RunText(run,"kinds")!="")head.Children.Add(RunPlain(L("runs.you_said")+" "+String.Join(" · ",RunText(run,"kinds").Split(new[]{", "},StringSplitOptions.RemoveEmptyEntries).Select(k=>L("rate.kind."+k)).Concat(new[]{RunText(run,"note")}).Where(x=>x!="")),14,InkMain,6));
+            foreach(string which in new[]{"given","shown"}){
+                var files=RunText(data,which).Split(new[]{", "},StringSplitOptions.RemoveEmptyEntries);if(files.Length==0)continue;
+                head.Children.Add(RunPlain(L("runs.pictures_"+which),14,InkSoft,8));var beside=new WrapPanel();head.Children.Add(beside);foreach(var name in files)RunPicture(beside,Path.Combine(folder,name),L("runs.pictures_"+which),150);
+            }
             if(RunText(run,"answer")!=""){var said=RunPlain(DisplayMessage(RunText(run,"answer")),15,InkMain,10);said.MaxHeight=130;said.TextTrimming=TextTrimming.CharacterEllipsis;head.Children.Add(said);}
             var buttons=new WrapPanel {Margin=new Thickness(0,12,0,-8)};head.Children.Add(buttons);
             if(RunRaw(run,"worked")==null && RunRaw(run,"running")==null){

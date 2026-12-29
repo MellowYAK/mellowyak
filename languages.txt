@@ -4530,3 +4530,6 @@ runs.fact.request|Request|Запрос
 runs.fact.remembered|Memories given|Передано из памяти
 runs.fact.version|Version of Yak|Версия Yak
 runs.fact.rules|Rules|Правила
+runs.picture_open|Open in full size|Открыть в полном размере
+runs.pictures_given|Your pictures with the request|Ваши изображения к запросу
+runs.pictures_shown|Your pictures with the answer Yes or No|Ваши изображения к ответу «Да» или «Нет»
