@@ -442,16 +442,17 @@ def way_layout(about,cards,context,w,kind=""):
     return dict(base,cards=ids,layers=max(1,int(layers*share)),**split)
 def ways_of(rows):
     """The best of each way among measured rows, quickest first. The quickest way is the leader."""
-    out={}
+    out={};best={}
     for r in rows:
         w=tuner.way(r["layout"]);one=out.setdefault(r.get("arm") or w,dict(way=w,arm=r.get("arm",w),build=r.get("build",""),experimental=r.get("experimental",False),kind=tuner.kind(w),best_step=None,best_id="",best_right=0,reading=0,writing=0,tries=0,state="no_room"))
         if not r.get("check_only"):one["tries"]+=1
         one["grouped"]=one.get("grouped",0)+r.get("grouped",0)
         # The true reason a way has no result: it did not fit, it was cut short as slower, or the engine failed.
         if one["state"]!="measured":one["state"]={"no_room":"no_room","slow":"slow"}.get(r.get("why"),"failed")
-        if r.get("ok") and (one["best_step"] is None or (-r.get("right",0),r["step"])<(-one["best_right"],one["best_step"])):
+        if r.get("ok") and (one["best_step"] is None or bench.order(r)<best[one["arm"]]):
+            best[one["arm"]]=bench.order(r)
             one.update(session_only=r.get("session_only",False),best_step=r["step"],best_id=r.get("id") or engine.short(r["layout"]),best_right=r.get("right",0),reading=round(r.get("reading") or 0),writing=round(r.get("writing") or 0,1),first_word=r.get("first_word"),estimated=r.get("estimated"),state="measured")
-    ways=sorted(out.values(),key=lambda x:(x["best_step"] is None,-x["best_right"],x["best_step"] or 0))
+    ways=sorted(out.values(),key=lambda x:(x["best_step"] is None,best.get(x["arm"],())))
     if ways and ways[0]["best_step"] is not None:ways[0]["state"]="leader"
     return ways
 # The answer check gave thinking models enough room only from alpha.727 on. Earlier rows of such models say 0 right without it being true.
@@ -624,7 +625,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     def more():return not stopping.is_set() and time.time()<end
     def count(g):return len({r.get("key") or id(r) for r in g["rows"] if not r.get("check_only")}) # distinct configurations, the same count the plan and the screen use
     cv=0;samples=[]
-    def rank(r):return (-r.get("right",0),optimizer.score(r,options.objective))
+    def rank(r):return bench.order(r,optimizer.score(r,options.objective))
     def floor():return optimizer.floor(cv,max(3,len(samples))) # A smaller difference cannot be told from chance.
     def choose(rows):return optimizer.choose(rows,options.objective,floor(),(baseline or {}).get("right",0))
     def leader(g):return choose(g["rows"])
@@ -687,7 +688,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         found=all_local.get(key)
         if found and found.get("bench")==bench.VERSION or not more():return found
         saved_keys.discard(key)
-        measure_one(dict(g,arm=history.arm_of(about,layout)["arm"],way="stock",requested="stock",devices=g["devices"],rows=[],durations=[],failures=0),"stock",layout)
+        measure_one(dict(g,arm=history.arm_of(about,layout)["arm"],way="stock",requested="stock",devices=g["devices"],rows=[],durations=[],failures=0),"stock",layout,bool(found)) # An earlier run is there: this one is stored beside it and takes its place.
         return all_local.get(key)
     def measure_one(g,stage,layout,check=False):
         nonlocal number,check_time
@@ -695,7 +696,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if not check and key in saved_keys:return None
         if not more():return None
         check_started=time.monotonic()
-        live.phase("checking" if check else "preparing",check=check,arm=g["arm"],way=g["way"],engine=layout.get("engine") or "base",index=g["index"],groups=len(groups),number=0,overall=0,devices=[],done_arm="",next_arm="")
+        question=not check or not (layout.get("zero") or layout.get("stock")) and (all_local.get(key) or {}).get("quality") is None # A best that nobody questioned yet is questioned now, or it could never be named the winner.
+        live.phase("checking" if check else "preparing",check=check,first=bool(layout.get("zero") or layout.get("stock")),arm=g["arm"],way=g["way"],engine=layout.get("engine") or "base",index=g["index"],groups=len(groups),number=0,overall=0,devices=[],done_arm="",next_arm="")
         if not switch(g["arm"]):return None
         busy=optimizer.preflight(options,continuing,more,live.phase,stopping)
         if not more():return None
@@ -722,11 +724,11 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
                 if result and result["ok"]:
                     result["places"]=lies=talk.places();whole=sum(lies.values()) or 1
                     result["health"]=[dict(code="cpu_only",args=[]) if not lies.get("cards") else dict(code="part_off",args=[round(100*lies["memory"]/whole)])] if lies.get("memory",0)>.15*whole and "threads" not in layout and "num_gpu" not in layout and g.get("devices",cards) else []
-                if result and result["ok"] and not check and result["step"]<=1.5*((champion() or {}).get("step") or 9999):result["quality"]=understands(talk)
+                if result and result["ok"] and question and result["step"]<=1.5*((champion() or {}).get("step") or 9999):result["quality"]=understands(talk)
             except (OSError,ValueError,KeyError,RuntimeError) as exc:result=dict(ok=False,why="failed",step=9999,right=0,error=str(exc),start_failed=True)
             finally:
                 if private:private.close()
-        else:result=lay(about,layout,None if check else top,note=stage,deep=not check,phase=live.phase,persist=False,devices=g.get("devices",()),info=info,quickest=(champion() or {}).get("step")) # A way that is far behind is not asked to prove that it understands.
+        else:result=lay(about,layout,None if check else top,note=stage,deep=question,phase=live.phase,persist=False,devices=g.get("devices",()),info=info,quickest=(champion() or {}).get("step")) # A way that is far behind is not asked to prove that it understands.
         if not result:return None
         result.update(busy=busy,need=optimizer.estimate(about,layout))
         if check and baseline and top and not top.get("older") and result.get("ok") and result["step"]>top["step"]*(1+floor()):result["drift"]=True
@@ -744,6 +746,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
                 change=round(100*(baseline["step"]/max(.001,best_now["step"])-1),1) if baseline.get("ok") else 0
                 say(event="speed_best",scope="champion",gain_pct=change,vs="start_point",**metrics(best_now))
             check_time+=time.monotonic()-check_started
+            if stage in ("stock","zero") or layout.get("zero"):say(event="speed_stock" if stage=="stock" else "speed_zero",**metrics(row))
             renewed(g)
             return result
         if stage=="stock":

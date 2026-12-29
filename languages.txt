@@ -3100,7 +3100,7 @@ configs.experts_out|layers with parts in ordinary memory|слоёв с част�
 configs.wrong|fewer right answers|меньше верных ответов
 configs.right|{0} of 2 answers right|верных ответов: {0} из 2
 configs.measured|measurements: {0}, last {1}|измерений: {0}, последнее {1}
-configs.counted|{0} new configurations were measured, {1} were known already.|Измерено новых конфигураций: {0}, уже известных: {1}.
+configs.counted|New tests: {0} · known before: {1}.|Измерено новых конфигураций: {0}, уже известных: {1}.
 configs.pages|{0} pages on the internet were read.|Прочитано страниц в интернете: {0}.
 configs.moved|A quicker configuration was found. It has the star now.|Найдена более быстрая конфигурация. Звезда теперь у неё.
 configs.quicker|A quicker configuration was found|Найдена более быстрая конфигурация
@@ -3789,15 +3789,15 @@ advice.case.cpu_only|So I measure the processor with its own settings.|Поэт�
 advice.case.one_card_fits|It fits on the card alone. I compare everything on the card with a part in memory, to be sure.|Она помещается на одну карту. Для проверки я сравниваю всё на карте и вариант с частью в памяти.
 advice.case.one_card_short|It does not fit on the card alone, so a part waits in memory. I compare that with the processor alone.|На одну карту она не помещается, поэтому часть ждёт в памяти. Я сравниваю это с одним процессором.
 advice.case.fits_big_card|It fits on {0} alone. Sometimes one card is quicker, sometimes a split between the cards is, so I compare both and tune each of them.|Она помещается на {0} целиком. Иногда быстрее одна карта, иногда разделение между картами, поэтому я сравниваю оба способа и настраиваю каждый.
-advice.case.fits_together|It does not fit on one card, but it fits on the cards together. I also compare ways with a part in memory.|На одну карту она не помещается, но помещается на все карты вместе. Я также сравниваю способы с частью в памяти.
-advice.case.too_big|It does not fit even on all cards together, so a part waits in memory. I compare the ways to divide it.|Она не помещается даже на все карты вместе, поэтому часть ждёт в памяти. Я сравниваю способы разделения.
-advice.even|So that the comparison is fair, every way gets the same number of tries, instead of random tries for a fixed time.|Чтобы сравнение было честным, каждый способ получает одинаковое число попыток, а не случайные попытки за фиксированное время.
+advice.case.fits_together|It does not fit on one card, but it fits on the cards together. I also compare setups with a part in memory.|На одну карту она не помещается, но помещается на все карты вместе. Я также сравниваю способы с частью в памяти.
+advice.case.too_big|It does not fit even on all cards together, so a part waits in memory. I compare the setups to divide it.|Она не помещается даже на все карты вместе, поэтому часть ждёт в памяти. Я сравниваю способы разделения.
+advice.even|So that the comparison is fair, every setup gets the same number of tries, instead of random tries for a fixed time.|Чтобы сравнение было честным, каждый способ получает одинаковое число попыток, а не случайные попытки за фиксированное время.
 advice.compare|What to compare|Что сравнивать
 advice.recommended|Recommended|Рекомендуется
-advice.per_way|Tries for each way|Попыток на каждый способ
-advice.total|{0} ways × {1} tries = {2} tries, about {3} minutes.|{0} способа × {1} попыток = {2} попыток, около {3} минут.
-advice.too_few|With {0} tries some ways get only one try. For a fair comparison choose {1}.|При {0} попытках некоторые способы получат только одну. Для честного сравнения выберите {1}.
-advice.adaptive|Give more tries to the ways that are close to the best|Давать больше попыток способам, близким к лучшему
+advice.per_way|Tries for each setup|Попыток на каждый способ
+advice.total|{0} setups × {1} tries = {2} tries, about {3} minutes.|{0} способа × {1} попыток = {2} попыток, около {3} минут.
+advice.too_few|With {0} tries some setups get only one try. For a fair comparison choose {1}.|При {0} попытках некоторые способы получат только одну. Для честного сравнения выберите {1}.
+advice.adaptive|Give more tries to the setups that are close to the best|Давать больше попыток способам, близким к лучшему
 advice.use_card|Use {0}|Использовать {0}
 advice.advanced|Advanced|Дополнительно
 say.up_to_recommended|{0} new, up to {1} minutes · recommended|{0} новых, до {1} минут · рекомендуется
@@ -3815,19 +3815,19 @@ way.card|Only on {0}|Только на {0}
 way.cards|Split between {0}|Разделение между {0}
 way.card_ram|{0} + computer memory|{0} + память компьютера
 way.cards_ram|{0} + computer memory|{0} + память компьютера
-way.stock|As installed: the engine places the model by itself|Как после установки: движок сам размещает модель
+way.stock|No settings: the engine places the model by itself|Без настроек: движок сам размещает модель
 way.cpu|Processor only|Только процессор
-way.title|The ways compared|Сравниваемые способы
+way.title|The setups compared|Сравниваемые способы
 way.waiting|Waiting|Ожидает
 way.measuring|Measuring…|Измеряю…
 way.best|Its best · {0}|Лучший результат способа · {0}
-way.slower|stopped: {0}% slower than the best way|остановлено: на {0}% медленнее лучшего способа
+way.slower|stopped: {0}% slower than the best setup|остановлено: на {0}% медленнее лучшего способа
 way.no_room|does not fit|не помещается
 way.leader|the quickest so far|пока самый быстрый
 way.skipped|Not measured this time: {0}|В этот раз не измерено: {0}
-col.way|Way|Способ
+col.way|Setup|Способ
 col.state|State|Состояние
-results.by_way|The best of each way|Лучшее для каждого способа
+results.by_way|The best of each setup|Лучшее для каждого способа
 results.way_line|{0} · {1} tries|{0} · попыток: {1}
 results.one_try|measured only once, not tuned yet|измерено только один раз, ещё не настроено
 results.not_measured|not measured yet|ещё не измерено
@@ -3835,45 +3835,45 @@ results.old_check|measured with the old check|измерено старой пр
 results.quickest|Quickest|Самый быстрый
 results.in_use|In use|Используется
 mode.title|1. How should Yak test?|1. Как Яку проверять?
-mode.even|Compare the ways I tick, equally|Сравнить отмеченные способы поровну
-mode.even_help|You tick the ways. Each one gets the same number of tries, so the comparison is fair.|Вы отмечаете способы. Каждый получает одинаковое число попыток, поэтому сравнение честное.
-mode.one|Only one way|Только один способ
-mode.one_help|All tries go to one way that you choose, for example to tune a way that was measured only once.|Все попытки идут на один выбранный вами способ, например чтобы настроить способ, измеренный только один раз.
+mode.even|Compare the setups I tick, equally|Сравнить отмеченные способы поровну
+mode.even_help|You tick the setups. Each one gets the same number of tries, so the comparison is fair.|Вы отмечаете способы. Каждый получает одинаковое число попыток, поэтому сравнение честное.
+mode.one|Only one setup|Только один способ
+mode.one_help|All tries go to one setup that you choose, for example to tune a setup that was measured only once.|Все попытки идут на один выбранный вами способ, например чтобы настроить способ, измеренный только один раз.
 mode.fastest|Follow the fastest|Идти за самым быстрым
-mode.fastest_help|Yak measures every way once, then keeps tuning whichever is quickest at the moment. Quicker, but a slower first try can hide a good way.|Як измеряет каждый способ один раз, затем настраивает тот, что сейчас быстрее. Быстрее, но медленная первая попытка может скрыть хороший способ.
-mode.which_way|2. Which way?|2. Какой способ?
+mode.fastest_help|Yak measures every setup once, then keeps tuning whichever is quickest at the moment. Quicker, but a slower first try can hide a good setup.|Як измеряет каждый способ один раз, затем настраивает тот, что сейчас быстрее. Быстрее, но медленная первая попытка может скрыть хороший способ.
+mode.which_way|2. Which setup?|2. Какой способ?
 mode.least_tested|Fewest tries|Меньше всего попыток
-mode.how_many|3. How many tries for each way?|3. Сколько попыток на каждый способ?
-mode.each_way|Tries for each way|Попыток на каждый способ
-mode.this_way|New tries on this way|Новых попыток на этот способ
-mode.even_count|{0} tries — {1} for each way|{0} попыток — по {1} на каждый способ
+mode.how_many|3. How many tries for each setup?|3. Сколько попыток на каждый способ?
+mode.each_way|Tries for each setup|Попыток на каждый способ
+mode.this_way|New tries on this setup|Новых попыток на этот способ
+mode.even_count|{0} tries — {1} for each setup|{0} попыток — по {1} на каждый способ
 mode.one_count|{0} new tries|{0} новых попыток
 mode.start|Start: {0} new tries|Начать: {0} новых попыток
 mode.start_up_to|Start: up to {0} tries|Начать: до {0} попыток
 mode.had|{0} tries so far|пока попыток: {0}
 mode.had_one|1 try so far|пока 1 попытка
-mode.fastest_plan|Yak measures every way once, then gives the rest to the quickest. Up to {0} tries, about {1} minutes.|Як измеряет каждый способ один раз, а остальное отдаёт самому быстрому. До {0} попыток, около {1} минут.
-mode.one_plan|Now I test only this way: {0} new tries on {1} (it has {2} now), about {3} minutes.|Сейчас я проверяю только этот способ: {0} новых попыток на {1} (сейчас у него {2}), около {3} минут.
-mode.even_plan|You ticked {0} ways. Each one will have {1} tries in the end:|Вы отметили способов: {0}. В конце у каждого будет {1} попыток:
+mode.fastest_plan|Yak measures every setup once, then gives the rest to the quickest. Up to {0} tries, about {1} minutes.|Як измеряет каждый способ один раз, а остальное отдаёт самому быстрому. До {0} попыток, около {1} минут.
+mode.one_plan|Now I test only this setup: {0} new tries on {1} (it has {2} now), about {3} minutes.|Сейчас я проверяю только этот способ: {0} новых попыток на {1} (сейчас у него {2}), около {3} минут.
+mode.even_plan|You ticked {0} setups. Each one will have {1} tries in the end:|Вы отметили способов: {0}. В конце у каждого будет {1} попыток:
 mode.line_done|{0}: already has {1}, nothing new|{0}: уже есть {1}, ничего нового
 mode.line_new|{0}: {1} new (has {2})|{0}: {1} новых (есть {2})
-mode.even_nothing|Every way already has this many. Choose a larger number to test more.|У каждого способа уже столько есть. Выберите больше, чтобы проверить ещё.
+mode.even_nothing|Every setup already has this many. Choose a larger number to test more.|У каждого способа уже столько есть. Выберите больше, чтобы проверить ещё.
 mode.new_total|{0} new tries, about {1} minutes.|{0} новых попыток, около {1} минут.
-results.unfair|The ways were not measured equally|Способы измерены неравномерно
-results.unfair_help|{0} has {1} tries, but {2} has only {3}. A way with few tries was not tuned yet, so it may still be the quickest. Choose the next tests to give it a fair chance.|У способа «{0}» {1} попыток, а у «{2}» только {3}. Способ с малым числом попыток ещё не настроен, поэтому он всё ещё может оказаться самым быстрым. Выберите следующие проверки, чтобы дать ему честный шанс.
+results.unfair|The setups were not measured equally|Способы измерены неравномерно
+results.unfair_help|{0} has {1} tries, but {2} has only {3}. A setup with few tries was not tuned yet, so it may still be the quickest. Choose the next tests to give it a fair chance.|У способа «{0}» {1} попыток, а у «{2}» только {3}. Способ с малым числом попыток ещё не настроен, поэтому он всё ещё может оказаться самым быстрым. Выберите следующие проверки, чтобы дать ему честный шанс.
 btn.next_tests|Choose the next tests|Выбрать следующие проверки
 results.way_line_one|{0} · {1} try|{0} · попыток: {1}
-results.next_help|Choose how to test: equal tries for every way, only one way, or follow the fastest.|Выберите, как проверять: поровну на каждый способ, только один способ или идти за самым быстрым.
-mode.which_ways|2. Which ways should Yak compare?|2. Какие способы сравнить?
-mode.which_help|A way is where the model runs: on one card, on both cards, or partly in the computer's memory. Yak has already ticked what it recommends. Tick or untick anything you like.|Способ — это где работает модель: на одной карте, на двух картах или частично в памяти компьютера. Як уже отметил то, что рекомендует. Отмечайте или снимайте что хотите.
+results.next_help|Choose how to test: equal tries for every setup, only one setup, or follow the fastest.|Выберите, как проверять: поровну на каждый способ, только один способ или идти за самым быстрым.
+mode.which_ways|2. Which setups should Yak compare?|2. Какие способы сравнить?
+mode.which_help|A setup is where the model runs: on one card, on both cards, or partly in the computer's memory. Yak has already ticked what it recommends. Tick or untick anything you like.|Способ — это где работает модель: на одной карте, на двух картах или частично в памяти компьютера. Як уже отметил то, что рекомендует. Отмечайте или снимайте что хотите.
 mode.pick_yak|Yak's recommendation|Рекомендация Яка
 mode.pick_cards|Graphics cards only|Только видеокарты
 mode.pick_all|Everything|Всё
 mode.too_small|too small for this model|мала для этой модели
 mode.how_many_all|2. How many tries in all?|2. Сколько попыток всего?
-mode.tries_each|{0} tries for each way|по {0} попыток на каждый способ
-mode.none_ticked|Tick at least one way.|Отметьте хотя бы один способ.
-mode.own_number|Or write a number of tries for each way|Или впишите число попыток на каждый способ
+mode.tries_each|{0} tries for each setup|по {0} попыток на каждый способ
+mode.none_ticked|Tick at least one setup.|Отметьте хотя бы один способ.
+mode.own_number|Or write a number of tries for each setup|Или впишите число попыток на каждый способ
 way.no_more|no new configurations left after {0} tries|новых конфигураций не осталось после {0} попыток
 way.slow|cut short as slower after {0} tries; Continue the search tries other layouts of it|прервано как более медленное после {0} попыток; продолжение поиска попробует другие варианты
 way.slow_one|cut short as slower after its first try; Continue the search tries other layouts of it|прервано как более медленное после первой попытки; продолжение поиска попробует другие варианты
@@ -3940,6 +3940,7 @@ setup.gain|Improvement|Улучшение
 setup.no_gain|no real difference|без заметной разницы
 run.faster|{0}× faster|в {0} раза быстрее
 setup.not_same|not comparable yet: older test|пока не сравнить: прежний тест
+setup.older_short|estimate, older test|оценка, прежний тест
 setup.older|estimated from an earlier test|оценка по прежнему тесту
 setup.list_all|All tests ({0}), in order of|Все проверки ({0}), порядок
 setup.list|Tests here ({0}), in order of|Проверки здесь ({0}), порядок
@@ -4000,7 +4001,7 @@ run.phase_settling|Other cards next: resting after the memory was freed|Даль
 run.phase_cooling|Same cards: a short cool-down before the next try|Те же карты: короткая пауза перед следующей попыткой
 run.try_of|Try {0} of {1}|Попытка {0} из {1}
 run.try_number|Try {0}|Попытка {0}
-run.way_of|Part {0} of {1} (one engine on one way)|Часть {0} из {1} (один движок на одном способе)
+run.way_of|Part {0} of {1} · {2}|Часть {0} из {1} · {2}
 run.overall_of|{0} of {1} new tries|Новая попытка {0} из {1}
 run.changing|Trying {0} — {1} instead of {2}|Проверяю параметр «{0}» — {1} вместо {2}
 run.config_zero|First try: the engine places the model by itself|Первая попытка: движок сам размещает модель
@@ -4035,13 +4036,13 @@ setting.lock|Lock memory|Закрепить память
 setting.talk|Communication|Обмен
 setting.context|Context|Контекст
 budget.title|How long should Yak search?|Как долго искать?
-budget.per_way|For each way|Для каждого способа
+budget.per_way|For each setup|Для каждого способа
 budget.per_engine|For each engine|Для каждого движка
 budget.total|In total|Всего
 budget.until|Until a time|До указанного времени
 budget.forever|Until I stop it|Пока я не остановлю
 budget.time|Stop at (HH:MM)|Остановить в (ЧЧ:ММ)
-budget.number|New tries for each way|Новых попыток на каждый способ
+budget.number|New tries for each setup|Новых попыток на каждый способ
 budget.summary|{0} groups × {1} tries = {2} tries|Групп: {0} × попыток: {1} = {2}
 budget.counts_done|Already measured: {0}. New tries: {1}.|Уже измерено: {0}. Новых попыток: {1}.
 budget.rounds|Yak goes through the groups in order, 10 tries at a time. Each result is saved.|Yak проверяет группы по очереди, по 10 попыток. Каждый результат сохраняется.
@@ -4135,8 +4136,8 @@ arm.no_room|The model did not fit.|Модель не поместилась.
 arm.exhausted|All nearby settings were tried.|Проверены все близкие варианты.
 arm.try_again|Try other settings on incompatible engines|Проверить другие настройки несовместимых движков
 arm.selection|Which engines should Yak compare?|Какие движки сравнить?
-arm.counts|{0} parts (engine × way) · {3} new tries · {2} stored before are kept · {1} in all afterwards|Частей (движок × способ): {0} · новых попыток: {3} · сохранённые {2} остаются · всего после: {1}
-arm.none|Select an engine and a way it can use.|Выберите движок и доступный ему способ.
+arm.counts|New tries: {3} · Stored before and kept: {2} · In all afterwards: {1}|Новых попыток: {3} · сохранённые {2} остаются · всего после: {1}
+arm.none|Select an engine and a setup it can use.|Выберите движок и доступный ему способ.
 arm.install|Add another version|Добавить другую версию
 mode.combined|Divide the total equally|Разделить общее число поровну
 mode.per_engine|Same number for each engine|Поровну каждому движку
@@ -4229,8 +4230,8 @@ seeds.filter|Yak speed settings (*.json)¦*.json|Настройки скорос
 seeds.exported|Saved {0} best configurations. The file holds no names, paths or keys of this computer.|Сохранено лучших конфигураций: {0}. В файле нет имён, путей и ключей этого компьютера.
 seeds.imported|Read {0} configurations. The next search tries them first; they count only once measured here.|Прочитано конфигураций: {0}. Следующий поиск попробует их первыми; они засчитываются только после измерения здесь.
 seeds.failed|This file could not be used. Choose a file saved by Yak.|Этот файл нельзя использовать. Выберите файл, сохранённый Яком.
-run.check_after|after {0} of {1} tries of this way|после {0} из {1} попыток этого способа
-run.tries_left|{0} left in this way|осталось в этом способе: {0}
+run.check_after|after {0} of {1} tries of this setup|после {0} из {1} попыток этого способа
+run.tries_left|{0} left in this setup|осталось в этом способе: {0}
 run.reload_why|Every try starts the engine with other settings, so the model is loaded again; a try with the very same settings keeps it loaded.|Каждая попытка запускает движок с другими настройками, поэтому модель загружается заново; попытка с теми же настройками оставляет её загруженной.
 run.way_finished|Finished: {0}. Its results are on the Configurations page. Next: {1}|Готово: {0}. Результаты — на странице «Конфигурации». Дальше: {1}
 order.title|In which order should Yak test?|В каком порядке проверять?

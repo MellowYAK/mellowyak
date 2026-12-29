@@ -119,6 +119,12 @@ def migrate(model,about):
         r["samples"]=[sample(r,False)]
     engine.write(engine.TRIES,data)
 
+def judged(row):
+    """The answers count only from the test that the numbers come from. An older verdict never sticks to a new measurement."""
+    if row.get("bench")==bench.VERSION and row.get("samples"):
+        row["quality"]=next((s["quality"] for s in reversed(row["samples"]) if s.get("bench")==bench.VERSION and s.get("quality") is not None),None)
+    return row
+
 def add(model,layout,result,setting="",source="",check=False):
     about=facts(model)
     if not about or not result or result.get("why")=="stopped":return
@@ -139,7 +145,7 @@ def add(model,layout,result,setting="",source="",check=False):
     for k in ("reading","writing","first_word","step","score","load","look","cold","warm","cached","cv"):
         values=[s[k] for s in same if s.get(k) is not None]
         if values:target[k]=round(statistics.median(values),3)
-    target.update(runs=len(target["samples"]),time=row["time"])
+    target.update(runs=len(target["samples"]),time=row["time"]);judged(target)
     engine.write(engine.TRIES,data)
     return target
 
@@ -155,7 +161,7 @@ def rows(model,arm=None):
     out=[]
     wrote=max((r.get("wrote") or 0 for r in found if r.get("bench")==bench.VERSION),default=0)
     for r in found:
-        r=bench.scaled(r,wrote)
+        r=bench.scaled(judged(r),wrote)
         if r.get("older") and off.get(r.get("arm")):r["step"]=r["score"]=round(r["step"]*statistics.median(off[r["arm"]]),2)
         out.append(r)
     return out

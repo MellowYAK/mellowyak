@@ -645,7 +645,7 @@ sealed partial class Calibration {
         chart.SizeChanged+=delegate {if(job!=null && page=="speed.run")SpeedChart(chart);};
         tickJob=delegate {
             var p=livePhase;string name=Value(p,"phase"),w=Value(p,"way");
-            string action=Yes(p,"check")?L("run.recheck")+" · "+L("run.phase_"+name):name==""?L("wizard.starting"):L("run.phase_"+name);
+            string action=Yes(p,"first")?L("results.config_zero")+" · "+L("run.phase_"+(name==""?"preparing":name)):Yes(p,"check")?L("run.recheck")+" · "+L("run.phase_"+name):name==""?L("wizard.starting"):L("run.phase_"+name);
             var group=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==Value(p,"arm"));
             device.Text=w==""?job.Detail:Joined(" · ",group==null?Motor(Value(p,"engine")):PlainBuild(Value(group,"build")),WayName(group==null?w:Value(group,"requested")),Yes(group,"experimental")?L("arm.not_declared"):"");
             var order=Rows(speedPlan,"ways");
@@ -654,7 +654,7 @@ sealed partial class Calibration {
             if(Value(p,"arm")!=lastArm){lastArm=Value(p,"arm");lastNumber=0;lastOf=0;}
             if(!Yes(p,"check") && Number(p,"number")>0){lastNumber=Number(p,"number");lastOf=Number(p,"of");}
             double shownNumber=Yes(p,"check") || Number(p,"number")<=0?lastNumber:Number(p,"number"),shownOf=Number(p,"of")>0 && !Yes(p,"check")?Number(p,"of"):lastOf;
-            counts.Text=Joined(" · ",position>0 && order.Count>1?String.Format(L("run.way_of"),position,order.Count):"",
+            counts.Text=Joined(" · ",position>0 && order.Count>1?String.Format(L("run.way_of"),position,order.Count,WayName(group==null?w:Value(group,"requested"))):"",
                 Yes(p,"check")?(shownNumber>0?String.Format(L("run.check_after"),shownNumber,shownOf):""):
                 shownNumber>0?(shownOf>0?NewTryText(shownNumber,shownOf,group):String.Format(L("run.try_number"),shownNumber)):"",
                 Number(p,"overall")>0 && Number(p,"total")>0 && order.Count>1?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
@@ -792,7 +792,7 @@ sealed partial class Calibration {
         var layout=Part(r,"layout");bool stock=Yes(layout,"stock");
         string where=place || Texts(layout,"split").Count>0?(Texts(layout,"split").Count>0?Where(layout,r):WayName(Value(r,"way"))):"";
         string extra=stock?"":Yes(layout,"zero")?L("results.config_zero"):Extras(layout);
-        return Joined(" · ",where,extra==""?(stock && place?"":stock?WayName("stock"):L("configs.usual")):extra,builds?PlainBuild(Value(r,"build")):"",!Yes(r,"ok")?Why(Value(r,"why")):Yes(r,"old_check")?L("results.old_check"):"");
+        return Joined(" · ",where,extra==""?(stock && place?"":stock?WayName("stock"):L("configs.usual")):extra,builds?PlainBuild(Value(r,"build")):"",!Yes(r,"ok")?Why(Value(r,"why")):Yes(r,"older")?L("setup.older_short"):Yes(r,"old_check")?L("results.old_check"):"");
     }
     static string StepOf(Data r){return String.Format(L("report.seconds"),Number(r,"step").ToString("0.0",CultureInfo.CurrentCulture));}
     // The first run in the place of this result: only the engine, the model and the place, nothing else set.
@@ -832,7 +832,7 @@ sealed partial class Calibration {
                 var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
                 words.Children.Add(T(every?L("setup.winner"):String.Format(L("setup.winner_of"),SetupName(resultKind)),15,"Accent",true));
                 words.Children.Add(T(String.Format(L("setup.step"),Number(winner,"step").ToString("0.0",CultureInfo.CurrentCulture)),24,"Text",true));
-                words.Children.Add(T(Special(winner,true,false),15,"Text"));
+                words.Children.Add(T(Joined(" · ",Special(winner,true,false).Split(new[]{" · "},StringSplitOptions.None).Where(t=>t!=L("setup.older_short")).ToArray()),15,"Text"));
                 words.Children.Add(T(Rates(winner)+(Yes(winner,"older")?" · "+L("setup.older"):""),14,"Soft"));
                 var bare=FirstRun(allTries,winner);
                 if(bare==null)words.Children.Add(T(L("setup.plain_missing"),14,"Soft"));

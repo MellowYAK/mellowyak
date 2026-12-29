@@ -518,7 +518,7 @@ def tries(model):
         r["own"]=r["star"] and bool(kept.get("held") or (one.get("result") or {}).get("picked"))
     if not one and usual:
         batch=ollama_batch(model);(next((r for r in usual if r["layout"].get("batch")==batch),None) or usual[0])["star"]=True
-    return sorted(rows,key=lambda r:(not r.get("ok"),not bench.passed(r),r.get("step") or 9999))
+    return sorted(rows,key=bench.order)
 def tried():
     """The models on which something was measured with the cards of now."""
     return [m for m in read(TRIES) if any(r.get("ok") for r in tries(m))]
