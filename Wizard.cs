@@ -250,6 +250,21 @@ sealed partial class Calibration {
         string found=cards.Count==0?String.Format(L("advice.found_none"),gb):String.Format(L("advice.found_cards"),cards.Count,String.Join(", ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+(Number(c,"total")/1024).ToString("0",CultureInfo.CurrentCulture)+" GB")),gb);
         string fits=PlainCard(Value(cards.FirstOrDefault(c=>Yes(c,"fits")),"name"));
         Put(Notice("info",L("advice.title"),Joined(" ",found,String.Format(L("advice.cpu_found"),Value(cpu,"cores"),Value(cpu,"threads")),String.Format(L("advice.need"),(Number(advice,"need_mb")/1024).ToString("0.#",CultureInfo.CurrentCulture)),String.Format(L("advice.case."+Value(advice,"case")),fits),L("advice.even"))));
+        var hardware=Part(advice,"hardware");
+        if(hardware!=null){
+            var processor=Part(hardware,"cpu");var ram=Part(hardware,"ram");var graphics=Rows(hardware,"gpus");
+            Put(Under(L("hw.title")));
+            Put(T(String.Format(L("hw.cpu"),Value(processor,"name"),Value(processor,"physical"),Value(processor,"logical")),15));
+            Put(T(String.Format(L("hw.ram"),gb,(Number(ram,"free_mb")/1024).ToString("0.#")),15));
+            foreach(var gpu in graphics){
+                bool shared=Yes(gpu,"integrated");
+                Put(T(String.Format(L(shared?"hw.gpu_integrated":"hw.gpu"),Value(gpu,"name"),(Number(gpu,shared?"shared_mb":"dedicated_mb")/1024).ToString("0.#")),15));
+            }
+            foreach(var npu in Rows(hardware,"npus"))Put(T(String.Format(L("hw.npu"),Value(npu,"name")),15));
+            if(graphics.Count==0)Put(T(L("hw.none"),15));
+            if(cards.Count==0)Put(T(L("advice.cpu_only_hint"),15,"Soft",false,8));
+            if(graphics.Any(g=>Yes(g,"integrated")))Put(T(L("advice.shares_memory"),15,"Soft",false,8));
+        }
         // Step 1: how to test. Two plain choices.
         Put(Under(L("mode.title")));var modes=new StackPanel {Margin=new Thickness(0,0,0,12)};
         foreach(var one in new[]{"even","fastest"}){string m=one;var tile=Choice("mode",L("mode."+m),L("mode."+m+"_help"),m=="even"?L("advice.recommended"):"",testMode==m,delegate {testMode=m;Draw();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);modes.Children.Add(tile);}

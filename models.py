@@ -17,6 +17,7 @@ import argparse,itertools,json,re,sqlite3,statistics,subprocess,sys,threading,ti
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import contest,engine,engines,exam,studio,tuner,history
+import hardware as devices
 HOME=exam.HOME;stopping=exam.stopping
 _output=threading.RLock()
 def say(**row):
@@ -326,7 +327,7 @@ def layouts(about,cards,context,kind=""):
     for c in sorted(cards,key=lambda c:-c["free"]):
         if need<=c["free"]:out.append(("one_card",dict(base,cards=[c["id"]])))
     if len(cards)>1:
-        ids=[c["id"] for c in cards];free=[max(1,c["free"]-900) for c in cards]
+        ids=[c["id"] for c in cards];free=[max(1,c["free"]) for c in cards]
         if need<=sum(free):
             shares=[[round(f/1000,1) for f in free]]
             if need/len(cards)<=min(free):shares.append([1]*len(cards))
@@ -367,22 +368,28 @@ def need_mb(about,context):
     """How much room the whole model needs on graphics cards: the file, the eyes, the engine's own room and the context. layouts(), divisions() and advise() use this one rule, so they cannot disagree."""
     return about["mb"]*1.04+(about.get("eyes_mb") or 0)+900+context*.03
 OFFERED=(10,20,30,40,60,100);PER_WAY=10
-def advise(model,about=None,cards=None):
+def advise(model,about=None,cards=None,info=None):
     """What this computer has, which ways of dividing the model are worth comparing, and how many tries make the comparison fair. No model is loaded.
     The ways are a starting point, never a limit: wherever the hardware allows two ways, at least two are measured, so the guess is always checked."""
     import psutil
     about=about or history.facts(model)
     if not about:return None
-    cards=engine.cards_free("llama") if cards is None else cards
-    # A model that Yak itself holds on a card now is let go before the search, so its room counts as free here.
-    cards=[dict(c,free=max(c["free"],(c.get("total") or c["free"])-700)) for c in cards]
+    info=info or devices.probe()
+    if cards is None:
+        chosen=engine.chosen(model)
+        kind=chosen["layout"].get("engine","") if chosen else "llama" if about.get("own") else ""
+        cards=devices.devices(info,engine.cards_free(kind))
     context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);need=need_mb(about,context);memory=psutil.virtual_memory()
     big=sorted(cards,key=lambda c:-c["free"]);fits=[c for c in big if need<=c["free"]];ids="+".join(sorted(c["id"] for c in cards))
-    together=len(cards)>1 and need<=sum(max(1,c["free"]-900) for c in cards)
+    def capacity(group):
+        dedicated=sum(g["free"] for g in group if not g.get("integrated"))
+        shared=sum(g["free"] for g in group if g.get("integrated"))
+        return dedicated+min(shared,max(0,info["ram"]["free_mb"]-4096))
+    together=len(cards)>1 and need<=capacity(cards)
     W=lambda w,why:dict(way=w,kind=tuner.kind(w),why=why)
     # These general llama.cpp facts guide the order, never the limits:
     # - Two unequal cards over PCIe: the slower card sets the pace of its layers, so one big card that holds everything is often as fast or faster. That is why one card alone is measured first.
-    # - Older cards (Pascal, such as P40 and P100) have slow half precision: the tuning offers flash attention on and off, and row split for several cards (tuner.neighbours).
+    # - Precision and split performance vary, so the search tries both where available.
     # - Models with experts: experts in ordinary memory with one big card is often quicker than dense layers split between cards, so a card with memory is measured too.
     if not cards:case="cpu_only";ways=[W("cpu","only")]
     elif len(cards)==1:
@@ -393,23 +400,33 @@ def advise(model,about=None,cards=None):
     elif together:
         case="fits_together";ways=[W("cards:"+ids,"split")]
         if len(cards)>2:
-            for a,b in itertools.combinations(big,2):
-                if need<=a["free"]+b["free"]-1800:ways.append(W("cards:"+"+".join(sorted((a["id"],b["id"]))),"pair"))
+            for pair in itertools.combinations(big,2) if len(cards)<=4 else [big[:2]]:
+                if need<=capacity(pair):ways.append(W("cards:"+"+".join(sorted(c["id"] for c in pair)),"pair"))
         ways+=[W("card_ram:"+big[0]["id"],"check"),W("cards_ram:"+ids,"check")]
     else:case="too_big";ways=[W("cards_ram:"+ids,"short"),W("card_ram:"+big[0]["id"],"short"),W("cpu","check")]
     # Equal tries for every way: the recommended total is rounded up to a count the studio offers.
     tries=next((n for n in OFFERED if n>=PER_WAY*len(ways)),OFFERED[-1])
-    scopes=["auto"]+(["one_card"] if fits else [])+(["cards"] if fits or together else [])+(["cards_ram"] if cards else [])+(["cpu"] if not fits and not together else [])
+    scopes=["auto"]+(["one_card"] if fits else [])+(["cards"] if fits or together else [])+(["cards_ram"] if cards else [])+["cpu"]
     # Every way there is on this computer, so the person can tick any of them. A card too small for the whole model is listed as not fitting.
-    possible=[dict(way="card:"+c["id"],fits=need<=c["free"]) for c in big]
-    if len(cards)>1:
-        possible.append(dict(way="cards:"+ids,fits=together))
-        if len(cards)>2:possible+=[dict(way="cards:"+"+".join(sorted((a["id"],b["id"]))),fits=need<=a["free"]+b["free"]-1800) for a,b in itertools.combinations(big,2)]
-    possible+=[dict(way="card_ram:"+c["id"],fits=True) for c in big]+([dict(way="cards_ram:"+ids,fits=True)] if len(cards)>1 else [])+[dict(way="cpu",fits=True)]
+    possible=[]
+    combinations=[(c,) for c in big]
+    if len(big)>4:combinations.extend([big,big[:2]])
+    else:
+        for n in range(2,len(big)+1):combinations.extend(itertools.combinations(big,n))
+    for group in combinations:
+        suffix=":"+"+".join(sorted(c["id"] for c in group))
+        name="card" if len(group)==1 else "cards"
+        if need<=capacity(group):possible.append(dict(way=name+suffix,fits=True))
+        possible.append(dict(way=name+"_ram"+suffix,fits=True))
+    possible.append(dict(way="cpu",fits=True))
+    order={x["way"]:i for i,x in enumerate(ways)}
+    possible.sort(key=lambda x:order.get(x["way"],len(order)))
+    allowed={x["way"] for x in possible}
+    ways=[x for x in ways if x["way"] in allowed]
     if about.get("only_ollama"):
         case="ollama";ways=[W("ollama","only")];possible=[dict(way="ollama",fits=True)];tries=PER_WAY
-    return dict(event="advice",model=model,possible=possible,need_mb=round(need),ram_free_mb=round(memory.available/2**20),ram_total_mb=round(memory.total/2**20),cpu=processor(),
-        cards=[dict(id=c["id"],name=c.get("name") or c["id"],total=c.get("total") or c["free"],free=c["free"],fits=need<=c["free"]) for c in big],
+    return dict(event="advice",model=model,hardware=info,possible=possible,need_mb=round(need),ram_free_mb=round(memory.available/2**20),ram_total_mb=round(memory.total/2**20),cpu=processor(),
+        cards=[dict(c,fits=need<=c["free"]) for c in big],
         case=case,ways=ways,scopes=scopes,recommended_scope="auto",recommended_tries=tries,per_way=PER_WAY,minimum_fair=3*len(ways)+2,experts=bool(about.get("experts")))
 def scope_ways(advice,scope):
     """The ways that one choice of the person compares, in the order they are measured."""
@@ -430,7 +447,7 @@ def way_layout(about,cards,context,w,kind=""):
     if not ids or any(i not in by for i in ids):return None
     split=dict(split=[max(1,round(by[i]["free"]/1000,1)) for i in ids]) if len(ids)>1 else {}
     if k in ("card","cards"):return dict(base,cards=ids,**split)
-    room=sum(by[i]["free"]-900 for i in ids)-(about.get("eyes_mb") or 0)-500-context*.03
+    room=sum(by[i]["free"] for i in ids)-(about.get("eyes_mb") or 0)-500-context*.03
     share=max(.1,min(.75,room/max(1,about["mb"]*1.04)))
     if about.get("experts"):return dict(base,cards=ids,experts_out=min(layers,max(1,round(layers*(1-share))+1)),**split)
     return dict(base,cards=ids,layers=max(1,int(layers*share)),**split)
@@ -502,10 +519,12 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     before=engine.chosen(model);held=bool(engine.profiles(model).get("held"))
     kind=before["layout"].get("engine","") if before else "llama" if about.get("own") else ""
     if only_ollama:kind="ollama"
-    cards=engine.cards_free(kind);cpu=processor()
+    info=devices.probe(cache=True)
+    say(event="speed_hardware",**info)
+    cards=devices.devices(info,engine.cards_free(kind));cpu=processor()
     if only_cards:cards=[c for c in cards if c["id"] in only_cards]
     names={c["id"]:c["name"] for c in cards}
-    advice=advise(model,about,cards)
+    advice=advise(model,about,cards,info)
     wanted=list(dict.fromkeys(only_way.split(",") if only_way else scope_ways(advice,scope)))
     context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT)
     if only_ollama:
@@ -1112,7 +1131,9 @@ def main():
     duration=ap.add_mutually_exclusive_group()
     duration.add_argument("--forever",action="store_true")
     duration.add_argument("--until",type=lambda value:time.strptime(value,"%H:%M"))
+    ap.add_argument("--hardware",action="store_true")
     a=ap.parse_args()
+    if a.hardware:return say(**devices.probe())
     def listen():
         for line in sys.stdin:
             if line.strip()=="stop":stopping.set();return

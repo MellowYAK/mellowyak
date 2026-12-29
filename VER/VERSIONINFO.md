@@ -6707,3 +6707,9 @@ Back up legacy rows before migration. Use canonical build and model keys, store 
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source b834bb5 pushed to main. No installation or speed search by the assistant. Owner check: stop midway and continue the next day, verify no repeated tries, baseline, gain and the 07:00 deadline.
 
 Owner verified alpha.733 live phases, change, ETA and translations. Phase 3 addresses the reported gaps: compare the whole local history with the session, use the active profile as start, count only new tries, scale each chart series to its measured range with padding, show one decimal for first-word time and use lowercase default in sentences. The rising line still needs a run with a real improvement.
+
+### Alpha.735 Studio tuner v2 phase 4 — Windows hardware and device-aware advice
+
+2026-12-29. From 0.1.0-alpha.734. Files: hardware.py, models.py, Wizard.cs, languages.txt and packaging.
+Discover processor topology and Windows ISA flags, memory, battery, DXGI adapters, unified memory, driver inventory, compute accelerators and devices outside DXGI. Use backend IDs and capacity for device combinations. Search refreshes the local cache. Read-only hardware and advice commands returned two physical GPUs and six available ways here. Other hardware remains unverified.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: open the speed page, check device names and verify the offered ways match those devices.
