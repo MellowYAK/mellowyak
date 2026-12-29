@@ -4167,7 +4167,8 @@ run.kept_before|{0} from earlier searches kept|из прошлых поиско�
 run.details|Show details: what changes, graph and every number|Подробнее: что меняется, график и все числа
 run.progress|Progress of the new tries|Ход новых попыток
 art.memory|{0} GB|{0} ГБ
-art.ram|Computer memory|Память компьютера
+art.ram|Memory and processor|Память и процессор
 art.cpu|Processor|Процессор
 art.idle|The devices of this computer|Устройства этого компьютера
 art.working|Working now: {0}|Сейчас работает: {0}
+art.ram_why|The part of the model that does not fit on the card is kept here and worked by the processor.|Часть модели, которая не помещается на карту, хранится здесь и обрабатывается процессором.

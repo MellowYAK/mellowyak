@@ -493,7 +493,7 @@ sealed partial class Calibration {
     // The person counts new tries: try 1 of 3 in this way, with the tries kept from before said apart.
     string NewTryText(double number,double of,Data group){
         double had=Math.Min(Number(group,"tries_done"),Math.Max(0,number-1));
-        string text=String.Format(L("run.try_of"),number-had,of-had)+" · "+String.Format(L("run.tries_left"),Math.Max(0,of-number));
+        string text=String.Format(L("run.try_of"),number-had,of-had)+(of-number>0?" · "+String.Format(L("run.tries_left"),of-number):"");
         return text; // the tries kept from earlier searches are told on the setup page and in the details
     }
     // Whether a card drives a screen: the probe lists the screens it is connected to.

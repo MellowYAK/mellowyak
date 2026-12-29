@@ -112,7 +112,7 @@ sealed class DeviceArt : Canvas {
         if(line=="RX" && num>=1000)tier=(num/100)%10;   // RX 7900 -> 9, RX 6600 -> 6
         if(line=="RX" && num<1000)tier=(num/10)%10;     // RX 580 -> 8
         double tierSize=tier>=9?1:tier>=8?.85:tier>=7?.68:tier>=6?.5:tier>=5?.32:.2;
-        k.Size=Math.Min(1.1,.6*tierSize+.4*mem+(tier>=9?.1:0));
+        k.Size=Math.Min(1.15,.45*tierSize+.55*mem+(tier>=9?.1:0));   // memory weighs most: a 12 GB card is drawn bigger than an 8 GB one of the same tier
         k.Fans=tier>=8?3:tier==7?(d.Mb>=12288?3:2):tier==6?2:tier==5?(d.Mb>4096?2:1):1;
         Func<int,int,int,Color> C=(r,g,b)=>Color.FromRgb((byte)r,(byte)g,(byte)b);
         if(line=="RTX" || line=="GTX"){
@@ -146,11 +146,12 @@ sealed class DeviceArt : Canvas {
         }
     }
     Border Ram(){
-        var c=new Canvas {Width=150,Height=110};
+        var c=new Canvas {Width=154,Height=124};
         var stick=new Rectangle {Width=140,Height=40,RadiusX=4,RadiusY=4,Fill=G(Color.FromRgb(0x2A,0x7A,0x52),Color.FromRgb(0x1A,0x4F,0x35))};At(stick,4,14);c.Children.Add(stick);
         for(int i=0;i<7;i++){var chip=new Rectangle {Width=14,Height=22,RadiusX=2,RadiusY=2,Fill=S(0x22,0x24,0x28)};At(chip,12+i*18,23);c.Children.Add(chip);}
         for(double x=12;x<138;x+=5){var f=new Rectangle {Width=3,Height=6,Fill=S(0xD4,0xA5,0x3A)};At(f,x,54);c.Children.Add(f);}
-        var t=Label(say("art.ram"),15,true);At(t,4,68);c.Children.Add(t);
+        var t=Label(say("art.ram"),15,true);At(t,4,66);c.Children.Add(t);
+        var why=new TextBlock {Text=say("art.ram_why"),FontSize=11,TextWrapping=TextWrapping.Wrap,Width=146,Opacity=.75};why.SetResourceReference(TextBlock.ForegroundProperty,"Text");At(why,4,86);c.Children.Add(why);
         var b=new Border {CornerRadius=new CornerRadius(12),BorderThickness=new Thickness(2),Padding=new Thickness(4),Child=c,Visibility=Visibility.Collapsed};Children.Add(b);return b;
     }
     Border Cpu(){
@@ -184,7 +185,7 @@ sealed class DeviceArt : Canvas {
     }
     public void Show(IEnumerable<string> names,string way,string now){
         active=new HashSet<string>(names ?? new string[0]);phase=now ?? "";
-        useRam=way!=null && way.EndsWith("_ram");useCpu=way=="cpu" || useRam;
+        useRam=way!=null && way.EndsWith("_ram");useCpu=way=="cpu";
         var inUse=parts.Where(g=>active.Contains(g.D.Name)).Select(g=>g.D.Name).ToList();
         if(useRam)inUse.Add(say("art.ram"));
         AutomationProperties.SetName(this,inUse.Count==0?say("art.idle"):String.Format(say("art.working"),String.Join(" + ",inUse)));

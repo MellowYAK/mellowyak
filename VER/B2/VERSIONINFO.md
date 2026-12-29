@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.756 Memory and processor in one box
+2026-12-29. From alpha.755. Owner: computer memory and processor shown apart was confusing. A way with part of the model in computer memory now shows one box, Memory and processor, with one line saying the part that does not fit on the card is kept there and worked by the processor; the processor box alone is only for the processor-only way. Card size weighs memory more (a 12 GB card is drawn bigger than an 8 GB card of the same tier). The run card no longer says 0 left in this way.
+
 ### Alpha.755 A look for each card series
 2026-12-29. From alpha.754. Owner request: cards of different series must look apart. The drawing alone reads the card name (display only; no decision of Yak or the tuner reads it): the series picks the cooler colours and pattern (NVIDIA greens: 50 black with glowing edge, 40 grey with X ribs, 30 graphite with stripes, 20 silver frame, GTX dark with angles; AMD reds: RX 9000 glow, 7000 band, 6000 silver with stripes, 5000 and older red with angles; Intel blues: Arc B white with glow, Arc A dark with band), the tier (50 to 90) its size and fan count together with memory. Unknown names are drawn from vendor and memory. Fixed: a card the probe lists without screens (field missing) was drawn with fans; the processor was cut at the right edge (the drawing now shrinks to fit the page).
 
