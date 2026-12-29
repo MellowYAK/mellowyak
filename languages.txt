@@ -3770,3 +3770,7 @@ say.best_run|best whole run {0} of {1} ({2})|лучший полный прог�
 say.best_speed|Best configuration: reads {0} tokens/s, writes {1} tokens/s|Лучшая конфигурация: чтение {0} токенов/с, запись {1} токенов/с
 say.best_quality|sight right {0} of 10|зрение верно {0} из 10
 say.best_right|answers right {0} of {1}|верных ответов {0} из {1}
+configs.none_short|no configurations measured yet|конфигурации ещё не измерены
+configs.none_yet|No configurations were measured for this model yet. It works with the usual settings. Yak Studio measures which settings work best on this computer.|Для этой модели конфигурации ещё не измерены. Она работает с обычными настройками. Yak Studio измерит, какие настройки лучше всего работают на этом компьютере.
+configs.measure|Measure in Yak Studio|Измерить в Yak Studio
+configs.others|Configurations of other models|Конфигурации других моделей

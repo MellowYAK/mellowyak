@@ -6622,3 +6622,12 @@ Date: 2026-12-28. Source before: alpha.724 (147bc88). Files: models.py engine.py
 STATUS: built. The result in the real Yak follows.
 
 - alpha.725 also: beside the newest result of each task, the studio shows the best whole run of the examination (rows within a quarter of an hour, same engine and way, at least 12 tasks), so that a good run is not hidden by later tries. Owner noted that 19 of 19 was reached: that run (alpha.487, TestTools/work/full487.txt) was made by the test scripts and its rows are not in exam-tasks.jsonl, so the studio cannot show it; AGW-35B was tested only by single requests in Yak, never by the studio examination, so it shows as not tested.
+
+### Alpha.726 Settings: configurations follow the chosen model
+
+Date: 2026-12-28. Source before: alpha.725 (be31651). Files: Look.cs languages.txt
+
+- Owner (photo of the settings, model page): after choosing "Use this model" for huihui, the Configurations part still showed qwen4, a model that has nothing to do with it; with no configurations for a model it should say so and offer to measure them in the studio, and the list beside each model should say whether it has configurations.
+- alpha.726: choosing a model in the settings shows the configurations of that model (the earlier choice in the configurations list no longer stays); a model without measured configurations is named with a short explanation and a button "Measure in Yak Studio"; the list of the configurations holds only models that have them, under "Configurations of other models"; each model of the list on this computer says how many configurations were measured, or that none were yet.
+
+STATUS: built. The result in the real Yak follows.

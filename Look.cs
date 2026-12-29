@@ -616,7 +616,7 @@ sealed partial class Yak {
         modelChoice.Children.Add(model);modelChoice.Children.Add(localPick);modelChoice.Children.Add(localNote);
         localPick.SelectionChanged+=delegate {
             var item=localPick.SelectedItem as ComboBoxItem;if(localFilling || item==null)return;
-            model.Text=savedLocal=(string)item.Tag;managedSelected=false;llama.IsChecked=false;localNote.Text="";if(configsBody.IsVisible)FillConfigs();
+            model.Text=savedLocal=(string)item.Tag;configsShown="";managedSelected=false;llama.IsChecked=false;localNote.Text="";if(configsBody.IsVisible)FillConfigs();
         };
         modelChoice.IsVisibleChanged+=delegate {if(modelChoice.IsVisible)FillLocalModels();};
         provider.SelectionChanged+=delegate {if(modelChoice.IsVisible)FillLocalModels();};
@@ -655,10 +655,12 @@ sealed partial class Yak {
                 string name=Convert.ToString(r["name"]);object v;var says=new List<string>();
                 if(r.TryGetValue("gb",out v) && v!=null)says.Add(String.Format(L("local.size"),Convert.ToDouble(v,CultureInfo.InvariantCulture).ToString("0.0")));
                 if(r.TryGetValue("sees",out v) && Object.Equals(v,true))says.Add(L("local.sees"));
+                // Whether the settings of this model were measured on this computer.
+                int tried=r.TryGetValue("tried",out v) && v!=null?Convert.ToInt32(v,CultureInfo.InvariantCulture):0;says.Add(tried>0?String.Format(L("say.configs_measured"),tried):L("configs.none_short"));
                 bool here=provider.SelectedIndex==0 && llama.IsChecked!=true && model.Text.Trim()==name;if(here)says.Add(L("local.in_use"));
                 var row=new DockPanel {Margin=new Thickness(0,6,0,0)};
                 var side=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(side,Dock.Right);
-                if(!here){var use=Press(side,"local.use",Role.Second,delegate {if(child!=null)return;savedLocal=name;llama.IsChecked=false;managedSelected=false;provider.SelectedIndex=0;model.Text=name;HostLog("installed_chosen");ListInstalled();});use.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(use,L("local.use")+" "+name);row.Children.Add(side);}
+                if(!here){var use=Press(side,"local.use",Role.Second,delegate {if(child!=null)return;configsShown="";savedLocal=name;llama.IsChecked=false;managedSelected=false;provider.SelectedIndex=0;model.Text=name;HostLog("installed_chosen");ListInstalled();});use.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(use,L("local.use")+" "+name);row.Children.Add(side);}
                 var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};var title=Words(name,15,InkMain,here);title.FlowDirection=FlowDirection.LeftToRight;words.Children.Add(title);if(says.Count>0)words.Children.Add(Words(String.Join(" · ",says),14,here?Teal:InkSoft));
                 row.Children.Add(words);installedList.Children.Add(new Border {Child=row,Background=Ink("Page"),BorderBrush=Ink(here?"Accent":"Line"),BorderThickness=new Thickness(here?2:1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,6,0,0)});
             }
@@ -680,7 +682,15 @@ sealed partial class Yak {
         var cards=many(found["cards"]).ToDictionary(c=>Convert.ToString(c["id"]),c=>Configs.Card(Convert.ToString(c["name"])));var rows=many(found["rows"]).Where(r=>yes(r,"ok")).ToList();
         object known;if(found.TryGetValue("models",out known) && known is System.Collections.IEnumerable)configsTried=((System.Collections.IEnumerable)known).Cast<object>().Select(Convert.ToString).ToList();
         configsFor=name;configsFilling=true;configsBody.Children.Clear();configsModel.Items.Clear();configsBody.Children.Add(Words(L("configs.title"),17,InkMain,true));
-        foreach(var m in configsTried.Contains(name)?configsTried:new List<string>{name}.Concat(configsTried).ToList())configsModel.Items.Add(new ComboBoxItem {Content=m,Tag=m,IsSelected=m==name});
+        // The list holds only models whose settings were measured. A model without any is named, with the way to measure it, and the list of the others follows below it.
+        foreach(var m in configsTried)configsModel.Items.Add(new ComboBoxItem {Content=m,Tag=m,IsSelected=m==name});
+        if(rows.Count==0){
+            var named=Words(name,16,InkMain,true);named.FlowDirection=FlowDirection.LeftToRight;configsBody.Children.Add(named);
+            configsBody.Children.Add(Words(L("configs.none_yet"),15,InkSoft));
+            var go=new WrapPanel {Margin=new Thickness(0,8,0,12)};Press(go,"configs.measure",Role.Primary,delegate {OpenStudio("");});configsBody.Children.Add(go);
+            if(configsTried.Count>0){configsBody.Children.Add(Words(L("configs.others"),14,InkSoft));configsModel.Margin=new Thickness(0,4,0,10);System.Windows.Automation.AutomationProperties.SetName(configsModel,L("configs.others"));configsBody.Children.Add(configsModel);}
+            configsFilling=false;return;
+        }
         configsBody.Children.Add(Words(L("configs.which"),14,InkSoft));configsModel.Margin=new Thickness(0,4,0,10);System.Windows.Automation.AutomationProperties.SetName(configsModel,L("configs.which"));configsBody.Children.Add(configsModel);configsFilling=false;
         if(rows.Count==0){configsBody.Children.Add(Words(L("configs.none"),15,InkSoft));return;}
         configsBody.Children.Add(Words(L("configs.pick_help"),14,InkSoft));int place=0;
