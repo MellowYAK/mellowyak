@@ -642,6 +642,11 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         key=ident(g["zero"])
         return next((r for r in g["rows"] if r.get("key")==key),None)
     def next_layout(g):
+        # The best of the other setups of this engine, the quickest first, also of those that are not part of this search.
+        homes={}
+        for r in all_local.values():
+            if r.get("ok") and not r.get("older") and r.get("arm")!=g["arm"] and str(r.get("arm")).split("|")[0]==g["arm"].split("|")[0] and not (r["layout"].get("zero") or r["layout"].get("stock")) and bench.passed(r):homes.setdefault(r["arm"],[]).append(r)
+        g["others"]=[min(rows,key=bench.order)["layout"] for rows in sorted(homes.values(),key=lambda rows:min(map(bench.order,rows)))][:3]
         return optimizer.propose(g,about,leader(g),rank,lambda l:ident(l) in saved_keys,options,continuing,floor())
     total=0 if continuing else most if adaptive else sum(max(0,g["tries_planned"]-count(g)) for g in groups)
     rates=ceiling.rates(info)
@@ -892,7 +897,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     for _ in range(3):
         # The winner is named only from the test of today, and only after its answers were checked.
         top=champion();home=next((g for g in groups if top and g["arm"]==top.get("arm")),None)
-        if not top or top["key"] in looked or not (top.get("older") or checks and top.get("quality") is None) or not home or not more():break
+        if not top or top["key"] in looked or not (top.get("older") or top.get("quality") is None) or not home or not more():break
         looked.add(top["key"])
         measure_one(home,"check",top["layout"],True)
     ranked=leaders()

@@ -175,11 +175,15 @@ def valid(g,about,l):
     if l.get("zero"):return True
     need=estimate(about,l)
     if need["ram"]>.85*psutil.virtual_memory().available/2**20:return False
+    # What ran before proves that anything asking no more of any card fits as well, whatever the estimate says.
+    if any(r.get("ok") and r["layout"].get("cards") and not r["layout"].get("zero") and all(size<=estimate(about,r["layout"]).get(d,0) for d,size in need.items()) for r in g["rows"]):return True
     if any(need.get(c["id"],0)>c["free"]+250 for c in g["devices"]):return False
     for r in g["rows"]:
         if r.get("why")!="no_room" or r["layout"].get("zero"):continue
         prior=r.get("need") or estimate(about,r["layout"])
-        if any(need.get(d,0)>size for d,size in prior.items() if size>0 and d!="ram"):return False
+        # Which card was full is not known. Only a layout that asks at least as much of every card must fail again.
+        sizes={d:size for d,size in prior.items() if size>0 and d!="ram"}
+        if sizes and all(need.get(d,0)>=size for d,size in sizes.items()):return False
     return True
 
 # ---- the search: first where the model lies, then one small setting after another, then only what helped ----
@@ -194,7 +198,9 @@ def places(g,about,base):
         for k,v in change.items():layout=assign(layout,k,v)
         out.append(layout)
     fits=lambda k,v:valid(g,about,assign(base,k,v))
-    if len(cards)>1 and base.get("split") and ("split" in can or g["engine"]=="kobold"):
+    # Once three shares were measured, the fine steps around the best know more than a computed share.
+    shares_seen={round(20*r["layout"]["split"][0]/max(.001,sum(r["layout"]["split"]))) for r in g["rows"] if r.get("ok") and r["layout"].get("split")}
+    if len(cards)>1 and base.get("split") and len(shares_seen)<3 and ("split" in can or g["engine"]=="kobold"):
         free={d["id"]:max(1,d["free"]-1500) for d in devices};rate={c:g.get("rates",{}).get(c) or 1 for c in cards}
         need=about["mb"]*1.04+base.get("context",16384)*.03
         for first in sorted(cards,key=lambda c:-rate[c])[:2]:
@@ -238,8 +244,10 @@ def matters(rows,least):
             k=[k for k in a.keys()|b.keys() if a.get(k)!=b.get(k)]
             if len(k)==1:out[k[0]]=max(out.get(k[0],0),max(x,y)/max(.001,min(x,y))-1)
     return {k:v for k,v in out.items() if v>least}
+PLACED=("split","layers","experts_out","cards","overrides","cache","threads","threads_batch","env") # Belongs to one setup and is not carried to another.
 def screened(rows,base,k):
-    mine=plain(base).get(k);return any(plain(r["layout"]).get(k)!=mine for r in rows if not r["layout"].get("zero"))
+    # The earlier test did other work, so what it said about a setting closes nothing.
+    mine=plain(base).get(k);return any(plain(r["layout"]).get(k)!=mine for r in rows if not r["layout"].get("zero") and not r.get("older"))
 def first_picks(k,values):
     if k=="batch":return [v for v in (2048,1024,256) if v in values]
     if k in ("threads","threads_batch"):
@@ -280,6 +288,13 @@ def propose(g,about,top,rank,seen,options,continuing,least=.03):
     for candidate in places(g,about,base):
         if fresh(candidate):return "place",candidate
     table={k:v for name,space in spaces.items() if name!="P" or tuner.kind(g["way"])!="cpu" for k,v in space.items()}
+    # What won in another setup of this engine is tried here early: all of it together, then each guess at the text ahead alone.
+    for other in g.get("others",()):
+        won={k:v for k,v in plain(other).items() if k in table and k not in PLACED and plain(base).get(k)!=v}
+        for some in (won,{k:v for k,v in won.items() if k=="guess"}):
+            candidate=dict(base)
+            for k,v in some.items():candidate=assign(candidate,k,v)
+            if some and fresh(candidate):return "shared",candidate
     order=[k for k in SCREEN if k in table]+[k for k in table if k not in SCREEN and k not in ("split","layers","experts_out","cards","overrides","ahead","draft_min","draft_p","keep","cache","host_cache","cpu_share","cache_fit","see_min","see_max","talk")]
     for k in order:
         if screened(rows,base,k):continue
