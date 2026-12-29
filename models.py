@@ -874,7 +874,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     def ends(g,tried,idle):
         """Why more tries on this way cannot help, or nothing. Every way first gets its equal share of tries."""
         top=leader(g)
-        if options.forever or not top or tried<MINIMUM:return ""
+        # In an even comparison the person set the tries of each setup, and every setup gets all of them.
+        if options.forever or not top or tried<(MINIMUM if adaptive else max(MINIMUM,g["tries_planned"])):return ""
         if g["limit"] and not guesses(top) and top.get("bench")==bench.VERSION and (top.get("writing") or 0)>=.9*g["limit"] and (top.get("cached") or 0)>=.5 and idle>=3:return "ceiling"
         return "flat" if idle>=IDLE else ""
     lifted=climb(groups[0]) if lift and more() else None

@@ -307,7 +307,8 @@ def propose(g,about,top,rank,seen,options,continuing,least=.03):
         for v in nearby(k,table.get(k,[]),base) if k in table or k=="split" else ():
             candidate=assign(base,k,v)
             if fresh(candidate):return "refine",candidate
-    if continuing:
+    # When screening and refining are used up before the tries the person set, the search goes on among the remaining values, so a setup gets the number of tries that was asked for.
+    if True:
         result=tpe({k:v for k,v in table.items() if k in strong and k not in ALLOWED_ENV} or {k:v for k,v in table.items() if k not in ALLOWED_ENV},base,rows,rank,rng,fresh)
         if result:return "audit",result
     return None

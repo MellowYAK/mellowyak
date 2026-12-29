@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.788 Every setup gets the tries the person set
+2026-12-30. From alpha.787. Seen in the owner's search of 50 tries for each setup: llama.cpp on the Tesla P40 alone stopped after 5 tries, because the search had no more values to screen or refine and only went on with a wider search when an earlier search was continued. In an even comparison a setup now gets all the tries the person set: when screening and refining are used up, the search goes on among the remaining values, and a setup is no longer ended as flat before its planned tries.
+
 ### Alpha.787 Studio lists the models again
 2026-12-30. From alpha.786. Alpha.786 had a mistake: the new place command imported the engine list inside the main function, so Studio could not list any model. Removed.
 

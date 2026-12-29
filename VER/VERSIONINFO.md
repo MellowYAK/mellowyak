@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.788 Every setup gets the tries the person set
+2026-12-30. From alpha.787. Seen in the owner's search of 50 tries for each setup: llama.cpp on the Tesla P40 alone stopped after 5 tries, because the search had no more values to screen or refine and only went on with a wider search when an earlier search was continued. In an even comparison a setup now gets all the tries the person set: when screening and refining are used up, the search goes on among the remaining values, and a setup is no longer ended as flat before its planned tries.
+
 ### Alpha.787 Studio lists the models again
 2026-12-30. From alpha.786. Alpha.786 had a mistake: the new place command imported the engine list inside the main function, so Studio could not list any model. Removed.
 
