@@ -835,6 +835,11 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             if not more():break
             if turn==0:
                 stock_of(g)
+                # The same rule for every way: its first run has no setting at all, only the place. A run of an earlier test is measured once more.
+                bare=current(g)
+                if not bare:
+                    if g["engine"]!="localmaxxer" and not g.get("conflict"):measure_one(g,"zero",g["zero"])
+                elif bare.get("older") and bare.get("ok") and more():measure_one(g,"check",g["zero"],True)
                 held_by=leader(g)
                 if held_by and held_by.get("older") and more():measure_one(g,"check",held_by["layout"],True)
             say(event="speed_arm",**dict(brief(g),state="starting",of=len(groups),tries_done=count(g),tries_planned=target))
@@ -904,7 +909,9 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     gain=round(100*(baseline["step"]/max(.001,best["step"])-1),1) if baseline.get("ok") and best else None
     # Out of the box: the engine as a person installs it. First that of the best result, else the quickest one that was measured.
     plains=[r for r in all_local.values() if r.get("stage")=="stock" and r.get("ok") and r.get("step")]
-    plain=next((r for r in plains if best and r.get("build")==best.get("build")),None) or min(plains,key=lambda r:r["step"],default=None)
+    # The fair comparison is the first run in the same place. The free choice of the engine stands in where there is none.
+    bare=next((r for r in all_local.values() if best and r.get("arm")==best.get("arm") and r["layout"].get("zero") and r.get("ok") and r.get("step")),None)
+    plain=bare or next((r for r in plains if best and r.get("build")==best.get("build")),None) or min(plains,key=lambda r:r["step"],default=None)
     say(event="speed_end",report=report_of(plain,best,[r for r in all_local.values() if best and r.get("arm")==best.get("arm")],limit,floor()),stops=enough,limit=limit,floor=floor(),plain=metrics(plain),model=model,saved=saved,keep_reason=reason,before=baseline,after=metrics(best),start_point=baseline,champion=metrics(best),leaders=list(map(metrics,ranked)),exhausted=sorted(exhausted),gain_pct=gain,tried=number,known=len(known),held=held,empty=len(exhausted)==len(groups),moved=saved and not held,quicker=saved and held,online_read=bool(web and pages),pages=pages,ended="stopped" if stopping.is_set() else "done",ways=ways_of([r for g in groups for r in g["rows"]]))
 
 def ollama_options(model,layout):

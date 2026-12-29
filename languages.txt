@@ -3925,9 +3925,14 @@ setup.shown|shown now|показано сейчас
 setup.winner|The winner of all tests|Победитель среди всех проверок
 setup.winner_of|The winner: {0}|Победитель: {0}
 setup.step|{0} s for one step|{0} с на один шаг
-setup.plain|With no settings at all: {0} s|Совсем без настроек: {0} с
-setup.plain_gain|With no settings at all: {0} s · now {1}× faster|Совсем без настроек: {0} с · теперь в {1} раза быстрее
-setup.plain_missing|Not measured without settings yet. The next search begins with that.|Без настроек ещё не измерено. Следующий поиск начнётся с этого.
+setup.plain|First run here, no settings: {0}|Первый запуск здесь, без настроек: {0}
+setup.plain_missing|The first run without settings was not measured here yet. The next search here begins with it.|Первый запуск без настроек здесь ещё не измерен. Следующий поиск здесь начнётся с него.
+setup.first_runs|First run without settings, and the best reached|Первый запуск без настроек и лучшее достигнутое
+setup.no_settings|No settings|Без настроек
+setup.best_there|Best|Лучший
+setup.gain|Improvement|Улучшение
+setup.no_gain|no real difference|без заметной разницы
+run.faster|{0}× faster|в {0} раза быстрее
 setup.not_same|measured with different tests, not comparable yet|измерено разными тестами, сравнивать пока нельзя
 setup.older|estimated from an earlier test|оценка по прежнему тесту
 setup.list_all|All tests ({0}), in order of|Все проверки ({0}), порядок

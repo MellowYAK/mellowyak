@@ -783,6 +783,17 @@ sealed partial class Calibration {
         string extra=stock?"":Yes(layout,"zero")?L("results.config_zero"):Extras(layout);
         return Joined(" · ",where,extra==""?(stock && place?"":stock?WayName("stock"):L("configs.usual")):extra,builds?PlainBuild(Value(r,"build")):"",!Yes(r,"ok")?Why(Value(r,"why")):Yes(r,"old_check")?L("results.old_check"):"");
     }
+    static string StepOf(Data r){return String.Format(L("report.seconds"),Number(r,"step").ToString("0.0",CultureInfo.CurrentCulture));}
+    // The first run in the place of this result: only the engine, the model and the place, nothing else set.
+    static Data FirstRun(List<Data> all,Data r){
+        if(Yes(Part(r,"layout"),"stock"))return r;
+        return all.Where(x=>Yes(x,"ok") && Yes(Part(x,"layout"),"zero") && Value(x,"way")==Value(r,"way")).OrderBy(x=>Value(x,"build")!=Value(r,"build")).FirstOrDefault();
+    }
+    // The gain is said only when both were measured with the same test.
+    static string Gained(Data from,Data to){
+        if(Yes(from,"older")!=Yes(to,"older"))return L("setup.not_same");
+        double times=Number(from,"step")/Math.Max(.01,Number(to,"step"));return times<1.03?L("setup.no_gain"):String.Format(L("run.faster"),times.ToString("0.0#",CultureInfo.CurrentCulture));
+    }
     void SpeedResults(){
         Top(L("page.configs_short"),Short(model)+" · "+L("page.results_short"));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
         var allTries=Rows(Own,"tries");if(local)Advise();
@@ -811,14 +822,19 @@ sealed partial class Calibration {
                 words.Children.Add(T(String.Format(L("setup.step"),Number(winner,"step").ToString("0.0",CultureInfo.CurrentCulture)),24,"Text",true));
                 words.Children.Add(T(Special(winner,true,false),15,"Text"));
                 words.Children.Add(T(Rates(winner)+(Yes(winner,"older")?" · "+L("setup.older"):""),14,"Soft"));
-                // Beside it the same place with nothing set. The gain is said only when both were measured with the same test.
-                var bare=tries.Where(r=>Yes(r,"ok") && (every?Yes(Part(r,"layout"),"stock"):Yes(Part(r,"layout"),"zero") || resultKind=="own")).OrderBy(r=>Value(r,"build")!=Value(winner,"build")).ThenBy(r=>Value(r,"way")!=Value(winner,"way")).FirstOrDefault();
+                var bare=FirstRun(allTries,winner);
                 if(bare==null)words.Children.Add(T(L("setup.plain_missing"),14,"Soft"));
-                else if(bare!=winner){double times=Number(bare,"step")/Math.Max(.01,Number(winner,"step"));string bareStep=Number(bare,"step").ToString("0.0",CultureInfo.CurrentCulture);
-                    words.Children.Add(T(times>=1.03 && !Yes(bare,"older") && !Yes(winner,"older")?String.Format(L("setup.plain_gain"),bareStep,times.ToString("0.0#")):String.Format(L("setup.plain"),bareStep)+(Yes(bare,"older")!=Yes(winner,"older")?" · "+L("setup.not_same"):""),14,"Soft"));}
+                else if(bare!=winner)words.Children.Add(T(String.Format(L("setup.plain"),StepOf(bare))+" · "+Gained(bare,winner),15,"Text",true));
                 if(used)words.Children.Add(T("★ "+L("results.in_use"),14,"Accent",true));
                 else if(!Yes(winner,"session_only")){string id=Value(winner,"id");var take=B(L("btn.star"),delegate {starring=id;Star();},"Primary","UseWinner");take.HorizontalAlignment=HorizontalAlignment.Left;take.Margin=new Thickness(0,10,0,0);take.IsEnabled=job==null;words.Children.Add(take);}
                 row.Children.Add(words);var card=Frame(row,"Page","Accent",18);card.BorderThickness=new Thickness(2);Put(card);
+            }
+            // Every place has a first run of its own, with nothing set. Beside it the best that was reached there.
+            var places=tries.Where(r=>Yes(r,"ok")).GroupBy(r=>Value(r,"way")).Select(g=>g.First()).ToList();
+            if(places.Count>1){
+                Put(Under(L("setup.first_runs")));
+                var firsts=Sheet(new[]{L("setup.title"),L("setup.no_settings"),L("setup.best_there"),L("setup.gain")},new[]{3.6,1.5,1.3,2.2},places.Select(r=>{var f=FirstRun(allTries,r);return new Line {Tag=r,Cells=new[]{WayName(Value(r,"way")),f==null?L("results.not_measured"):StepOf(f),StepOf(r),f==null || f==r?"":Gained(f,r)}};}));
+                AutomationProperties.SetName(firsts,L("setup.first_runs"));Put(Boxed(firsts));
             }
             // The winner stays first in the usual order. The person can also order by one number.
             var sorted=resultSort=="best"?tries:tries.OrderBy(r=>!Yes(r,"ok")).ThenBy(r=>resultSort=="first_word"?(Number(r,resultSort)>0?Number(r,resultSort):9999):-Number(r,resultSort)).ToList();
