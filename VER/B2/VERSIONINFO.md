@@ -5727,6 +5727,11 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.750 Try count stays on the run card
+2026-12-29. From alpha.749. Owner report: during Checking the best again and between tries the card did not say how far the way is. Now the card always shows Way n of m, Try n of N · k left in this way, and during the re-check after n of N tries of this way. While loading it explains that every try starts the engine with other settings, so the model is loaded again (llama.cpp settings are start flags).
+Way names made plain (owner: and memory read as card memory): Only on <card>; <card> + computer memory (part of the model in RAM).
+Owner report: a search with only Tesla P40 and the split ticked also ran Tesla P40 + memory and jumped between ways. Causes: (1) the opening re-check measured the starred configuration even when its way was not chosen; (2) the final re-check went back and forth between the two best ways; (3) the screen could send a ticked way the advice no longer listed as fitting. Fixes: nothing outside the chosen ways is measured (the star then gives stored numbers as the starting point); each way is finished (its tries, then its checks) before the next; the finals check one way twice, then the other; only ways that are ticked and fit are sent. New choice when more than one engine is chosen: every way with one engine then the next engine (default), or one way on every engine then the next way (--order). Between ways the run card says Finished: way, results on the Configurations page, Next: way. Configurations page: Show configurations filter (all, one card, split between cards, card + computer memory, cards + memory, processor).
+
 ### Alpha.749 Plan complete, final screen check
 2026-12-29. From alpha.748. One try text (after its first try instead of after 1 tries). Screen check of alpha.748 Studio by read-only accessibility script: Speed page shows Start: 30 new tries and 3 groups · 30 new tries · 49 stored before are kept · 79 in all afterwards; Configurations page shows The best of each way and the buttons Save my best settings to a file and Start from settings in a file. Phases 1-11 of STUDIO_TUNER_PLAN.md are implemented.
 

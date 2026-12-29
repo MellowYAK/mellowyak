@@ -17,7 +17,7 @@ sealed partial class Calibration {
     string model="",pick="",netPick="",netWords="",findWords="",others="",spend="1.00";bool local,server=true,loaded,finding,searched,webTips=true,quickTune,freshTest;int most=10,asked=20;string starring="";
     Data map,speed,tuned,failed,pc=new Data(),stored=new Data();List<Data> mine=new List<Data>(),library=new List<Data>(),motors=new List<Data>(),compared=new List<Data>();List<string> catalog;
     // What Yak found on this computer for the chosen model (models.py --advise), what the person chose to compare, and how the ways stand during a search.
-    Data advice,speedPlan;string adviceFor="",scope="auto",testMode="even",oneWay="";int perWay=10;bool adaptiveMode,advancedOpen;readonly HashSet<string> offCards=new HashSet<string>(),picked=new HashSet<string>();readonly Dictionary<string,Data> wayNow=new Dictionary<string,Data>();
+    Data advice,speedPlan;string adviceFor="",runOrder="engine",resultKind="all",scope="auto",testMode="even",oneWay="";int perWay=10;bool adaptiveMode,advancedOpen;readonly HashSet<string> offCards=new HashSet<string>(),picked=new HashSet<string>();readonly Dictionary<string,Data> wayNow=new Dictionary<string,Data>();
     HashSet<string> rivals,fuels;string winner="",moreFor="",check="short";readonly HashSet<string> areas=new HashSet<string>(areaNames);
 
     static string CardName(Data pc,string id){var card=Rows(pc,"cards").FirstOrDefault(c=>Value(c,"id")==id);return card==null?id:PlainCard(Value(card,"name"));}
@@ -268,7 +268,7 @@ sealed partial class Calibration {
     List<Data> SelectedArms(){
         return availableArms.Where(r=>selectedBuilds.Contains(Value(r,"build")) && (experimental || !Yes(r,"experimental")) &&
             (retryEngines || (Value(r,"state")!="refused" && Value(r,"state")!="not_compatible")) &&
-            (Value(r,"way")=="ollama" || new[]{"localmaxxer","foundry","openvino","tabby","vllm"}.Contains(Value(r,"way")) || picked.Contains(Value(r,"requested")))).ToList();
+            (Value(r,"way")=="ollama" || new[]{"localmaxxer","foundry","openvino","tabby","vllm"}.Contains(Value(r,"way")) || (picked.Contains(Value(r,"requested")) && Rows(advice,"possible").Any(w=>Value(w,"way")==Value(r,"requested") && Yes(w,"fits"))))).ToList();
     }
     void ArmChoices(Action update){
         Put(Under(L("arm.selection")));
@@ -337,6 +337,10 @@ sealed partial class Calibration {
             Put(ticks);
         }
         // Step 3: how many tries.
+        if(testMode!="fastest" && SelectedArms().Select(x=>Value(x,"build")).Distinct().Count()>1){
+            Put(Under(L("order.title")));
+            Put(Group(new[]{"engine","way"}.Select(v=>(FrameworkElement)Mark(L("order."+v),runOrder==v,delegate(bool on){if(on && runOrder!=v){runOrder=v;Draw();}})).ToList()));
+        }
         Put(Under(L("budget.title")));var fields=new Fields {Margin=new Thickness(0,0,0,6)};
         if(testMode=="fastest")fields.Children.Add(HowMany(update));
         else {
@@ -510,7 +514,7 @@ sealed partial class Calibration {
         var selected=SelectedArms();
         if(selected.Count==0)return;
         if(testMode=="fastest")how+=" --ways "+String.Join(",",selected.Select(x=>Value(x,"requested")).Distinct());
-        how+=" --engines "+String.Join(",",selected.Select(x=>Value(x,"build")).Distinct());
+        how+=" --engines "+String.Join(",",selected.Select(x=>Value(x,"build")).Distinct())+" --order "+runOrder;
         if(experimental)how+=" --experimental";
         if(retryEngines)how+=" --retry-engines";
         how+=" --objective "+objective;
@@ -566,7 +570,7 @@ sealed partial class Calibration {
         var chart=new Canvas {Height=145,ClipToBounds=true,Focusable=true};Put(chart);
         Put(T(L("run.legend"),14,"Soft",false,12));
         var tables=new StackPanel();Put(tables);
-        int revision=-1;string said="";Data announced=null;
+        int revision=-1;string said="";Data announced=null;string lastArm="";double lastNumber=0,lastOf=0;
         chart.SizeChanged+=delegate {if(job!=null && page=="speed.run")SpeedChart(chart);};
         tickJob=delegate {
             var p=livePhase;string name=Value(p,"phase"),w=Value(p,"way");
@@ -575,13 +579,19 @@ sealed partial class Calibration {
             device.Text=w==""?job.Detail:Joined(" · ",group==null?Motor(Value(p,"engine")):PlainBuild(Value(group,"build")),WayName(group==null?w:Value(group,"requested")),Yes(group,"experimental")?L("arm.not_declared"):"");
             var order=Rows(speedPlan,"ways");
             int position=order.FindIndex(x=>Value(x,"arm")==Value(p,"arm"))+1;
-            counts.Text=Yes(p,"check")?"":Joined(" · ",position>0?String.Format(L("run.way_of"),position,order.Count):"",
-                Number(p,"number")>0?String.Format(L(Number(p,"of")>0?"run.try_of":"run.try_number"),Value(p,"number"),Value(p,"of")):"",
+            // Keep the try count of this way on screen between tries (cool-down, loading) and while the best is checked again.
+            if(Value(p,"arm")!=lastArm){lastArm=Value(p,"arm");lastNumber=0;lastOf=0;}
+            if(!Yes(p,"check") && Number(p,"number")>0){lastNumber=Number(p,"number");lastOf=Number(p,"of");}
+            double shownNumber=Yes(p,"check") || Number(p,"number")<=0?lastNumber:Number(p,"number"),shownOf=Number(p,"of")>0 && !Yes(p,"check")?Number(p,"of"):lastOf;
+            counts.Text=Joined(" · ",position>0?String.Format(L("run.way_of"),position,order.Count):"",
+                Yes(p,"check")?(shownNumber>0?String.Format(L("run.check_after"),shownNumber,shownOf):""):
+                shownNumber>0?(shownOf>0?String.Format(L("run.try_of"),shownNumber,shownOf)+" · "+String.Format(L("run.tries_left"),Math.Max(0,shownOf-shownNumber)):String.Format(L("run.try_number"),shownNumber)):"",
                 Number(p,"overall")>0 && Number(p,"total")>0?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
             if(name=="busy")action+=" · "+String.Format(L("run.load_reason"),Value(p,"cpu"),Value(p,"gpu"));
             if(name=="idle")action+=" · "+String.Format(L("run.input_reason"),Value(p,"input_age"));
             phase.Text=action+" · "+Seconds(Number(p,"seconds"))+(Number(p,"of_seconds")>0?" / "+Seconds(Number(p,"of_seconds")):"");
-            change.Text=Yes(p,"check") || name=="settling"?"":ChangeText();
+            Func<string,string> armName=a=>{var g=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==a);return g==null?"":Joined(" · ",PlainBuild(Value(g,"build")),WayName(Value(g,"requested")));};
+            change.Text=(name=="unloading" || name=="settling") && Value(p,"done_arm")!=""?String.Format(L("run.way_finished"),armName(Value(p,"done_arm")),armName(Value(p,"next_arm"))):name=="loading"?L("run.reload_why"):Yes(p,"check") || name=="settling"?"":ChangeText();
             eta.Text=liveEta==null?"":String.Format(L("run.time_left"),Math.Ceiling(Number(liveEta,"seconds_left")/60));
             if(said!=action || announced!=liveBest){
                 job.Detail=Joined(" · ",action,w==""?"":WayName(w),announced!=liveBest?L("run.best_so_far")+" "+Rates(liveBest):"");
@@ -656,7 +666,9 @@ sealed partial class Calibration {
     // Every configuration that was measured, the quickest first. The one with the star is loaded with the model.
     void SpeedResults(){
         Top(String.Format(L("page.configs"),Short(model)),L("page.configs_help"));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
-        var tries=Rows(Own,"tries");
+        var allTries=Rows(Own,"tries");
+        Func<Data,string> kindOf=r=>{string wy=Value(r,"way");int at=wy.IndexOf(':');return at<0?wy:wy.Substring(0,at);};
+        var tries=resultKind=="all"?allTries:allTries.Where(r=>kindOf(r)==resultKind).ToList();
         if(speed!=null && Value(speed,"model")==model && Part(speed,"after")!=null){
             if(Yes(speed,"empty"))Put(T(L("say.everything_tried"),16,"Text",true));
             if(Part(speed,"start_point")!=null){
@@ -698,6 +710,10 @@ sealed partial class Calibration {
                 var d=new Microsoft.Win32.OpenFileDialog {Title=L("seeds.import"),CheckFileExists=true,Filter=L("seeds.filter").Replace('¦','|')};
                 if(d.ShowDialog(window)!=true)return;SeedsFile("--import-seeds \""+d.FileName+"\"");
             },"Plain","SeedsImport")));
+        if(allTries.Count>0){
+            var kinds=new[]{"all","card","cards","card_ram","cards_ram","cpu"}.Where(k=>k=="all" || allTries.Any(r=>kindOf(r)==k)).ToList();
+            if(kinds.Count>2)Put(Labelled(L("filter.title"),Pick(kinds.Select(k=>new KeyValuePair<string,string>(k,L("filter."+k)+(k=="all"?"":" ("+allTries.Count(r=>kindOf(r)==k)+")"))),resultKind,delegate(string v){if(v!=resultKind){resultKind=v;Draw();}})));
+        }
         if(tries.Count>0){
             double right=tries.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"right")).DefaultIfEmpty(0).Max();
             if(!tries.Any(r=>Value(r,"id")==starring))starring=Value(tries.FirstOrDefault(r=>Yes(r,"star")) ?? tries[0],"id");

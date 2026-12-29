@@ -593,6 +593,11 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         queue=[("seed",within(l)) for l in previous]+[("shared",within(l)) for l in shared if l and l.get("engine","")==kind and tuner.way(l)==w]+[("way",within(l)) for l in seeds]
         groups.append(dict(item,zero=zero,seed=first,queue=queue,rows=local,durations=[],index=len(groups)+1,failures=0))
     if not groups:return say(event="speed_end",model=model,saved=False,ended="engine",tried=0)
+    # One way is finished before the next begins. The person chooses whether a way is run on every chosen engine first, or every way on one engine first.
+    engines_seen=list(dict.fromkeys(g["engine"] for g in groups))
+    def way_place(g):return wanted.index(g["requested"]) if g["requested"] in wanted else len(wanted)
+    groups.sort(key=(lambda g:(way_place(g),engines_seen.index(g["engine"]))) if options.order=="way" else (lambda g:(engines_seen.index(g["engine"]),way_place(g))))
+    for i,g in enumerate(groups):g["index"]=i+1
     adaptive=adaptive or greedy
     budget=max(1,options.budget or per_way or advice["per_way"])
     continuing=bool(options.until or options.forever)
@@ -640,7 +645,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         nonlocal last_arm
         if last_arm and arm!=last_arm:
             # Another way or other cards: unload, wait until the memory is really free, then a longer rest.
-            live.phase("unloading")
+            live.phase("unloading",done_arm=last_arm,next_arm=arm)
             engine.release()
             if last_arm.startswith("lmstudio@"):engines.rest()
             engine.settled(60,stopping.is_set)
@@ -658,7 +663,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if not check and key in saved_keys:return None
         if not more():return None
         check_started=time.monotonic()
-        live.phase("checking" if check else "preparing",check=check,arm=g["arm"],way=g["way"],engine=layout.get("engine") or "base",index=0 if check else g["index"],groups=len(groups),number=0,overall=0,devices=[])
+        live.phase("checking" if check else "preparing",check=check,arm=g["arm"],way=g["way"],engine=layout.get("engine") or "base",index=g["index"],groups=len(groups),number=0,overall=0,devices=[],done_arm="",next_arm="")
         if not switch(g["arm"]):return None
         busy=optimizer.preflight(options,continuing,more,live.phase,stopping)
         if not more():return None
@@ -725,14 +730,21 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     if not star and before and before.get("result",{}).get("ok"):
         star=dict(before["result"],layout=before["layout"])
         star.update(history.fields(about,before["layout"]))
-    if star:
-        first=next((g for g in groups if g["arm"]==star["arm"]),dict(way=star["way"],arm=star["arm"],rows=[star],index=0))
+    starred=next((g for g in groups if star and g["arm"]==star["arm"]),None)
+    if starred and starred is not groups[0] and options.order=="engine" and starred["engine"]==groups[0]["engine"]:
+        groups.remove(starred);groups.insert(0,starred)
+        for i,g in enumerate(groups):g["index"]=i+1
+    if star and not (starred is groups[0]):
+        # The way with the star was not chosen (or is not first): its stored numbers are the starting point, and nothing outside the chosen ways is measured.
+        first=groups[0];checks_open=False
+    elif star:first=starred;checks_open=True
     elif not current(first) and more() and (continuing or count(first)<first["tries_planned"]):
         measure_one(first,"zero",first["zero"])
+    if not star:checks_open=True
     start=star or current(first) or leader(first)
     samples=[]
     opening=(total>=60 if not continuing else end-time.time()>=60*max(90,(start or {}).get("load") or 0))
-    if checks and opening and start and start.get("ok"):
+    if checks and checks_open and opening and start and start.get("ok"):
         for _ in range(3):
             if not more():break
             r=measure_one(first,"check",start["layout"],True)
@@ -801,7 +813,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         finalists=[next(g for g in groups if g["arm"]==r["arm"]) for r in ranked[:2]]
         expected=sum(statistics.mean(g["durations"] or [60])+30 for g in finalists)*2
         if fits_checks(expected):
-            for g in finalists*2:
+            for g in [finalists[0],finalists[0],finalists[1],finalists[1]]:
                 if not more() or not fits_checks(30+statistics.mean(g["durations"] or [60])):break
                 measure_one(g,"check",leader(g)["layout"],True)
             ranked=leaders()
@@ -1193,6 +1205,7 @@ def main():
     ap.add_argument("--advise");ap.add_argument("--scope",default="auto",choices=("auto","one_card","cards","cards_ram","cpu"));ap.add_argument("--cards",default="");ap.add_argument("--per-way",type=int,default=0);ap.add_argument("--adaptive",action="store_true");ap.add_argument("--only-way","--ways",dest="only_way",default="");ap.add_argument("--greedy",action="store_true")
     ap.add_argument("--budget",type=int)
     ap.add_argument("--unit",choices=("way","engine","total"),default="way")
+    ap.add_argument("--order",choices=("engine","way"),default="engine")
     ap.add_argument("--rounds-block",type=int,default=10)
     ap.add_argument("--objective",choices=["balanced","writing","start"],default="balanced")
     ap.add_argument("--pause-work",action="store_true")

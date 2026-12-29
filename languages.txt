@@ -3809,10 +3809,10 @@ scope.cards_ram|Cards and memory|Карты и память
 scope.cards_ram_help|Also ways where part of the model waits in memory. Slower, but larger models fit.|Также способы, где часть модели ждёт в памяти. Медленнее, зато помещаются большие модели.
 scope.cpu|Processor only|Только процессор
 scope.cpu_help|Without graphics cards.|Без видеокарт.
-way.card|Everything on {0}|Всё на {0}
+way.card|Only on {0}|Только на {0}
 way.cards|Split between {0}|Разделение между {0}
-way.card_ram|{0} and memory|{0} и память
-way.cards_ram|{0} and memory|{0} и память
+way.card_ram|{0} + computer memory (part of the model in RAM)|{0} + память компьютера (часть модели в ОЗУ)
+way.cards_ram|{0} + computer memory (part of the model in RAM)|{0} + память компьютера (часть модели в ОЗУ)
 way.cpu|Processor only|Только процессор
 way.title|The ways compared|Сравниваемые способы
 way.waiting|Waiting|Ожидает
@@ -4147,3 +4147,17 @@ seeds.filter|Yak speed settings (*.json)¦*.json|Настройки скорос
 seeds.exported|Saved {0} best configurations. The file holds no names, paths or keys of this computer.|Сохранено лучших конфигураций: {0}. В файле нет имён, путей и ключей этого компьютера.
 seeds.imported|Read {0} configurations. The next search tries them first; they count only once measured here.|Прочитано конфигураций: {0}. Следующий поиск попробует их первыми; они засчитываются только после измерения здесь.
 seeds.failed|This file could not be used. Choose a file saved by Yak.|Этот файл нельзя использовать. Выберите файл, сохранённый Яком.
+run.check_after|after {0} of {1} tries of this way|после {0} из {1} попыток этого способа
+run.tries_left|{0} left in this way|осталось в этом способе: {0}
+run.reload_why|Every try starts the engine with other settings, so the model is loaded again; a try with the very same settings keeps it loaded.|Каждая попытка запускает движок с другими настройками, поэтому модель загружается заново; попытка с теми же настройками оставляет её загруженной.
+run.way_finished|Finished: {0}. Its results are on the Configurations page. Next: {1}|Готово: {0}. Результаты — на странице «Конфигурации». Дальше: {1}
+order.title|In which order should Yak test?|В каком порядке проверять?
+order.engine|Every chosen way with one engine, then the same ways with the next engine|Все выбранные способы на одном движке, затем те же способы на следующем
+order.way|One way on every chosen engine, then the next way|Один способ на всех выбранных движках, затем следующий способ
+filter.title|Show configurations|Показать конфигурации
+filter.all|All|Все
+filter.card|Only on one card|Только на одной карте
+filter.cards|Split between cards|Разделение между картами
+filter.card_ram|One card + computer memory|Одна карта + память компьютера
+filter.cards_ram|Cards + computer memory|Карты + память компьютера
+filter.cpu|Processor only|Только процессор
