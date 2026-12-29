@@ -30,6 +30,8 @@ def facts(model):
 
 @functools.lru_cache(maxsize=64)
 def installed(kind):
+    import custom
+    if custom.known(kind):return custom.build(kind),custom.backend(custom.rows()[kind])
     item=engine.read(engine.ENGINES).get(kind,{})
     found=engine.program(kind) if kind!="ollama" else None
     path=found[0] if found else engine.read(engine.SERVICE).get("program")
@@ -148,11 +150,12 @@ def rows(model,arm=None):
     # A configuration that both tests measured shows how far the estimate for the older rows of its way is off.
     off={}
     for r in found:
-        old=[bench.expected(s) for s in r.get("samples",[]) if s.get("ok") and s.get("bench")!=bench.VERSION and s.get("reading") and s.get("writing")]
+        old=[bench.expected(dict(s,wrote=r.get("wrote"))) for s in r.get("samples",[]) if s.get("ok") and s.get("bench")!=bench.VERSION and s.get("reading") and s.get("writing")]
         if r.get("bench")==bench.VERSION and r.get("ok") and old:off.setdefault(r.get("arm"),[]).append(r["step"]/max(.01,statistics.median(old)))
     out=[]
+    wrote=max((r.get("wrote") or 0 for r in found if r.get("bench")==bench.VERSION),default=0)
     for r in found:
-        r=bench.scaled(r)
+        r=bench.scaled(r,wrote)
         if r.get("older") and off.get(r.get("arm")):r["step"]=r["score"]=round(r["step"]*statistics.median(off[r["arm"]]),2)
         out.append(r)
     return out

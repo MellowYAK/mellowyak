@@ -32,6 +32,12 @@ if errorlevel 1 exit /b 1
 copy /y tuner.py dist\tuner.py >nul
 copy /y bench.py dist\bench.py >nul
 if errorlevel 1 exit /b 1
+copy /y health.py dist\health.py >nul
+if errorlevel 1 exit /b 1
+copy /y ceiling.py dist\ceiling.py >nul
+if errorlevel 1 exit /b 1
+copy /y custom.py dist\custom.py >nul
+if errorlevel 1 exit /b 1
 copy /y adapters.py dist\adapters.py >nul
 if errorlevel 1 exit /b 1
 copy /y optimizer.py dist\optimizer.py >nul

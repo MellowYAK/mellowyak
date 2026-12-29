@@ -268,7 +268,7 @@ sealed partial class Calibration {
     List<Data> SelectedArms(){
         return availableArms.Where(r=>selectedBuilds.Contains(Value(r,"build")) && (experimental || !Yes(r,"experimental")) &&
             (retryEngines || (Value(r,"state")!="refused" && Value(r,"state")!="not_compatible")) &&
-            (Value(r,"way")=="ollama" || new[]{"localmaxxer","foundry","openvino","tabby","vllm"}.Contains(Value(r,"way")) || (picked.Contains(Value(r,"requested")) && Rows(advice,"possible").Any(w=>Value(w,"way")==Value(r,"requested") && Yes(w,"fits"))))).ToList();
+            (Value(r,"way")=="ollama" || (!Value(r,"way").Contains(":") && Value(r,"way")!="cpu" && Configs.Whole(Value(r,"way"))) || (picked.Contains(Value(r,"requested")) && Rows(advice,"possible").Any(w=>Value(w,"way")==Value(r,"requested") && Yes(w,"fits"))))).ToList();
     }
     void ArmChoices(Action update){
         Put(Under(L("arm.selection")));
@@ -498,6 +498,42 @@ sealed partial class Calibration {
     }
     // A plain sentence that says why the best is better than the start: which of reading and writing moved, and that
     // Yak reads much more than it writes (the screen and tools), so the time of a whole step decides.
+    static string[] Args(Data row){return Texts(row,"args").ToArray();}
+    string Finding(Data f){return String.Format(L("health."+Value(f,"code")),Args(f));}
+    // One result: the seconds of a step in large, the two speeds under it, and where it was measured.
+    Border StepBox(string head,double step,string body,bool strong){
+        var b=new Border {CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(strong?2:1),Padding=new Thickness(16,12,16,14),Margin=new Thickness(0,0,10,10)};
+        b.SetResourceReference(Border.BorderBrushProperty,strong?"Accent":"Edge");
+        var st=new StackPanel();st.Children.Add(T(head,15,strong?"Accent":"Soft",true,2));
+        st.Children.Add(T(step>0?String.Format(L("report.seconds"),step.ToString(step<10?"0.0":"0",CultureInfo.CurrentCulture)):L("say.none"),26,strong?"Accent":"Text",true,4));
+        st.Children.Add(T(body,14,"Soft"));b.Child=st;return b;
+    }
+    // What the search was worth: the gain in one sentence, the times side by side, what was broken, and what the computer still allows.
+    void SpeedReport(){
+        Data before=Part(speed,"start_point"),top=Part(speed,"champion"),plain=Part(speed,"plain"),report=Part(speed,"report");
+        Func<Data,string> wayOf=r=>{string arm=Value(r,"arm");return arm.Contains("|")?Joined(" · ",PlainBuild(arm.Substring(0,arm.IndexOf('|'))),WayName(arm.Substring(arm.LastIndexOf('|')+1))):"";};
+        double raw=Number(plain,"step"),now=Number(top,"step"),was=Number(before,"step"),gain=Number(report,"gain"),repair=Number(report,"repair"),tuning=Number(report,"tuning");
+        if(raw>0){
+            bool sure=Yes(report,"sure"),guess=Yes(report,"older") && gain>1;string split=sure && repair>1.01 && tuning>1.01?String.Format(L("report.split"),repair.ToString("0.0#"),tuning.ToString("0.0#")):sure && repair>1.01?L("report.all_repair"):"";
+            Put(T(sure?String.Format(L("report.gain"),gain.ToString("0.0#")):guess?String.Format(L("report.gain_guess"),gain.ToString("0.0#")):gain>0 && gain<1-Number(report,"least")/100?L("report.plain_quicker"):String.Format(L("report.no_gain"),Value(report,"least")),19,"Text",true,split==""?10:2));
+            if(split!="")Put(T(split,15,"Soft",false,10));
+        }else Put(T(L("report.no_plain"),15,"Soft",false,10));
+        var boxes=new List<Border>();
+        if(raw>0)boxes.Add(StepBox(L("run.out_of_box"),raw,Joined("\n",Rates(plain),wayOf(plain)),false));
+        if(was>0 && Value(before,"key")!=Value(plain,"key") && Value(before,"key")!=Value(top,"key"))boxes.Add(StepBox(L("run.before_search"),was,Joined("\n",Rates(before),wayOf(before)),false));
+        boxes.Add(StepBox(Value(before,"key")!="" && Value(before,"key")==Value(top,"key")?L("report.best_same"):L("report.best"),now,Joined("\n",Rates(top),wayOf(top)),true));
+        if(Number(report,"limit_step")>0)boxes.Add(StepBox(L("report.limit"),Number(report,"limit_step"),String.Format(L("report.limit_help"),Number(report,"limit").ToString("0")),false));
+        var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=boxes.Count==3?3:2};foreach(var b in boxes)pair.Children.Add(b);Put(pair);
+        Put(T(L("report.step_means"),13,"Soft",false,10));
+        var wrong=Rows(report,"plain_health");if(wrong.Count>0)Put(Notice("warn",L("report.was_wrong"),String.Join("\n",wrong.Select(Finding))));
+        var still=Rows(report,"health");if(still.Count>0)Put(Notice("warn",L("report.still_wrong"),String.Join("\n",still.Select(Finding))));
+        double used=Number(report,"used");
+        if(used>0)Put(Notice("info",String.Format(L("report.used"),used.ToString("0")),used>=85?L("report.at_limit"):Number(report,"reads")>=60?String.Format(L("report.reading"),Value(report,"reads")):L("report.room")));
+        var more=new StackPanel();string why=Explain(raw>0?plain:before,top).Trim();if(why!="")more.Children.Add(T(why,14,"Text",false,6));more.Children.Add(T(L("explain.numbers"),14,"Soft",false,6));
+        if(Value(plain,"cached")!="")more.Children.Add(T(String.Format(L("report.cached"),Math.Round(100*Number(plain,"cached")),Math.Round(100*Number(top,"cached"))),14,"Soft",false,6));
+        more.Children.Add(T(String.Format(L("report.noise"),Value(report,"least")),14,"Soft",false,6));
+        Put(new Expander {Header=T(L("report.details"),15,"Text",true),Content=more,Margin=new Thickness(0,0,0,12)});
+    }
     string Explain(Data from,Data to){
         double r0=Number(from,"reading"),r1=Number(to,"reading"),w0=Number(from,"writing"),w1=Number(to,"writing");
         if(r0<=0 || w0<=0 || r1<=0 || w1<=0 || Value(from,"key")!="" && Value(from,"key")==Value(to,"key"))return "";
@@ -522,7 +558,7 @@ sealed partial class Calibration {
     string WayState(Data now){
         if(now==null || Value(now,"state")=="waiting")return L("way.waiting");string state=Value(now,"state");
         if(state=="not_compatible" || state=="refused" || state=="exhausted")return Joined(" · ",L("arm."+state),Value(now,"error")==""?"":String.Format(L("eng.failure"),Value(now,"error")));
-        if(state=="slower")return String.Format(L("way.slower"),Value(now,"percent"));if(state=="no_room")return L("way.no_room");if(state=="slow")return String.Format(L("way.slow"),Value(now,"tries"));if(state=="no_more")return String.Format(L("way.no_more"),Value(now,"tries"));if(state=="failed")return Why("failed");
+        if(state=="flat" || state=="ceiling")return L("way."+state);if(state=="slower")return String.Format(L("way.slower"),Value(now,"percent"));if(state=="no_room")return L("way.no_room");if(state=="slow")return String.Format(L("way.slow"),Value(now,"tries"));if(state=="no_more")return String.Format(L("way.no_more"),Value(now,"tries"));if(state=="failed")return Why("failed");
         return state=="leader"?L("way.leader"):state=="done"?L("run.done"):L("way.measuring");
     }
     FrameworkElement HowMany(Action changed=null){int advised=advice==null?0:(int)Number(advice,"recommended_tries");return Labelled(L("say.how_many"),Pick(Counts.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L(n==advised?"say.up_to_recommended":"say.up_to"),n,n*2))),most.ToString(),delegate(string v){most=Int32.Parse(v);if(changed!=null)changed();}));}
@@ -571,13 +607,14 @@ sealed partial class Calibration {
         string key=Value(liveChange,"setting");
         if(liveChange==null)return "";
         if(Value(liveChange,"why_key")!="run.changing")return L(Value(liveChange,"why_key"));
+        string stage=Value(liveChange,"stage");
         var known=" batch layers experts_out cards split threads threads_batch flash keep pack guess guesser draft eyes ahead cache prio way lock talk context ";
         Func<string,string> format=delegate(string side){
             string v=Value(liveChange,side);int n;
             if(v=="")return L("run.default");
             return Int32.TryParse(v,out n) || v.Contains("/")?SettingValue(key,v):v;
         };
-        return String.Format(L("run.changing"),known.Contains(" "+key+" ")?SettingName(key):L("run.setting")+" "+key,format("new"),format("old"));
+        return Joined("\n",stage=="place" || stage=="screen" || stage=="refine"?L("run.stage_"+stage):"",String.Format(L("run.changing"),known.Contains(" "+key+" ")?SettingName(key):L("run.setting")+" "+key,format("new"),format("old")));
     }
     void SpeedRun(){
         Top(L("page.speed_run"),String.Format(L("say.on_pc"),Short(model)));
@@ -713,19 +750,7 @@ sealed partial class Calibration {
         if(speed!=null && Value(speed,"model")==model && Part(speed,"after")!=null){
             if(Yes(speed,"empty"))Put(T(L("say.everything_tried"),16,"Text",true));
             if(Part(speed,"start_point")!=null){
-                // Two plain boxes, as on the run card: what Yak used before, and the best found, with its way and why it is better.
-                Data before=Part(speed,"start_point"),top=Part(speed,"champion");
-                Func<Data,string> wayOf=r=>{string arm=Value(r,"arm");return arm.Contains("|")?WayName(arm.Substring(arm.LastIndexOf('|')+1)):"";};
-                double was=Number(before,"step"),now=Number(top,"step"),times=now>0?was/now:0;
-                // Three steps a person can follow: the engine as installed, what Yak used before this search, and the best found.
-                Data plain=Part(speed,"plain");double raw=Number(plain,"step"),fromRaw=now>0 && raw>0?raw/now:0;
-                var pair=new Grid {Margin=new Thickness(0,0,0,12)};
-                var boxes=new List<Border>();
-                if(raw>0)boxes.Add(Box(L("run.out_of_box"),Joined("\n",L("run.out_of_box_help"),wayOf(plain),Rates(plain)),false));
-                boxes.Add(Box(L("run.before_search"),Joined("\n",wayOf(before),Rates(before)),false));
-                boxes.Add(Box(L("run.best_found"),Joined("\n",fromRaw>1.01?String.Format(L("run.times_plain"),fromRaw.ToString("0.##")):"",times>1.01?String.Format(L("run.times_before"),times.ToString("0.##")):"",wayOf(top),Rates(top),StepText(top))+Explain(raw>0?plain:before,top),true));
-                for(int i=0;i<boxes.Count;i++){pair.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetColumn(boxes[i],i);if(i>0)boxes[i].Margin=new Thickness(10,0,0,0);pair.Children.Add(boxes[i]);}
-                Put(pair);Put(T(L("explain.numbers"),13,"Soft",false,10));
+                SpeedReport();
             }
             string pages=Yes(speed,"online_read") && Number(speed,"pages")>0?" "+String.Format(L("configs.pages"),Value(speed,"pages")):"";string counted=String.Format(L("configs.counted"),Value(speed,"tried"),Value(speed,"known"))+pages;
             Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("results.keep_"+(Value(speed,"keep_reason")==""?"none":Value(speed,"keep_reason"))),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));

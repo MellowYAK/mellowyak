@@ -261,9 +261,14 @@ def quiet_template(file):
     return str(path)
 
 # A layout holds only these names. Everything else is refused, so a damaged file cannot start anything else.
+def cache_room(about,layout):
+    try:
+        import ceiling
+        return ceiling.prompt_room(about,int(layout.get("context",16384)))
+    except Exception:return 1024
 def raw_arguments(about,layout,port):
     cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:max(low,min(high,int(layout.get(key,standard))))
-    out=["-m",about["file"],"--alias",about["model"],"--host","127.0.0.1","--port",str(port),"-np","1","-fit","off","--no-webui","--jinja","--cache-ram","1024",
+    out=["-m",about["file"],"--alias",about["model"],"--host","127.0.0.1","--port",str(port),"-np","1","-fit","off","--no-webui","--jinja","--cache-ram",str(cache_room(about,layout)),
         "-c",str(number("context",2048,262144,16384)),"-ngl",str(number("layers",0,999,999) if cards else 0),"-dev",",".join(cards) or "none","-b",str(max(number("logical_batch",512,8192,2048),number("batch",32,8192,512))),"-ub",str(number("batch",32,8192,512)),
         "--reasoning","on" if layout.get("think") else "off"]
     if about.get("quiet") and not layout.get("think"):out+=["--chat-template-file",about["quiet"]]
@@ -344,6 +349,13 @@ def arguments(about,layout,port):
 
 def free_port():
     with socket.socket() as s:s.bind(("127.0.0.1",0));return s.getsockname()[1]
+OWN_PLACES=("localmaxxer","foundry","openvino","tabby","vllm")
+def whole(kind):
+    """True for an engine that places the model by itself, so that it is one way. Those that the person described are among them."""
+    if not kind or kind in ("base","llama","ik","lemonade","kobold","mistral","ollama","lmstudio","strata"):return False
+    if kind in OWN_PLACES:return True
+    import custom
+    return custom.known(kind)
 def start(about,layout,limit=300,stop=lambda:False,record=False,on_wait=None):
     """The model in the engine that its layout names."""
     if on_wait:on_wait(0,"loading")
@@ -474,7 +486,7 @@ def alike(a,b):
     one,two=a.get("split") or [],b.get("split") or []
     return len(one)==len(two)>0 and sum(one)>0 and sum(two)>0 and mark(dict(a,split=0))==mark(dict(b,split=0)) and all(abs(x/sum(one)-y/sum(two))<=.03 for x,y in zip(one,two))
 def short(layout):return hashlib.sha1(mark(layout).encode()).hexdigest()[:8]
-SHOWN=("bench","cold","warm","cached","lost","cv","again","health","busy","need","drift","throttled","spilled","error","experimental","start_failed","first_word","estimated","score","quality","ok","why","right","step","reading","writing","look","kept","places","load")
+SHOWN=("bench","wrote","cold","warm","cached","lost","cv","again","health","busy","need","drift","throttled","spilled","error","experimental","start_failed","first_word","estimated","score","quality","ok","why","right","step","reading","writing","look","kept","places","load")
 def remember(model,layout,result,setting="",source=""):
     import history
     return history.add(model,layout,result,setting,source)

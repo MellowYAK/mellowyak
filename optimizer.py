@@ -4,7 +4,7 @@ import itertools,math,random,statistics,time
 import psutil
 import bench,engine,history,probe,tuner
 
-SHARES={"P":35,"C":25,"M":20,"X":10,"E":10}
+STAGES=("P","C","M","X","E")
 ENV={
     "cuda":{"GGML_CUDA_DISABLE_GRAPHS":["1"],"CUDA_SCALE_LAUNCH_QUEUES":["4x"],"GGML_CUDA_P2P":["1"]},
     "vulkan":{"GGML_VK_DISABLE_COOPMAT":["1"],"GGML_VK_DISABLE_F16":["1"],"GGML_VK_PREFER_HOST_MEMORY":["1"]},
@@ -29,7 +29,7 @@ def axes(g,about,experimental):
             elif not many and "cuda_mode" in controls:controls["cuda_mode"]=["mmq"]
         return spaces
     flags=probe.flag_map(engine.for_layout(seed))
-    result={stage:{} for stage in SHARES}
+    result={stage:{} for stage in STAGES}
     for item in probe.space(flags,kind):
         k=item["setting"];stage=item["stage"];values=item["search"]
         if stage not in result:continue
@@ -85,39 +85,6 @@ def assign(layout,k,v):
         if v!="draft-mtp" and out.get("cards"):out["draft"]=out["cards"][0]
     return out
 
-def ordered_values(k,values,rows):
-    if k not in ("layers","experts_out","cache"):return values
-    reverse=k=="experts_out"
-    domain=list(reversed(values)) if reverse else values
-    lo=0;hi=len(domain)-1
-    for row in rows:
-        v=row["layout"].get(k)
-        if v not in domain:continue
-        i=domain.index(v)
-        if row.get("why")=="no_room":hi=min(hi,i-1)
-        elif row.get("ok"):lo=max(lo,i+1)
-    if lo>hi:return []
-    mid=(lo+hi)//2
-    return [domain[mid]]+[domain[i] for i in range(hi,lo-1,-1) if i!=mid]
-
-def sweeps(space,base,rows):
-    for name,choices in space.items():
-        for value in ordered_values(name,choices,rows):
-            if value!=base.get(name):yield assign(base,name,value)
-
-def stage_order(number,rows,limit):
-    width=max(1,limit-1)
-    position=100*((number-1)%width)/width
-    stages=list(SHARES)
-    for i,stage in enumerate(stages):
-        if position<SHARES[stage]:break
-        position-=SHARES[stage]
-    if number>width:
-        wins={}
-        for r in rows:
-            if r.get("ok"):wins[r.get("stage")]=min(wins.get(r.get("stage"),math.inf),r["step"])
-        stages.sort(key=lambda k:wins.get(k,math.inf))
-    return stages[i:]+stages[:i]
 def ordinal(values):return all(isinstance(v,(int,float)) for v in values)
 
 def probabilities(rows,k,values):
@@ -215,8 +182,84 @@ def valid(g,about,l):
         if any(need.get(d,0)>size for d,size in prior.items() if size>0 and d!="ram"):return False
     return True
 
-def propose(g,about,top,rank,seen,options,continuing):
-    rows=g["rows"];number=len(rows);rng=random.Random(number)
+# ---- the search: first where the model lies, then one small setting after another, then only what helped ----
+SCREEN=("batch","pack","flash","way","eyes","guess","mtp","use_draft","threads_batch","threads","logical_batch","prio","poll","load_mode","host","repack","offload","reuse")
+def known(g):return {k for space in g["space"].values() for k in space}
+def largest(values,fits):return next((v for v in values if fits(v)),None)
+def places(g,about,base):
+    """The few layouts that decide the most, computed from the free memory instead of guessed."""
+    out=[];devices=g["devices"];can=known(g);partial=tuner.partly(about,base);cards=base.get("cards") or []
+    def put(**change):
+        layout=dict(base)
+        for k,v in change.items():layout=assign(layout,k,v)
+        out.append(layout)
+    fits=lambda k,v:valid(g,about,assign(base,k,v))
+    if len(cards)>1 and base.get("split") and ("split" in can or g["engine"]=="kobold"):
+        free={d["id"]:max(1,d["free"]-1500) for d in devices};rate={c:g.get("rates",{}).get(c) or 1 for c in cards}
+        need=about["mb"]*1.04+base.get("context",16384)*.03
+        for first in sorted(cards,key=lambda c:-rate[c])[:2]:
+            # As much as fits on one card, the quickest first, and only the rest on the others.
+            left=need;took={}
+            for c in [first]+sorted((c for c in cards if c!=first),key=lambda c:-rate[c]):took[c]=min(left,free[c]);left-=took[c]
+            shares={c:max(5,5*round(20*took[c]/need)) for c in cards};most=max(cards,key=lambda c:shares[c]);shares[most]=100-sum(v for c,v in shares.items() if c!=most);put(split=[shares[c] for c in cards])
+        put(split=[max(5,5*round(20*rate[c]/sum(rate.values()))) for c in cards])
+    for k,order in (("experts_out",range(1,about["layers"]+1)),("layers",range(about["layers"],0,-1))):
+        if k in can and k in base and partial:
+            best=largest(order,lambda v:fits(k,v))
+            if best:
+                for v in (best,best-1,best+1):
+                    if 1<=v<=about["layers"]:put(**{k:v})
+    if partial and cards:
+        # The cards read a long text quicker in larger pieces when a part of the model lies beside them.
+        for v in (2048,4096):
+            if "batch" in can:put(batch=v)
+        if "offload" in can:put(offload="off")
+        if "cache" in can and about.get("experts") and base.get("experts_out"):
+            spare=min(d["free"]-estimate(about,base).get(d["id"],0) for d in devices)-500
+            if spare>=512:put(cache=int(spare//256*256))
+    guesses=[v for space in g["space"].values() for v in space.get("guess",()) if str(v).startswith("draft-")]
+    if guesses:
+        far=base.get("ahead") if str(base.get("guess","")).startswith("draft-") else None
+        for v in guesses[:1]:
+            for n in ((2,) if not far else (far+1,far-1)):
+                if 1<=n<=8:put(guess=v,**({"ahead":n} if "ahead" in can else {}))
+    return out
+def plain(layout):
+    """A layout as single values, so that two of them can be compared setting by setting."""
+    out={k:tuple(v) if isinstance(v,list) else v for k,v in layout.items() if k not in ("env","plain","engine","build","backend","zero","zero_way") and v not in ("",None)}
+    if out.get("logical_batch")==max(2048,out.get("batch",512)):out.pop("logical_batch")
+    out.update(layout.get("env") or {});return out
+def matters(rows,least):
+    """How much each setting changed the time of a step between two tries that differ in nothing else. Only what is above the noise."""
+    good=[(plain(r["layout"]),bool(r.get("older")),r["step"]) for r in rows if r.get("ok") and r.get("step") and not r["layout"].get("zero")];out={}
+    for i,(a,old,x) in enumerate(good):
+        for b,other,y in good[:i]:
+            if old!=other:continue
+            k=[k for k in a.keys()|b.keys() if a.get(k)!=b.get(k)]
+            if len(k)==1:out[k[0]]=max(out.get(k[0],0),max(x,y)/max(.001,min(x,y))-1)
+    return {k:v for k,v in out.items() if v>least}
+def screened(rows,base,k):
+    mine=plain(base).get(k);return any(plain(r["layout"]).get(k)!=mine for r in rows if not r["layout"].get("zero"))
+def first_picks(k,values):
+    if k=="batch":return [v for v in (2048,1024,256) if v in values]
+    if k in ("threads","threads_batch"):
+        cores=psutil.cpu_count(logical=False) or 1;return [v for v in ((cores-1,cores//2) if k=="threads" else (psutil.cpu_count() or 1,cores-1)) if v in values]
+    if k=="pack":return [v for v in ("q8_0",) if v in values]
+    if k=="guess":return [v for v in values if v=="ngram-mod"] or [v for v in values if v!="none" and not str(v).startswith("draft-")]
+    if k=="way":return [v for v in ("tensor","row") if v in values]
+    return list(values)
+def nearby(k,values,base):
+    """The next values around the one in use, the wider step first."""
+    now=base.get(k)
+    if k=="split" and now and len(now)==2:
+        share=round(100*now[0]/max(.001,sum(now)));return [[n,100-n] for n in (share+10,share-10,share+5,share-5) if 0<n<100]
+    if not ordinal(values):return [v for v in values if v!=now]
+    ranked=sorted(values);at=min(range(len(ranked)),key=lambda i:abs(ranked[i]-(now if isinstance(now,(int,float)) else 512 if k=="batch" else ranked[0])))
+    return [ranked[i] for i in (at+2,at-2,at+1,at-1) if 0<=i<len(ranked)]
+
+def propose(g,about,top,rank,seen,options,continuing,least=.03):
+    """The next configuration of one way and the stage it belongs to. Everything follows from the stored rows, so a search that was stopped goes on where it was."""
+    rows=g["rows"];rng=random.Random(len(rows))
     if "space" not in g:configure(g,about,options)
     spaces=g["space"]
     def fresh(l):
@@ -234,28 +277,24 @@ def propose(g,about,top,rank,seen,options,continuing):
     base=top["layout"] if top and not top["layout"].get("zero") else g["seed"]
     base=constrained(g,base)
     if g["rules"] and fresh(base):return "seed",base
-    limit=100 if continuing else g["tries_planned"]
-    stages=stage_order(number,rows,limit)
-    if spaces.get("U"):stages.insert(0 if number%10==0 else len(stages),"U")
-    if continuing and number>limit and number%2:
-        combined={k:v for stage,space in spaces.items() if stage!="E" for k,v in space.items()}
-        result=tpe(combined,base,rows,rank,rng,fresh)
+    for candidate in places(g,about,base):
+        if fresh(candidate):return "place",candidate
+    table={k:v for name,space in spaces.items() if name!="P" or tuner.kind(g["way"])!="cpu" for k,v in space.items()}
+    order=[k for k in SCREEN if k in table]+[k for k in table if k not in SCREEN and k not in ("split","layers","experts_out","cards","overrides","ahead","draft_min","draft_p","keep","cache","host_cache","cpu_share","cache_fit","see_min","see_max","talk")]
+    for k in order:
+        if screened(rows,base,k):continue
+        for v in first_picks(k,table[k]):
+            candidate=assign(base,k,v)
+            if fresh(candidate):return "screen",candidate
+    # Only settings that moved the time by more than the noise are looked at more closely.
+    strong=matters(rows,least)
+    for k in sorted(strong,key=lambda k:-strong[k]):
+        for v in nearby(k,table.get(k,[]),base) if k in table or k=="split" else ():
+            candidate=assign(base,k,v)
+            if fresh(candidate):return "refine",candidate
+    if continuing:
+        result=tpe({k:v for k,v in table.items() if k in strong and k not in ALLOWED_ENV} or {k:v for k,v in table.items() if k not in ALLOWED_ENV},base,rows,rank,rng,fresh)
         if result:return "audit",result
-    for stage in stages:
-        space=spaces.get(stage,{})
-        if not space:continue
-        if stage=="E":
-            for k,values in space.items():
-                for v in values:
-                    if any(r["layout"].get("env",{}).get(k)==v for r in rows):continue
-                    candidate=assign(base,k,v)
-                    if fresh(candidate):return stage,candidate
-            continue
-        if limit>20:
-            result=tpe(space,base,rows,rank,rng,fresh)
-            if result:return stage,result
-        for candidate in sweeps(space,base,rows):
-            if fresh(candidate):return stage,candidate
     return None
 
 def score(row,objective,reading_floor=0):
@@ -264,7 +303,10 @@ def score(row,objective,reading_floor=0):
     if objective=="start":return row.get("first_word") or math.inf
     return row.get("score") or row.get("step",math.inf)
 
-def choose(rows,objective,cv=0,right=0):
+def floor(cv,n):
+    """The smallest difference that n runs on each side can show, never below three in a hundred."""
+    return max(.03,2.8*(cv or 0)*math.sqrt(2/max(1,n)))
+def choose(rows,objective,least=.03,right=0):
     rows=[r for r in rows if r.get("ok") and r.get("right",0)>=right and not r.get("spilled")]
     if not rows:return None
     floor=.8*max((r.get("reading") or 0) for r in rows)
@@ -274,7 +316,7 @@ def choose(rows,objective,cv=0,right=0):
         if not math.isfinite(value):continue
         # The answer check is passed or not: a row checked with more questions does not beat a faster row that passed too.
         passed=lambda r:1 if r.get("right",0)>0 else 0
-        if not best or passed(row)>passed(best) or (passed(row)==passed(best) and value*(1+max(.02,2*cv))<score(best,objective,floor)):best=row
+        if not best or passed(row)>passed(best) or (passed(row)==passed(best) and value*(1+least)<score(best,objective,floor)):best=row
     return best
 
 def counters(category,counter,instance="*"):

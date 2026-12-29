@@ -3913,6 +3913,47 @@ run.phase_preparing|Preparing|Подготовка
 run.phase_loading|Loading the model|Загрузка модели
 run.phase_warming|Warming up|Прогрев
 run.phase_reading|First step: reading everything|Первый шаг: чтение всего текста
+run.stage_place|Step 1 of 3: finding the best place for the model|Шаг 1 из 3: поиск лучшего места для модели
+run.stage_screen|Step 2 of 3: trying each setting once|Шаг 2 из 3: каждая настройка проверяется по одному разу
+run.stage_refine|Step 3 of 3: fine-tuning only what helped|Шаг 3 из 3: точная подстройка того, что помогло
+way.flat|finished: more tries no longer make a real difference|готово: новые попытки больше не дают заметной разницы
+way.ceiling|finished: it writes as fast as this computer allows|готово: скорость записи достигла предела этого компьютера
+report.seconds|{0} s|{0} с
+report.gain|{0}× faster than the engine as installed|В {0} раза быстрее, чем движок сразу после установки
+report.gain_guess|About {0}× faster than the engine as installed. This is an estimate from an earlier test, not measured again.|Примерно в {0} раза быстрее, чем движок сразу после установки. Это оценка по прежнему тесту, а не новое измерение.
+report.no_gain|No measurable difference from the engine as installed. A difference below {0}% cannot be told from chance.|Измеримой разницы с движком сразу после установки нет. Разницу меньше {0}% нельзя отличить от случайной.
+report.plain_quicker|The engine as installed is faster than everything found so far.|Движок сразу после установки быстрее всего найденного.
+report.no_plain|The engine as installed was not measured in this search.|Движок сразу после установки в этом поиске не измерялся.
+report.split|{0}× from repairing what was wrong, {1}× from tuning|В {0} раза за счёт исправления, в {1} раза за счёт настройки
+report.all_repair|All of it comes from repairing what was wrong.|Всё ускорение получено за счёт исправления.
+report.best|Best found|Лучший результат
+report.best_same|Best found: what Yak already uses|Лучший результат: Як уже его использует
+report.limit|Limit of this computer|Предел этого компьютера
+report.limit_help|Estimated from the memory speed, for up to {0} tokens/s of writing|Оценка по скорости памяти: запись до {0} токенов/с
+report.step_means|The average time of one Yak step. Less is better.|Среднее время одного шага Яка. Чем меньше, тем лучше.
+report.was_wrong|What held the engine back as installed|Что мешало движку сразу после установки
+report.still_wrong|What still holds it back|Что мешает и сейчас
+report.used|Writing reaches {0}% of the estimated limit of this computer|Скорость записи — {0}% от расчётного предела этого компьютера
+report.at_limit|More searching will hardly help. A smaller model or a more compressed version of this one would be faster.|Дальнейший поиск почти не поможет. Быстрее будет меньшая модель или более сжатая версия этой.
+report.reading|Most of a step ({0}%) is reading the screen. That is where time can still be saved.|Большая часть шага ({0}%) — чтение экрана. Именно здесь ещё можно сэкономить время.
+report.room|There may still be room for a faster setting or another engine.|Возможно, есть ещё более быстрая настройка или другой движок.
+report.details|Show details|Подробнее
+report.cached|Taken from memory instead of being read again: {0}% as installed, {1}% now.|Взято из памяти вместо повторного чтения: {0}% после установки, {1}% сейчас.
+report.noise|These measurements can tell differences from about {0}% upwards.|Эти измерения различают разницу примерно от {0}%.
+health.spill|The graphics card ran out of its own memory, and {0} GB went to the slower computer memory.|Видеокарте не хватило своей памяти, и {0} ГБ ушли в более медленную память компьютера.
+health.layers_off|Only {0} of {1} layers of the model were on the graphics cards, although there was room for all of them.|На видеокартах было только {0} из {1} слоёв модели, хотя места хватало для всех.
+health.layers_no_room|Only {0} of {1} layers of the model were on the graphics cards. The rest did not fit.|На видеокартах было только {0} из {1} слоёв модели. Остальные не поместились.
+health.part_off|{0}% of the model was in the slower computer memory.|{0}% модели находилось в более медленной памяти компьютера.
+health.kv_off|The text that the model keeps in mind was in the slower computer memory.|Текст, который модель держит в памяти, находился в более медленной памяти компьютера.
+health.cpu_only|The engine did not use a graphics card at all.|Движок совсем не использовал видеокарту.
+health.threads|{0} processor threads were used where {1} are better, so they were in each other's way.|Использовалось потоков процессора: {0}, а лучше {1} — они мешали друг другу.
+health.ram_slow|The computer memory runs at {0} instead of the {1} it is made for. The setting is in the computer's BIOS.|Память компьютера работает на {0} вместо {1}, на которые она рассчитана. Это меняется в BIOS компьютера.
+health.ram_single|The computer has only one memory module, so its memory works at about half speed. A second one would help.|В компьютере только один модуль памяти, поэтому она работает примерно вдвое медленнее. Поможет второй модуль.
+health.old_kernels|This version of the engine does not use everything that the processor can do.|Эта версия движка использует не все возможности процессора.
+health.ram_low|Only {0} GB of computer memory was left free.|Свободной памяти компьютера осталось только {0} ГБ.
+health.flash_off|The engine switched off its quicker way of reading for this model.|Для этой модели движок отключил быстрый способ чтения.
+health.cache_lost|After a short question in between, the engine read everything again from the beginning.|После короткого вопроса между шагами движок прочитал всё заново.
+health.cache_broken|In every step the engine read nearly everything again. Only {0}% came from memory.|На каждом шаге движок читал почти всё заново. Из памяти взято только {0}%.
 run.phase_step|Doing one Yak step after another|Выполняю шаги Яка один за другим
 run.config_stock|The engine as installed, before any tuning|Движок как после установки, без настройки
 run.phase_writing|Writing|Запись
@@ -3996,6 +4037,7 @@ layout.engine_lemonade|Lemonade|Lemonade
 layout.engine_localmaxxer|LocalMaxxer|LocalMaxxer
 layout.engine_mistral|mistral.rs|mistral.rs
 eng.title|Versions for this computer|Версии для этого компьютера
+eng.status_own|described by you|описан вами
 eng.status_official|Official|Официальная
 eng.status_community|Community build|Сборка сообщества
 eng.status_unofficial|Unofficial|Неофициальная

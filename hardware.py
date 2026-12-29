@@ -120,8 +120,8 @@ def system_info():
     script="""[Console]::OutputEncoding=[Text.Encoding]::UTF8
     $ErrorActionPreference='SilentlyContinue'
     $devices=Get-CimInstance Win32_PnPSignedDriver -Filter "DeviceClass='COMPUTEACCELERATOR' OR DeviceClass='DISPLAY'"
-    $memory=Get-CimInstance Win32_PhysicalMemory | Select-Object -First 1
-    @{devices=@($devices | Select-Object DeviceName,DeviceClass,Manufacturer,DriverVersion);speed=$memory.ConfiguredClockSpeed} | ConvertTo-Json -Compress -Depth 4"""
+    $memory=@(Get-CimInstance Win32_PhysicalMemory)
+    @{devices=@($devices | Select-Object DeviceName,DeviceClass,Manufacturer,DriverVersion);speed=$memory[0].ConfiguredClockSpeed;rated=$memory[0].Speed;sticks=$memory.Count} | ConvertTo-Json -Compress -Depth 4"""
     try:return json.loads(command(["powershell.exe","-NoProfile","-NonInteractive","-Command",script]))
     except ValueError:return {}
 
@@ -138,7 +138,7 @@ def probe(cache=False):
             if item:item["driver"]=driver
     cpu=processor()
     system=dict(build=sys.getwindowsversion().build,arch={"amd64":"x64","x86_64":"x64","aarch64":"arm64"}.get(arch.lower(),arch.lower()))
-    ram=dict(total_mb=memory.total>>20,free_mb=memory.available>>20,speed_mts=extra.get("speed"))
+    ram=dict(total_mb=memory.total>>20,free_mb=memory.available>>20,speed_mts=extra.get("speed"),rated_mts=extra.get("rated"),sticks=extra.get("sticks"))
     signature=hashlib.sha1(json.dumps([system,cpu,gpus,npus,ram["total_mb"],ram["speed_mts"]],sort_keys=True).encode()).hexdigest()
     info=engine.read(CACHE)
     if info.get("fingerprint")!=signature:

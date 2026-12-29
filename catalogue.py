@@ -139,6 +139,9 @@ def choices(info,about):
         build,backend=history.installed(kind)
         rows.append(dict(engine=kind or "base",slug=kind or "base",build=build,installed=True,managed=False,backend=backend,status="official",
                          licence=CATALOGUE[kind or "llama"]["licence"],reason="",recommended=kind in ("","llama"),devices=found[2] if found else [],declared=kind!="strata" or bool(engines.known_to_strata(about or {}))))
+    import custom
+    for kind,row in custom.rows().items(): # Engines that the person described.
+        rows.append(dict(engine=kind,slug=kind,build=custom.build(kind),installed=True,managed=False,backend=custom.backend(row),status="own",licence="",reason="",recommended=False,devices=[],declared=True))
     return rows
 
 def find(slug):

@@ -6,7 +6,7 @@ import catalogue,engine,engines,hardware,history,tuner
 
 def for_build(build,info,reference):
     rows=hardware.devices(info,build["devices"])
-    if build["engine"] in ("localmaxxer","foundry","openvino","tabby","vllm"):return {}
+    if engine.whole(build["engine"]):return {}
     if build["engine"]=="ollama":return {}
     if build["engine"]=="mistral" and build["backend"]=="cpu":return {}
     out={};remaining=list(rows)
@@ -41,8 +41,8 @@ def arms(about,info,reference,ways,builds,selected="",experimental=False,retry=F
         if build.get("status")=="unofficial":declared="not_declared"
         if declared!="declared" and not experimental:continue
         mapping=for_build(build,info,reference)
-        for requested in ([kind] if kind in ("ollama",)+("localmaxxer","foundry","openvino","tabby","vllm") else ways):
-            if requested in ("ollama",)+("localmaxxer","foundry","openvino","tabby","vllm") and requested!=kind:continue
+        for requested in ([kind] if kind=="ollama" or engine.whole(kind) else ways):
+            if (requested=="ollama" or engine.whole(requested)) and requested!=kind:continue
             device_ids=requested.split(":",1)[1].split("+") if ":" in requested else []
             if any(i not in mapping for i in device_ids):continue
             devices=[mapping[i] for i in device_ids]

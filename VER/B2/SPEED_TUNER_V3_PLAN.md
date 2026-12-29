@@ -42,7 +42,7 @@ The unit of speed is one Yak step:
 ## Stage 1. Baseline and workload
 
 - `bench.py` holds a workload in the shape of a Yak step: a stable beginning (instructions and tools), a short record of the steps done, the newest screen in place of the one before, and a decision in JSON as the answer. One cold step carries a unique mark at its front. Warm steps keep the beginning. Before the last one the model is asked something small with other rules, as Yak does, so that a cache that loses its place is seen.
-- A row stores `bench=3`, `cold`, `warm`, `cached` (share of the prompt taken from the cache), `cv` and the number of samples. The step is the mean over one task of a cold step and four warm ones. Writing is normalised to one answer length.
+- A row stores `bench=4`, `cold`, `warm`, `cached` (share of the prompt taken from the cache), `cv` and the number of samples. The step is the mean over one task of a cold step and four warm ones. Writing is normalised to one answer length.
 - Rows from older tests stay seen and are not measured again. The leader of a way is measured once with the new test before it is compared with anything new.
 - `stock=True` marks the engine as a person installs it: only the model, the context that Yak needs and what makes it reachable. One per engine build, measured before the ways of that engine, never counted as a try. A stock run that cannot start is a finding, not an error.
 - The former zero remains the first try of its way under the name "the engine's own placement".

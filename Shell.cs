@@ -280,7 +280,7 @@ sealed partial class Calibration {
 
     // ---- reading what the scripts tell ----
     static string Short(string model){var s=(model ?? "").Split('/').Last();return s.EndsWith(".gguf",StringComparison.OrdinalIgnoreCase)?s.Substring(s.LastIndexOf(':')+1,s.Length-s.LastIndexOf(':')-6):s;}
-    static string Engine(string kind){return L("layout.engine_"+(String.IsNullOrEmpty(kind)?"base":kind));}
+    static string Engine(string kind){return Configs.Named(L,"layout.engine_"+(String.IsNullOrEmpty(kind)?"base":kind),kind);}
     static string Seconds(double s){return String.Format(L("unit.seconds"),s.ToString("0.#",CultureInfo.CurrentCulture));}
     static string Money(double dollars){return "$"+dollars.ToString(dollars!=0 && dollars<.1?"0.0000":"0.00",CultureInfo.InvariantCulture);}
     static string Count(double n){return n.ToString("N0",CultureInfo.InvariantCulture);}

@@ -14,14 +14,19 @@ static class Configs {
     // The way a configuration divides the model (models.py tuner.way), in words from the way.* keys.
     internal static string WayName(Func<string,string> say,string way,Func<string,string> card){
         if(String.IsNullOrEmpty(way))return "";int at=way.IndexOf(':');string kind=at<0?way:way.Substring(0,at);
-        if(kind=="localmaxxer" || kind=="foundry" || kind=="openvino" || kind=="tabby" || kind=="vllm")return say("way.localmaxxer");
+        if(at<0 && kind!="stock" && kind!="ollama" && kind!="cpu")return say("way.localmaxxer"); // An engine that places the model by itself.
         if(kind=="stock")return say("way.stock");if(kind=="ollama")return say("layout.engine_ollama");if(kind=="cpu")return say("way.cpu");
         var names=String.Join(" + ",way.Substring(at+1).Split('+').Select(i=>i=="auto"?say("say.automatic"):card(i)));
         return String.Format(say("way."+kind),names);
     }
-    internal static string Motor(Func<string,string> say,Row layout){var kind=Value(layout,"engine");return say(kind==""?"configs.engine_base":"layout.engine_"+kind);}
+    static readonly string[] placed={"","base","llama","ik","lemonade","kobold","mistral","ollama","lmstudio","strata"};
+    // True for an engine that places the model by itself, also one that the person described.
+    internal static bool Whole(string kind){return !placed.Contains(kind);}
+    // The name of an engine. One that the person described keeps the name from the description.
+    internal static string Named(Func<string,string> say,string key,string kind){string text=say(key);return text.StartsWith("[")?kind:text;}
+    internal static string Motor(Func<string,string> say,Row layout){var kind=Value(layout,"engine");return Named(say,kind==""?"configs.engine_base":"layout.engine_"+kind,kind);}
     internal static string Place(Func<string,string> say,Row layout,Row result,Func<string,string> card){
-        if(new[]{"localmaxxer","foundry","openvino","tabby","vllm"}.Contains(Value(layout,"engine")))return say("way.localmaxxer");
+        if(Whole(Value(layout,"engine")))return say("way.localmaxxer");
         if(Value(layout,"stock")=="True")return say("way.stock");
         if(Value(layout,"engine")=="ollama")return say("configs.ollama");
         var cards=Texts(layout,"cards").Select(card).ToList();var split=Texts(layout,"split").Select(x=>Double.Parse(x,CultureInfo.InvariantCulture)).ToList();double all=split.Sum();

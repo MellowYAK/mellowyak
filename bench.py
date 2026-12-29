@@ -5,9 +5,10 @@ A real task sends the same rules and tools at every step, then a short record of
 A cold step reads everything. A warm step should read only what is new. The time of a step is the mean over one task: one cold step and four warm ones."""
 import json,random,statistics,time
 
-VERSION=3
+VERSION=4
 STEPS=5          # steps of one task: the first is cold, the others are warm
 WROTE=64         # every answer is counted as this many tokens, so that a longer sentence does not look like a slower engine
+THOUGHT=192      # the same for a model that always thinks before it answers
 STABLE=9000      # about how many tokens stay the same, and how many are new in each step
 FRESH=2500
 WARM=3
@@ -38,12 +39,12 @@ def parsed(text):
 def step_of(cold,warm):return (cold+(STEPS-1)*warm)/STEPS
 def expected(row):
     """The time of a step for a row that an earlier test measured, from its own reading and writing speed. Only an estimate, so that old and new rows share one scale."""
-    read=max(.1,row.get("reading") or 0);write=WROTE/max(.1,row.get("writing") or 0)
+    read=max(.1,row.get("reading") or 0);write=(row.get("wrote") or WROTE)/max(.1,row.get("writing") or 0)
     warm=(FRESH*max(1,row.get("again") or 1) if row.get("kept",True) else STABLE+FRESH)/read
     return round(step_of((STABLE+FRESH)/read+write,warm+write)+(row.get("look") or 0),2)
-def scaled(row):
+def scaled(row,wrote=None):
     if row.get("bench")==VERSION or not row.get("ok") or not row.get("reading") or not row.get("writing"):return row
-    row=dict(row,older=True);row["step"]=row["score"]=expected(row);return row
+    row=dict(row,older=True,wrote=wrote or WROTE,quality=row.get("quality") or None);row["step"]=row["score"]=expected(row);return row
 
 def one(answer,talk,system,number,done,size):
     """One request. Returns what it took: seconds to the first token, reading and writing speed, the share of the prompt that came from the cache."""
@@ -52,7 +53,7 @@ def one(answer,talk,system,number,done,size):
     first=t.get("first_token_s") or (fresh/read if read else whole);kept=t.get("cache_n")
     if kept is None:kept=((reply.get("usage") or {}).get("prompt_tokens_details") or {}).get("cached_tokens")
     done.append(f"pressed {wanted['name']}")
-    return dict(first=first,native=bool(t.get("first_token_s")),reading=read,fresh=fresh,writing=speed,wrote=wrote,kept=kept,seconds=first+(WROTE/speed if speed else max(0,whole-first)),right=str(parsed(reply["choices"][0]["message"]["content"]).get("ref",""))==wanted["ref"])
+    return dict(first=first,native=bool(t.get("first_token_s")),reading=read,fresh=fresh,writing=speed,wrote=wrote,kept=kept,whole=whole,right=str(parsed(reply["choices"][0]["message"]["content"]).get("ref",""))==wanted["ref"])
 
 def measure(talk,answer,sees,stop,phase,look=None,pruned=None,short=False,warm=WARM,hot=lambda:None):
     """answer(talk,messages,form) gives one timed reply. pruned(row) says after the cold step whether the rest is worth the time."""
@@ -63,7 +64,7 @@ def measure(talk,answer,sees,stop,phase,look=None,pruned=None,short=False,warm=W
     if stop():return None
     phase("reading",request=1);cold=one(answer,talk,system,1,done,size);hot()
     if pruned and pruned(dict(prompt_per_second=cold["reading"],predicted_per_second=cold["writing"])):return dict(ok=False,why="slow",right=0,step=9999,reading=round(cold["reading"],1),writing=0,look=0,bench=VERSION)
-    if cold["seconds"]>150:warm=1 # A very slow way is known well enough after one more step.
+    if cold["whole"]>150:warm=1 # A very slow way is known well enough after one more step.
     for n in range(warm):
         if stop():return None
         if n and n==warm-1:
@@ -75,8 +76,10 @@ def measure(talk,answer,sees,stop,phase,look=None,pruned=None,short=False,warm=W
     for r in rows:
         # An engine that does not tell what it kept shows it by the time to its first word.
         r["share"]=min(1,(r["kept"] or 0)/max(1,(r["kept"] or 0)+r["fresh"])) if r["kept"] is not None else max(0,1-r["first"]/max(.001,cold["first"]))
-    everything=[cold,*rows];times=[r["seconds"] for r in rows];plain=times[:-1] if len(times)>2 else times
-    out=dict(ok=True,why="",bench=VERSION,right=2 if all(r["right"] for r in everything) else 1 if sum(r["right"] for r in everything)*2>=len(everything) else 0)
+    everything=[cold,*rows];wrote=THOUGHT if statistics.median(r["wrote"] for r in everything)>110 else WROTE
+    for r in everything:r["seconds"]=r["first"]+(wrote/r["writing"] if r["writing"] else max(0,r["whole"]-r["first"]))
+    times=[r["seconds"] for r in rows];plain=times[:-1] if len(times)>2 else times
+    out=dict(ok=True,why="",bench=VERSION,wrote=wrote,right=2 if all(r["right"] for r in everything) else 1 if sum(r["right"] for r in everything)*2>=len(everything) else 0)
     out["reading"]=round(cold["reading"] or whole/max(.001,cold["first"]),1)
     spent=sum(r["wrote"]/r["writing"] for r in everything if r["writing"]);out["writing"]=round(sum(r["wrote"] for r in everything if r["writing"])/spent,1) if spent else 0
     out.update(cold=round(cold["seconds"],2),warm=round(statistics.mean(times),2),cached=round(statistics.mean(r["share"] for r in rows),2),lost=len(rows)>2 and rows[-1]["share"]<.5*max(r["share"] for r in rows[:-1]),kept=rows[0]["share"]>.3,first_word=round(statistics.median(r["first"] for r in rows),3),estimated=not all(r["native"] for r in rows),look=0)

@@ -2,7 +2,7 @@
 """Provider-specific server lifetimes and settings."""
 import os,shutil,json,urllib.request
 from pathlib import Path
-import engine,engines,probe
+import custom,engine,engines,probe
 
 def ollama():
     known=engine.read(engine.SERVICE)
@@ -84,10 +84,12 @@ class OwnFormat:
 
 def start(about,layout,limit,stop,record):
     kind=layout["engine"]
+    if custom.known(kind):return custom.Described(about,layout,limit,stop,record)
     cls={"mistral":Mistral,"localmaxxer":External,"foundry":OwnFormat,"openvino":OwnFormat,"tabby":OwnFormat,"vllm":OwnFormat}.get(kind) or engines.SERVERS[kind]
     return cls(about,layout,limit,stop,record)
 
 def settings(kind,seed,flags=None):
+    if custom.known(kind):return custom.settings(kind)
     if kind=="ollama":
         return {"C":{"batch":[128,256,512,1024,2048],"threads":list(range(1,(os.cpu_count() or 1)+1)),"num_gpu":[0,8,16,32,999]},
                 "M":{"flash":["1","0"],"pack":["f16","q8_0","q4_0"],"spread":["1","0"],**({"library":libraries()} if libraries() else {})}}
