@@ -6762,6 +6762,10 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.746 Studio tuner v2 — The number is new tries
+2026-12-29. From 0.1.0-alpha.745. Files: planner.py, Wizard.cs, languages.txt.
+Owner rule: the number a person enters is how many NEW tries each ticked way gets now; stored tries stay and are never repeated, so Start never shows 0 new tries. Field renamed to New tries for each way; the summary line now reads N new tries · M stored before are kept · T in all afterwards. Physical check of alpha.745 through Yak brain mode passed: between tries of one way the run page showed Same cards: a short cool-down before the next try 9 s / 12 s.
+
 ### Alpha.745 Studio tuner v2 — Short cool-down on the same way
 2026-12-29. From 0.1.0-alpha.744. Files: models.py, languages.txt.
 Owner rule: the next try on the same way and the same cards only changes settings, so Yak waits a short 12 s cool-down (run.phase_cooling). When the next try uses another way or other cards, Yak unloads, waits until memory and cards are free, then rests 30 s (run.phase_settling, reworded to say other cards are next). Owner check: start an equal search with two ways; between tries of one way the run page shows the 12 s cool-down, and only at the change of way the unloading and the 30 s rest.

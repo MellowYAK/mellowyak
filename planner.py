@@ -65,7 +65,8 @@ def schedule(groups,unit,budget):
     counts=Counter(g["engine"] for g in groups)
     for g in groups:
         divisor=1 if unit=="way" else counts[g["engine"]] if unit=="engine" else len(groups)
-        g["tries_planned"]=math.ceil(budget/divisor)
+        # The number the person gives is how many NEW tries to run; stored tries are kept and never count against it.
+        g["tries_planned"]=g["tries_done"]+math.ceil(budget/divisor)
     return sum(max(0,g["tries_planned"]-g["tries_done"]) for g in groups)
 
 def ordered(groups,turn,adaptive,continuing,leader,rank):

@@ -461,7 +461,7 @@ sealed partial class Calibration {
         foreach(var arm in arms){
             int divisor=budgetUnit=="per_way"?1:budgetUnit=="total"?arms.Count:arms.Count(x=>Value(x,"engine")==Value(arm,"engine"));
             long target=(long)Math.Ceiling((double)perWay/divisor);
-            sum+=target;done+=Math.Min(target,(long)Number(arm,"tries_done"));
+            long had=(long)Number(arm,"tries_done");sum+=had+target;done+=had;
         }
         fresh=(int)Math.Min(Int32.MaxValue-2,sum-done);
         return String.Format(L("arm.counts"),arms.Count,sum,done,sum-done);

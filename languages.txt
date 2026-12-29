@@ -3959,7 +3959,7 @@ budget.total|In total|Всего
 budget.until|Until a time|До указанного времени
 budget.forever|Until I stop it|Пока я не остановлю
 budget.time|Stop at (HH:MM)|Остановить в (ЧЧ:ММ)
-budget.number|Number of tries|Число попыток
+budget.number|New tries for each way|Новых попыток на каждый способ
 budget.summary|{0} groups × {1} tries = {2} tries|Групп: {0} × попыток: {1} = {2}
 budget.counts_done|Already measured: {0}. New tries: {1}.|Уже измерено: {0}. Новых попыток: {1}.
 budget.rounds|Yak goes through the groups in order, 10 tries at a time. Each result is saved.|Yak проверяет группы по очереди, по 10 попыток. Каждый результат сохраняется.
@@ -4052,7 +4052,7 @@ arm.no_room|The model did not fit.|Модель не поместилась.
 arm.exhausted|All nearby settings were tried.|Проверены все близкие варианты.
 arm.try_again|Try other settings on incompatible engines|Проверить другие настройки несовместимых движков
 arm.selection|Which engines should Yak compare?|Какие движки сравнить?
-arm.counts|{0} groups · {1} tries planned · {2} already counted · {3} new|Групп: {0} · попыток: {1} · уже учтено: {2} · новых: {3}
+arm.counts|{0} groups · {3} new tries · {2} stored before are kept · {1} in all afterwards|Групп: {0} · новых попыток: {3} · сохранённые {2} остаются · всего после: {1}
 arm.none|Select an engine and a way it can use.|Выберите движок и доступный ему способ.
 arm.install|Add another version|Добавить другую версию
 mode.combined|Divide the total equally|Разделить общее число поровну
