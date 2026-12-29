@@ -7,11 +7,8 @@ import hashlib,json,os,re,shutil,subprocess,time,urllib.error,urllib.request,zip
 from pathlib import Path
 import engine
 STATE=engine.ENGINES;OWN=engine.HOME/"lmstudio-started";MARK="yak-engine.txt";SPARE_MB=12000
-KNOWN=dict(
-    llama=dict(source="github.com/ggml-org/llama.cpp",licence="MIT",about_mb=790),
-    kobold=dict(source="github.com/LostRuins/koboldcpp",licence="AGPL-3.0",about_mb=700),
-    lmstudio=dict(source="lmstudio.ai",licence="lmstudio.ai/app-terms",about_mb=1230),
-    strata=dict(source="github.com/Niko1221/Strata",licence="MIT",about_mb=1500))
+import catalogue
+KNOWN=catalogue.KNOWN
 class Refused(Exception):pass
 
 # ---- what the makers offer ----
@@ -22,9 +19,11 @@ def cards():
     try:text=subprocess.run(["nvidia-smi","--query-gpu=compute_cap,driver_version","--format=csv,noheader"],capture_output=True,text=True,timeout=20,stdin=subprocess.DEVNULL,creationflags=engine.QUIET).stdout
     except (OSError,subprocess.SubprocessError):return []
     return [(float(a),float(b)) for a,b in re.findall(r"^\s*([\d.]+),\s*(\d+(?:\.\d+)?)",text,re.M)]
+_releases={}
 def released(repo,wanted):
     """The newest release that has every wanted file. One that is still being put together is passed over."""
-    for row in json.loads(page(f"https://api.github.com/repos/{repo}/releases?per_page=15")):
+    if repo not in _releases:_releases[repo]=json.loads(page(f"https://api.github.com/repos/{repo}/releases?per_page=15",16000000))
+    for row in _releases[repo]:
         if row.get("draft"):continue
         found=[next((a for a in row.get("assets") or [] if re.fullmatch(w,a["name"]) and str(a.get("digest") or "").startswith("sha256:")),None) for w in wanted]
         if all(found):return row["tag_name"],[dict(name=a["name"],url=a["browser_download_url"],size=a["size"],digest=a["digest"]) for a in found]

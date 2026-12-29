@@ -554,6 +554,65 @@ sealed partial class Calibration {
     void SetEngine(string name,string way,Action then){
         string wrong="stopped";Run(new Job {Kind="engine",Title=String.Format(L("run.engine"),Engine(way))},"models.py","--engine \""+name+"\" --name "+way,delegate(Data r){if(Value(r,"event")=="engine_end")wrong=Yes(r,"saved")?"":Value(r,"wrong");},delegate {if(wrong!=""){note=Why(wrong);Refresh();}else then();});
     }
+    List<Data> builds=new List<Data>();
+    string buildsFor="",repository="";
+    bool loadingBuilds;
+    void ReadBuilds(bool refresh=false){
+        if(loadingBuilds || job!=null)return;
+        loadingBuilds=true;string target=model;
+        string source=Regex.IsMatch(repository,@"^[\w.-]+/[\w.-]+$")?" --repository "+repository:"";
+        Ask("models.py","--engines \""+model+"\""+(refresh?" --refresh-builds"+source:""),false,delegate(Data data){
+            if(Value(data,"event")=="engines" && target==model){builds=Rows(data,"builds");buildsFor=target;}
+        },delegate {loadingBuilds=false;});
+    }
+    string BuildName(Data row){
+        return Joined(" · ",Engine(Value(row,"engine")),Value(row,"asset")==""?Value(row,"backend"):Value(row,"asset"),Value(row,"version"));
+    }
+    string BuildInfo(Data row){
+        string why=Value(row,"reason"),latest=Value(row,"latest");
+        return Joined(" · ",L("eng.status_"+Value(row,"status")),Yes(row,"installed")?L("eng.installed"):"",
+            why!=""?String.Format(L("eng.not_here"),L("eng.not_here_reason_"+why)):Yes(row,"unavailable")?L("layout.engine_no_offer"):!Yes(row,"installed") && !Yes(row,"downloadable")?L("eng.local"):"",
+            Number(row,"mb")>0?String.Format(L("eng.size_licence"),Value(row,"mb"),Value(row,"licence")):Value(row,"licence"),
+            latest!="" && Yes(row,"installed") && latest!=Value(row,"version")?String.Format(L("eng.newer_found"),latest):"",
+            String.Join(" + ",Rows(row,"devices").Select(d=>Value(d,"name"))),Value(row,"error")==""?"":String.Format(L("eng.failure"),Value(row,"error")));
+    }
+    void GetBuild(Data row,Action next=null){
+        string kind=Value(row,"engine"),slug=Value(row,"slug"),repo="";
+        if(kind=="ik" || kind=="mistral" || kind=="lemonade"){
+            if(!Regex.IsMatch(repository,@"^[\w.-]+/[\w.-]+$")){Say(L("eng.repo_needed"));return;}
+            repo=" --repository "+repository;
+        }
+        string target=model;Data offer=null;
+        Ask("models.py","--build-offer "+slug+repo,true,delegate(Data data){if(Value(data,"event")=="build_offer")offer=data;},delegate {
+            if(!Yes(offer,"ok")){note=L("layout.engine_no_offer");return;}
+            string details=String.Format(L("eng.size_licence"),Value(offer,"mb"),Value(offer,"licence"));
+            if(!Sure(String.Format(L("eng.confirm"),Value(offer,"build"),Value(offer,"source"),details,L("eng.status_"+Value(offer,"status"))),L("eng.download")))return;
+            Data result=null;
+            Run(new Job {Kind="get",Title=L("run.download"),Fetching=Engine(kind)},"models.py","--build-get "+slug+repo+" --token "+Value(offer,"token")+" --name \""+target+"\"",delegate(Data data){if(Value(data,"event")=="build_got")result=data;},delegate {
+                buildsFor="";note=Yes(result,"ok")?L("say.engine_got"):L("layout.engine_bad_"+(Value(result,"why")==""?"failed":Value(result,"why")));
+                ReadBuilds();if(Yes(result,"ok") && next!=null)next();
+            });
+        });
+    }
+    void BuildCatalogue(){
+        Put(Under(L("eng.title")));
+        var repo=Edit(repository,false,L("eng.repo"));AutomationProperties.SetName(repo,L("eng.repo"));repo.TextChanged+=delegate {repository=repo.Text.Trim();};
+        Put(Labelled(L("eng.repo"),repo));
+        Put(Buttons(B(L("eng.list"),delegate {ReadBuilds();}),B(L("eng.check_newer"),delegate {ReadBuilds(true);},"Plain")));
+        if(loadingBuilds)Put(T(L("task.wait")));
+        if(buildsFor!=model)return;
+        var list=new List<FrameworkElement>();
+        foreach(var item in builds.OrderByDescending(r=>Yes(r,"installed")).ThenByDescending(r=>Yes(r,"recommended"))){
+            var row=item;string name=BuildName(row),id=Value(row,"build");
+            Button get=null,drop=null;
+            if(Yes(row,"downloadable") && (!Yes(row,"installed") || Value(row,"latest")!="" && Value(row,"latest")!=Value(row,"version")))get=B(L("eng.download"),delegate {GetBuild(row);},"Plain",null,L("eng.download")+" "+name);
+            if(Yes(row,"managed"))drop=B(L("btn.drop_engine"),delegate {
+                if(Sure(String.Format(L("layout.engine_drop_ask"),name),L("btn.drop_engine")))Ask("models.py","--build-remove \""+id+"\"",true,delegate(Data d){if(!Yes(d,"ok"))note=L("layout.engine_bad_failed");},delegate {buildsFor="";ReadBuilds();});
+            },"Plain",null,L("btn.drop_engine")+" "+name);
+            list.Add(Entry(name,BuildInfo(row),Yes(row,"recommended")?L("advice.recommended"):"",get,drop,B(L("eng.read"),delegate {MessageBox.Show(window,L("readme."+Value(row,"engine")),name);},"Plain",null,L("eng.read")+" "+name)));
+        }
+        if(list.Count>0)Put(Group(list));
+    }
     void EnginesPage(){
         Top(L("page.engines"),String.Format(L("page.engines_help"),Short(model)));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
         var kept=Part(Part(Own,"layout"),"profiles") ?? new Data();string now=ChosenWay(Own);var rows=new List<FrameworkElement>();var entries=new List<string[]>();
@@ -571,7 +630,7 @@ sealed partial class Calibration {
             string kind=name;bool here=there(kind);var m=motors.FirstOrDefault(x=>Value(x,"name")==kind);
             rows.Add(Entry(Motor(kind),L("layout.about_"+(kind==""?"base":kind))+(here?"":" "+String.Format(L("layout.engine_size"),Value(m,"about_mb"))),"",here?B(L("btn.use"),delegate {SetEngine(model,kind==""?"base":kind,delegate {speed=null;note=L("layout.engine_set");Refresh();});},"Plain",null,L("btn.use")+" "+Engine(kind)):B(L("layout.engine_get"),delegate {GetEngine(kind);},"Plain",null,L("layout.engine_get")+" "+Engine(kind)),here && kind!=""?B(L("layout.row_more"),delegate {moreFor=moreFor=="?"+kind?"":"?"+kind;Draw();},"Plain",null,L("layout.row_more")+" "+Engine(kind)):null));
         }
-        Put(Group(rows));
+        Put(Group(rows));BuildCatalogue();
         var open=entries.FirstOrDefault(e=>e[0]==moreFor);string engineOfMore=open!=null?open[1]:moreFor.StartsWith("?")?moreFor.Substring(1):"";
         if(open!=null || engineOfMore!=""){
             Put(Under(String.Format(L("say.more_for"),Motor(engineOfMore))));Button drop=null;

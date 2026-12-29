@@ -1132,12 +1132,50 @@ def main():
     duration.add_argument("--forever",action="store_true")
     duration.add_argument("--until",type=lambda value:time.strptime(value,"%H:%M"))
     ap.add_argument("--hardware",action="store_true")
+    ap.add_argument("--engines")
+    ap.add_argument("--space")
+    ap.add_argument("--build-offer")
+    ap.add_argument("--build-get")
+    ap.add_argument("--build-remove")
+    ap.add_argument("--repository",default="")
+    ap.add_argument("--token",default="")
+    ap.add_argument("--refresh-builds",action="store_true")
     a=ap.parse_args()
     if a.hardware:return say(**devices.probe())
+    import catalogue,probe
+    if a.space:
+        try:result=probe.inspect(a.space)
+        except (OSError,ValueError,subprocess.SubprocessError):result=None
+        return say(event="space",**(result or dict(build=a.space,settings=[],error="missing")))
+    if a.engines and not a.speed:
+        info=devices.probe()
+        rows=catalogue.choices(info,history.facts(a.engines))
+        if a.refresh_builds:
+            lock=alone()
+            if not lock:return say(event="busy")
+            for row in rows:
+                if not row.get("downloadable") or row.get("reason"):continue
+                try:
+                    offer=catalogue.offer(row["slug"],a.repository,info)
+                    row.update(latest=offer["version"],mb=offer["mb"])
+                except (engines.Refused,OSError,ValueError,KeyError):row["unavailable"]=True
+        return say(event="engines",builds=rows)
     def listen():
         for line in sys.stdin:
             if line.strip()=="stop":stopping.set();return
     threading.Thread(target=listen,daemon=True).start()
+    if a.build_offer or a.build_get or a.build_remove:
+        try:
+            if a.build_offer:
+                offer=catalogue.offer(a.build_offer,a.repository)
+                return say(event="build_offer",ok=True,**{k:v for k,v in offer.items() if k!="files"})
+            lock=alone()
+            if not lock:return say(event="busy")
+            if a.build_remove:return say(event="build_removed",ok=catalogue.remove(a.build_remove))
+            entry=catalogue.install(a.build_get,a.repository,a.token,a.name,say,stopping.is_set)
+            return say(event="build_got",ok=True,build=entry["build"],error=entry.get("error",""))
+        except (engines.Refused,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:
+            return say(event="build_offer" if a.build_offer else "build_got",ok=False,why=str(exc) if isinstance(exc,engines.Refused) else "failed")
     if a.search is not None:return search(a.search)
     if a.hub:return hub(a.hub)
     if a.hub_get:return hub_get(a.hub_get,a.folder)

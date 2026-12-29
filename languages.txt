@@ -3985,3 +3985,61 @@ hw.npu|Neural processor: {0}|Нейропроцессор: {0}
 hw.none|No graphics card detected|Видеокарта не обнаружена
 advice.shares_memory|The integrated graphics processor shares memory with the computer. The processor alone may be quicker.|Встроенная графика использует память компьютера. Один процессор может оказаться быстрее.
 advice.cpu_only_hint|Writing speed depends on memory speed. Using fewer processor threads can be faster.|Скорость записи зависит от скорости памяти. Иногда меньшее число потоков ускоряет работу.
+layout.engine_ik|ik_llama.cpp|ik_llama.cpp
+layout.engine_lemonade|Lemonade|Lemonade
+layout.engine_localmaxxer|LocalMaxxer|LocalMaxxer
+layout.engine_mistral|mistral.rs|mistral.rs
+eng.title|Versions for this computer|Версии для этого компьютера
+eng.status_official|Official|Официальная
+eng.status_community|Community build|Сборка сообщества
+eng.status_unofficial|Unofficial|Неофициальная
+eng.installed|Installed|Установлено
+eng.download|Review download|Проверить перед загрузкой
+eng.size_licence|{0} MB · Licence: {1}|{0} МБ · Лицензия: {1}
+eng.not_here|Not available here: {0}|Недоступно здесь: {0}
+eng.not_here_reason_needs_nvidia|Needs a compatible NVIDIA device and driver.|Нужны совместимые устройство NVIDIA и драйвер.
+eng.not_here_reason_cc_too_old|The graphics card lacks features required by this version.|Видеокарта не поддерживает функции этой версии.
+eng.not_here_reason_cc_too_new_for_build|Use a newer version for this graphics card.|Для этой видеокарты нужна более новая версия.
+eng.not_here_reason_needs_avx2|Needs a processor with AVX2.|Нужен процессор с AVX2.
+eng.not_here_reason_needs_avx|Needs a processor with AVX.|Нужен процессор с AVX.
+eng.not_here_reason_needs_avx512f|Needs AVX-512.|Требуется AVX-512.
+eng.not_here_reason_needs_avx512_vnni|Needs AVX-512 VNNI.|Требуется AVX-512 VNNI.
+eng.not_here_reason_needs_vulkan13|Needs Vulkan 1.3.|Требуется Vulkan 1.3.
+eng.not_here_reason_needs_amd|Needs AMD graphics.|Нужна графика AMD.
+eng.not_here_reason_needs_intel|Needs compatible Intel hardware.|Нужно совместимое оборудование Intel.
+eng.not_here_reason_needs_qualcomm|Needs Qualcomm graphics.|Нужна графика Qualcomm.
+eng.not_here_reason_needs_gpu|Needs a graphics device.|Нужно графическое устройство.
+eng.not_here_reason_needs_driver|Needs a newer graphics driver.|Нужен более новый видеодрайвер.
+eng.not_here_reason_needs_arm64|For Windows on Arm only.|Только для Windows на Arm.
+eng.not_here_reason_needs_x64|For 64-bit x86 Windows only.|Только для Windows x64.
+eng.not_here_reason_needs_npu|Needs a neural processor.|Нужен нейропроцессор.
+eng.not_here_reason_does_not_load|This build did not load the model on this computer.|Эта сборка не загрузила модель на этом компьютере.
+eng.check_newer|Check for newer engines|Проверить обновления движков
+eng.newer_found|New version: {0}|Новая версия: {0}
+eng.local|Requires a separate installation|Требуется отдельная установка
+eng.repo|Trusted GitHub repository (owner/project) for community releases|Доверенный репозиторий GitHub (владелец/проект) для сборок сообщества
+eng.repo_needed|Enter the repository of a release you trust first.|Сначала укажите доверенный репозиторий выпуска.
+eng.confirm|Download {0} from {1}?\n{2} · {3}\nYak will verify the checksum, unpack the files and check that the engine can load this model.|Загрузить {0} из {1}?\n{2} · {3}\nYak проверит контрольную сумму, распакует файлы и проверит загрузку модели.
+eng.read|About this engine|Об этом движке
+eng.failure|Engine message: {0}|Сообщение движка: {0}
+eng.list|Show available builds|Показать доступные сборки
+readme.llama|Runs GGUF files locally. Choose a CPU or graphics version. Different versions can stay installed together.|Запускает файлы GGUF локально. Можно одновременно установить версии для процессора и видеокарт.
+readme.base|The local server installed with Ollama.|Локальный сервер, установленный вместе с Ollama.
+readme.ik|A community build with additional options for splitting work between processors and cards. Check the publisher before downloading.|Сборка сообщества с дополнительными настройками распределения работы. Проверьте издателя перед загрузкой.
+readme.kobold|A separate GGUF engine. The no-CUDA version also works on the processor. Old PC is for older hardware.|Отдельный движок GGUF. Версия без CUDA работает и на процессоре. Old PC предназначена для старого оборудования.
+readme.ollama|Uses models in the local Ollama library.|Использует модели из локальной библиотеки Ollama.
+readme.lmstudio|Uses the installed LM Studio application and its selected runtime. Its own terms apply.|Использует установленную программу LM Studio и выбранную в ней среду. Действуют её условия использования.
+readme.strata|Prepares a copy for supported models and manages its own graphics components.|Готовит копию поддерживаемой модели и управляет собственными графическими компонентами.
+readme.localmaxxer|Experimental. Requires the unofficial local API and an access key. The standard application has no server.|Экспериментально. Нужен неофициальный локальный API и ключ доступа. В стандартной программе нет сервера.
+readme.mistral|Runs compatible GGUF models with a separate local server. Check the publisher before installing.|Запускает совместимые модели GGUF через отдельный локальный сервер. Проверьте издателя перед установкой.
+readme.lemonade|Alternative builds for AMD graphics. Only compatible local GGUF engines are used here.|Альтернативные сборки для графики AMD. Здесь используются только совместимые локальные движки GGUF.
+eng.note_llama|Runs GGUF files locally. Choose a CPU or graphics version. Different versions can stay installed together.|Запускает файлы GGUF локально. Можно одновременно установить версии для процессора и видеокарт.
+eng.note_base|The local server installed with Ollama.|Локальный сервер, установленный вместе с Ollama.
+eng.note_ik|A community build with additional options for splitting work between processors and cards. Check the publisher before downloading.|Сборка сообщества с дополнительными настройками распределения работы. Проверьте издателя перед загрузкой.
+eng.note_kobold|A separate GGUF engine. The no-CUDA version also works on the processor. Old PC is for older hardware.|Отдельный движок GGUF. Версия без CUDA работает и на процессоре. Old PC предназначена для старого оборудования.
+eng.note_ollama|Uses models in the local Ollama library.|Использует модели из локальной библиотеки Ollama.
+eng.note_lmstudio|Uses the installed LM Studio application and its selected runtime. Its own terms apply.|Использует установленную программу LM Studio и выбранную в ней среду. Действуют её условия использования.
+eng.note_strata|Prepares a copy for supported models and manages its own graphics components.|Готовит копию поддерживаемой модели и управляет собственными графическими компонентами.
+eng.note_localmaxxer|Experimental. Requires the unofficial local API and an access key. The standard application has no server.|Экспериментально. Нужен неофициальный локальный API и ключ доступа. В стандартной программе нет сервера.
+eng.note_mistral|Runs compatible GGUF models with a separate local server. Check the publisher before installing.|Запускает совместимые модели GGUF через отдельный локальный сервер. Проверьте издателя перед установкой.
+eng.note_lemonade|Alternative builds for AMD graphics. Only compatible local GGUF engines are used here.|Альтернативные сборки для графики AMD. Здесь используются только совместимые локальные движки GGUF.

@@ -261,14 +261,14 @@ def quiet_template(file):
     return str(path)
 
 # A layout holds only these names. Everything else is refused, so a damaged file cannot start anything else.
-def arguments(about,layout,port):
+def raw_arguments(about,layout,port):
     cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:max(low,min(high,int(layout.get(key,standard))))
     out=["-m",about["file"],"--alias",about["model"],"--host","127.0.0.1","--port",str(port),"-np","1","-fit","off","--no-webui","--jinja","--cache-ram","1024",
         "-c",str(number("context",2048,262144,16384)),"-ngl",str(number("layers",0,999,999) if cards else 0),"-dev",",".join(cards) or "none","-b",str(max(2048,number("batch",32,8192,512))),"-ub",str(number("batch",32,8192,512)),
         "--reasoning","on" if layout.get("think") else "off"]
     if about.get("quiet") and not layout.get("think"):out+=["--chat-template-file",about["quiet"]]
     if layout.get("zero"):
-        out=out[:out.index("-fit")]+["--no-webui","--jinja","-c",str(number("context",2048,262144,16384)),"-dev",",".join(cards) or "none"]
+        out=out[:out.index("-fit")]+["--no-webui","--jinja","-c",str(512 if layout.get("probe") else number("context",2048,262144,16384)),"-dev",",".join(cards) or "none"]
         out+=["-sm","none","-ngl","999"] if layout.get("engine")=="ik" else ["-fit","on","-ngl","auto"]
         if about.get("quiet") and not layout.get("think"):out+=["--chat-template-file",about["quiet"]]
         if about.get("eyes"):out+=["-mm",about["eyes"]]
@@ -306,18 +306,35 @@ def arguments(about,layout,port):
                 if layout.get(key):out+=[flag,str(number(key,64,8192,1024))]
     return out
 
+def for_layout(layout):
+    if layout.get("build"):
+        import catalogue
+        return catalogue.program(layout["build"])
+    return program(layout.get("engine",""))
+
+def arguments(about,layout,port):
+    import probe
+    args=raw_arguments(about,layout,port)
+    found=for_layout(layout)
+    if not found:return args
+    flags=probe.flag_map(found)
+    if not flags:
+        if layout.get("build"):raise ValueError("Missing capabilities")
+        return args
+    return probe.supported(args,flags)
+
 def free_port():
     with socket.socket() as s:s.bind(("127.0.0.1",0));return s.getsockname()[1]
 def start(about,layout,limit=300,stop=lambda:False,record=False,on_wait=None):
     """The model in the engine that its layout names."""
     if on_wait:on_wait(0,"loading")
-    if layout.get("engine","") in ("","llama"):return Server(about,layout,limit,stop,record,on_wait)
+    if layout.get("engine","") in ("","llama","ik","lemonade"):return Server(about,layout,limit,stop,record,on_wait)
     import engines
     return engines.SERVERS[layout["engine"]](about,layout,limit,stop,record)
 class Server:
     """One running model. It ends together with the program that started it."""
     def command(self,record):
-        found=program(self.layout.get("engine","") or ("llama" if self.about.get("own") else ""))
+        found=for_layout(self.layout) if self.layout.get("build") else program(self.layout.get("engine","") or ("llama" if self.about.get("own") else ""))
         if not found:raise RuntimeError("no engine")
         return [str(found[0]),*arguments(self.about,self.layout,self.port),*(["-lv","4"] if record else [])],found[1]
     def up(self):return web(f"http://127.0.0.1:{self.port}/health",timeout=3).get("status")=="ok"
@@ -360,7 +377,7 @@ class Server:
             if re.search(r"n_ubatch\s+= \d+",text) and re.search(r"compute buffer size",text) or time.monotonic()>until:break
             time.sleep(.2)
         last=lambda form:(re.findall(form,text) or [None])[-1];rows=[];layout=self.layout;put=lambda key,want,seen,same=None:rows.append(dict(key=key,want=want,seen=seen,state="told" if seen is None else "yes" if (same(seen) if same else str(seen)==str(want)) else "no"))
-        try:own=psutil.Process(self.process.pid);wanted=os.path.normcase(str(program(layout.get("engine",""))[0]));found=[p for p in [own]+own.children(recursive=True) if os.path.normcase(p.exe())==wanted];put("engine",layout.get("engine","") or "base",(layout.get("engine","") or "base") if found else own.name())
+        try:own=psutil.Process(self.process.pid);wanted=os.path.normcase(str(for_layout(layout)[0]));found=[p for p in [own]+own.children(recursive=True) if os.path.normcase(p.exe())==wanted];put("engine",layout.get("engine","") or "base",(layout.get("engine","") or "base") if found else own.name())
         except (psutil.Error,OSError,TypeError):put("engine",layout.get("engine","") or "base",None)
         put("context",layout.get("context",16384),last(r"n_ctx\s+= (\d+)"),lambda v:int(v)>=layout.get("context",16384));put("batch",layout.get("batch",512),last(r"n_ubatch\s+= (\d+)"))
         lies=self.places();cards=layout.get("cards") or [];on=[k for k in lies if k!="memory"];helpers={layout.get("eyes"),layout.get("draft")} # Eyes and guesser may have a card of their own, as it was asked for.
