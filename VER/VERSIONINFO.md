@@ -6748,4 +6748,4 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 2026-12-29. From 0.1.0-alpha.740. Files: engine.py, models.py, Wizard.cs and languages.txt.
 Import the memory probe in the server job setup. Surface worker exceptions with the failing function and line. Show engine versions with optional build details, distinguish per-way results from the overall winner, explain estimated step time and report grouped legacy tries without changing history. Prior worker stderr was not captured. Diagnosis from launch code and empty engine output.
-Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: repeat equal mode with four new tries, verify loading and persisted results, plain names, grouped counts and whole-step timing.
+Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source e437ad8 pushed to main. No installation or speed search by the assistant. Owner check: repeat equal mode with four new tries, verify loading and persisted results, plain names, grouped counts and whole-step timing.
