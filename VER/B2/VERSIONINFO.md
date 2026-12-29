@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.782 The speed page ticks an engine by itself, and Start names what is missing
+2026-12-29. From alpha.781. On the speed page every engine could be unticked while the setups were ticked, so Start was grey and said "0 new tries". Now one engine is ticked when the page opens: the one of the setup in use, else a recommended one that can run a ticked setup. An engine that is no longer there is dropped from the choice. "Yak's recommendation" does the same when no ticked engine can run the setups; an engine the person ticked is kept. When something is missing, the line says which part (engine, setup, number of tries or time), and Start becomes "Choose an engine", "Choose a setup" or "Set how long to search" and leads to that section. The same button stands under the line.
+
 ### Alpha.781 A speed search starts again for a model without a chosen setup
 2026-12-29. From alpha.780. A speed search stopped at once with "Search stopped in count (640) KeyError: 'rows'" when the model had no result marked as chosen. The variable first was left over from the loop that builds the ways and held a set of settings, not a way. It is now always the first way before the starting point is worked out, and the loop has its own variable (plain). Checked: the code path was read and the build checks passed. Not checked: a real search in Studio, because the owner runs the searches himself.
 

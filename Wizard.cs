@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Data=System.Collections.Generic.Dictionary<string,object>;
 // The five steps of the setup, from the first choice of a model to daily work, and the checks that belong to them.
 sealed partial class Calibration {
@@ -244,7 +245,7 @@ sealed partial class Calibration {
     // The speed page leads step by step: how to test, which ways, how many tries. Every choice says in words what will happen.
     List<Data> availableArms=new List<Data>();
     readonly HashSet<string> selectedBuilds=new HashSet<string>();
-    bool experimental,retryEngines,planning;
+    bool experimental,retryEngines,planning,settleEngine;
     string armsFor="",selectedFor="";
     void ReadArms(){
         if(planning || armsFor==model || job!=null)return;
@@ -252,26 +253,35 @@ sealed partial class Calibration {
         Ask("models.py","--arms \""+target+"\" --experimental",false,delegate(Data r){
             if(Value(r,"event")!="arms" || target!=model)return;
             availableArms=Rows(r,"arms");builds=Rows(r,"builds");buildsFor=target;
-            if(selectedFor!=model){
-                selectedFor=model;selectedBuilds.Clear();
-                var current=Rows(Own,"tries").FirstOrDefault(x=>Yes(x,"star"));
-                var eligible=availableArms.Where(x=>!Yes(x,"experimental")).ToList();
-                string id=Value(current,"build");
-                if(eligible.Any(x=>Value(x,"build")==id))selectedBuilds.Add(id);
-                else {
-                    var preferred=eligible.FirstOrDefault(x=>Value(x,"engine")==(Yes(Own,"own")?"llama":"base")) ?? eligible.FirstOrDefault();
-                    if(preferred!=null)selectedBuilds.Add(Value(preferred,"build"));
-                }
-            }
+            if(selectedFor!=model){selectedFor=model;selectedBuilds.Clear();}
+            settleEngine=true;
         },delegate {planning=false;armsFor=target;});
+    }
+    List<string> ShownEngines(){return availableArms.Where(x=>experimental || !Yes(x,"experimental")).Select(x=>Value(x,"build")).Distinct().ToList();}
+    // One engine is always ticked when the page opens: the one of the setup in use, then a recommended one, then any that can run a ticked setup.
+    void PickEngine(){
+        var shown=ShownEngines();selectedBuilds.IntersectWith(shown);if(SelectedArms().Count>0 || shown.Count==0)return;
+        string own=Yes(Own,"own")?"llama":"base",used=Value(Rows(Own,"tries").FirstOrDefault(x=>Yes(x,"star")),"build");
+        var order=shown.OrderByDescending(id=>id==used).ThenByDescending(id=>Yes(builds.FirstOrDefault(x=>Value(x,"build")==id),"recommended")).ThenByDescending(id=>id.StartsWith(own+"@")).ToList();
+        foreach(string id in order){selectedBuilds.Clear();selectedBuilds.Add(id);if(SelectedArms().Count>0)return;}
+        selectedBuilds.Clear();selectedBuilds.Add(order[0]);
+    }
+    // The part without which nothing can start, as a text key, and the section where it is chosen. Empty when the test can start.
+    string Missing(out string part){
+        part="engines";var shown=ShownEngines();if(shown.Count==0)return "arm.no_engine";
+        if(!shown.Any(selectedBuilds.Contains))return "arm.pick_engine";
+        if(SelectedArms().Count==0){if(Rows(advice,"possible").Any(w=>Yes(w,"fits") && picked.Contains(Value(w,"way"))))return "arm.no_match";part="ways";return "arm.pick_way";}
+        part="budget";if(testMode=="fastest")return "";
+        if(budgetUnit=="until" && !ValidTime())return "budget.pick_time";
+        return OpenBudget || perWay>0?"":"budget.pick_number";
     }
     List<Data> SelectedArms(){
         return availableArms.Where(r=>selectedBuilds.Contains(Value(r,"build")) && (experimental || !Yes(r,"experimental")) &&
             (retryEngines || (Value(r,"state")!="refused" && Value(r,"state")!="not_compatible")) &&
             (Value(r,"way")=="ollama" || (!Value(r,"way").Contains(":") && Value(r,"way")!="cpu" && Configs.Whole(Value(r,"way"))) || (picked.Contains(Value(r,"requested")) && Rows(advice,"possible").Any(w=>Value(w,"way")==Value(r,"requested") && Yes(w,"fits"))))).ToList();
     }
-    void ArmChoices(Action update){
-        Put(Under(L("arm.selection")));
+    void ArmChoices(Action update,FrameworkElement heading){
+        Put(heading);
         Put(Mark(L("mode.experimental"),experimental,delegate(bool on){experimental=on;Draw();}));
         Put(T(L("mode.experimental_help"),14,"Soft",false,8));
         if(availableArms.Any(x=>Value(x,"state")=="not_compatible" || Value(x,"state")=="refused"))
@@ -297,6 +307,7 @@ sealed partial class Calibration {
         }
         Advise();ReadArms();Action back=delegate {Back("model");};
         if(advice==null || armsFor!=model){Put(T(L("speed.loading"),16,"Soft"));Left(B(L("wizard.back"),back));return;}
+        if(settleEngine){settleEngine=false;PickEngine();}
         var cards=Rows(advice,"cards");var cpu=Part(advice,"cpu");string gb=(Number(advice,"ram_total_mb")/1024).ToString("0",CultureInfo.CurrentCulture);
         string found=cards.Count==0?String.Format(L("advice.found_none"),gb):String.Format(L("advice.found_cards"),cards.Count,String.Join(", ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+(Number(c,"total")/1024).ToString("0",CultureInfo.CurrentCulture)+" GB")),gb);
         string fits=PlainCard(Value(cards.FirstOrDefault(c=>Yes(c,"fits")),"name"));
@@ -320,18 +331,27 @@ sealed partial class Calibration {
         Put(Under(L("mode.title")));var modes=new StackPanel {Margin=new Thickness(0,0,0,12)};
         foreach(var one in new[]{"even","fastest"}){string m=one;var tile=Choice("mode",L("mode."+m),L("mode."+m+"_help"),m=="even"?L("advice.recommended"):"",testMode==m,delegate {testMode=m;Draw();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);modes.Children.Add(tile);}
         Put(modes);if(testMode!="fastest")testMode="even";
-        var summary=T("",15,"Text");summary.Margin=new Thickness(2,4,0,14);AutomationProperties.SetLiveSetting(summary,AutomationLiveSetting.Polite);Button start=B("",FindFastest,"Primary","StartSpeed");
+        var summary=T("",15,"Text");summary.Margin=new Thickness(2,4,0,14);AutomationProperties.SetLiveSetting(summary,AutomationLiveSetting.Polite);
+        var parts=new Dictionary<string,FrameworkElement> {{"engines",Under(L("arm.selection"))},{"ways",Under(L("mode.which_ways"))},{"budget",Under(L("budget.title"))}};
+        // While something is missing, Start names it and leads there. A button that only stands grey explains nothing.
+        Action lead=delegate {
+            string part;if(Missing(out part)=="")return;var head=parts[part];double at=head.TransformToAncestor(body).Transform(new Point(0,0)).Y;scroller.ScrollToVerticalOffset(Math.Max(0,at-12));
+            head.Focusable=true;head.Focus();head.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        };
+        Button start=B("",delegate {string part;if(Missing(out part)=="")FindFastest();else lead();},"Primary","StartSpeed"),show=B("",lead,"Plain","ShowMissing");show.HorizontalAlignment=HorizontalAlignment.Left;
         Action update=delegate {
             int fresh;summary.Text=TestPlan(out fresh);string words=testMode=="fastest"?String.Format(L("mode.start_up_to"),most):String.Format(L("mode.start"),fresh);
             if(OpenBudget)words=budgetUnit=="forever"?L("budget.start_forever"):String.Format(L("budget.start_until"),untilTime);
-            ((TextBlock)start.Content).Text=words;AutomationProperties.SetName(start,words);start.IsEnabled=SelectedArms().Count>0 && (testMode=="fastest" || (OpenBudget?(budgetUnit!="until" || ValidTime()):fresh>0 && perWay>0));
+            string part,missing=Missing(out part);if(missing!=""){summary.Text=L(missing);words=L("missing."+part);}
+            show.Visibility=missing==""?Visibility.Collapsed:Visibility.Visible;((TextBlock)show.Content).Text=words;AutomationProperties.SetName(show,words);
+            ((TextBlock)start.Content).Text=words;AutomationProperties.SetName(start,words);start.IsEnabled=true;
         };
-        ArmChoices(update);
+        ArmChoices(update,parts["engines"]);
         {
             // Step 2: every way there is on this computer, with a tick. Yak's recommendation is ticked already.
-            Put(Under(L("mode.which_ways")));Put(T(L("mode.which_help"),15,"Soft",false,8));
+            Put(parts["ways"]);Put(T(L("mode.which_help"),15,"Soft",false,8));
             var recommended=new HashSet<string>(Rows(advice,"ways").Select(w=>Value(w,"way")));var possible=Rows(advice,"possible");
-            Put(Buttons(B(L("mode.pick_yak"),delegate {picked.Clear();picked.UnionWith(recommended);Draw();},"Plain"),
+            Put(Buttons(B(L("mode.pick_yak"),delegate {picked.Clear();picked.UnionWith(recommended);PickEngine();Draw();},"Plain"),
                 B(L("mode.pick_cards"),delegate {picked.Clear();picked.UnionWith(possible.Where(w=>Yes(w,"fits") && (Value(w,"way").StartsWith("card:") || Value(w,"way").StartsWith("cards:"))).Select(w=>Value(w,"way")));Draw();},"Plain"),
                 B(L("mode.pick_all"),delegate {picked.Clear();picked.UnionWith(possible.Where(w=>Yes(w,"fits")).Select(w=>Value(w,"way")));Draw();},"Plain")));
             var ticks=new StackPanel {Margin=new Thickness(0,0,0,12)};
@@ -346,7 +366,7 @@ sealed partial class Calibration {
             Put(Under(L("order.title")));
             Put(Group(new[]{"engine","way"}.Select(v=>(FrameworkElement)Mark(L("order."+v),runOrder==v,delegate(bool on){if(on && runOrder!=v){runOrder=v;Draw();}})).ToList()));
         }
-        Put(Under(L("budget.title")));var fields=new Fields {Margin=new Thickness(0,0,0,6)};
+        Put(parts["budget"]);var fields=new Fields {Margin=new Thickness(0,0,0,6)};
         if(testMode=="fastest")fields.Children.Add(HowMany(update));
         else {
             fields.Children.Add(Labelled(L("budget.unit_label"),Pick(new[]{"per_way","per_engine","total","until","forever"}.Select(v=>new KeyValuePair<string,string>(v,L("budget."+v))),budgetUnit,delegate(string v){if(v!=budgetUnit){budgetUnit=v;Draw();}})));
@@ -359,7 +379,7 @@ sealed partial class Calibration {
                 fields.Children.Add(Labelled(L("budget.number"),own));
             }
         }
-        Put(fields);Put(summary);update();
+        Put(fields);Put(summary);Put(show);update();
         // Advanced, folded away: which cards may be used, advice from the internet, manual settings and the engines.
         var inside=new StackPanel {Margin=new Thickness(0,8,0,0)};
         inside.Children.Add(Labelled(L("budget.objective"),Pick(new[]{"balanced","writing","start"}.Select(v=>new KeyValuePair<string,string>(v,L("budget."+(v=="start"?"start_fast":v)))),objective,delegate(string v){objective=v;})));

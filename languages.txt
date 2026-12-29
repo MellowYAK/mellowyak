@@ -4139,6 +4139,15 @@ arm.try_again|Try other settings on incompatible engines|Проверить др
 arm.selection|Which engines should Yak compare?|Какие движки сравнить?
 arm.counts|New tries: {3} · Stored before and kept: {2} · In all afterwards: {1}|Новых попыток: {3} · сохранённые {2} остаются · всего после: {1}
 arm.none|Select an engine and a setup it can use.|Выберите движок и доступный ему способ.
+arm.no_engine|No engine here says it can run this model. Add an engine, or tick the experimental choice in the engines section.|Ни один движок здесь не заявляет поддержку этой модели. Добавьте движок или отметьте экспериментальный вариант в разделе движков.
+arm.pick_engine|No engine is ticked. Tick at least one engine to start.|Не отмечен ни один движок. Отметьте хотя бы один, чтобы начать.
+arm.pick_way|No setup is ticked. Tick at least one setup to start.|Не отмечен ни один способ. Отметьте хотя бы один, чтобы начать.
+arm.no_match|The ticked engine cannot run the ticked setups. Tick another engine or another setup.|Отмеченный движок не может работать отмеченными способами. Отметьте другой движок или другой способ.
+budget.pick_time|Write a time to stop at, for example 07:00.|Укажите время остановки, например 07:00.
+budget.pick_number|Write how many new tries to run, 1 or more.|Укажите число новых попыток, 1 или больше.
+missing.engines|Choose an engine|Выбрать движок
+missing.ways|Choose a setup|Выбрать способ
+missing.budget|Set how long to search|Указать, как долго искать
 arm.install|Add another version|Добавить другую версию
 mode.combined|Divide the total equally|Разделить общее число поровну
 mode.per_engine|Same number for each engine|Поровну каждому движку
