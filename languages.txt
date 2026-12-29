@@ -3914,7 +3914,8 @@ run.phase_writing|Writing|Запись
 run.phase_looking|Looking at a picture|Анализ изображения
 run.phase_checking|Checking answers|Проверка ответов
 run.phase_unloading|Unloading the model|Выгрузка модели
-run.phase_settling|Waiting for memory and devices to be free|Ожидание освобождения памяти и устройств
+run.phase_settling|Other cards next: resting after the memory was freed|Дальше другие карты: пауза после освобождения памяти
+run.phase_cooling|Same cards: a short cool-down before the next try|Те же карты: короткая пауза перед следующей попыткой
 run.try_of|Try {0} of {1}|Попытка {0} из {1}
 run.try_number|Try {0}|Попытка {0}
 run.way_of|Group {0} of {1}|Группа {0} из {1}

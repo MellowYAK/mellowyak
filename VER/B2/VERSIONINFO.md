@@ -5727,6 +5727,10 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.745 Studio tuner v2 — Short cool-down on the same way
+2026-12-29. From 0.1.0-alpha.744. Files: models.py, languages.txt.
+Owner rule: the next try on the same way and the same cards only changes settings, so Yak waits a short 12 s cool-down (run.phase_cooling). When the next try uses another way or other cards, Yak unloads, waits until memory and cards are free, then rests 30 s (run.phase_settling, reworded to say other cards are next). Owner check: start an equal search with two ways; between tries of one way the run page shows the 12 s cool-down, and only at the change of way the unloading and the 30 s rest.
+
 ### Alpha.744 Studio tuner v2 phase 8 follow-up — Provider-specific controls and comparison
 
 2026-12-29. From 0.1.0-alpha.743. Files: adapters.py, engines.py, models.py, optimizer.py, planner.py, probe.py, Configs.cs, Wizard.cs, languages.txt and compiler.

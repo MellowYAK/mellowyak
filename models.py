@@ -639,11 +639,17 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     def switch(arm):
         nonlocal last_arm
         if last_arm and arm!=last_arm:
-            live.phase("settling",of_seconds=30)
+            # Another way or other cards: unload, wait until the memory is really free, then a longer rest.
+            live.phase("unloading")
             engine.release()
             if last_arm.startswith("lmstudio@"):engines.rest()
-            if stopping.wait(30):return False
             engine.settled(60,stopping.is_set)
+            live.phase("settling",of_seconds=30)
+            if stopping.wait(30):return False
+        elif last_arm:
+            # The same way on the same cards: only the settings change, so a short cool-down is enough.
+            live.phase("cooling",of_seconds=12)
+            if stopping.wait(12):return False
         last_arm=arm
         return more()
     def measure_one(g,stage,layout,check=False):
