@@ -6749,3 +6749,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 2026-12-29. From 0.1.0-alpha.740. Files: engine.py, models.py, Wizard.cs and languages.txt.
 Import the memory probe in the server job setup. Surface worker exceptions with the failing function and line. Show engine versions with optional build details, distinguish per-way results from the overall winner, explain estimated step time and report grouped legacy tries without changing history. Prior worker stderr was not captured. Diagnosis from launch code and empty engine output.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source e437ad8 pushed to main. No installation or speed search by the assistant. Owner check: repeat equal mode with four new tries, verify loading and persisted results, plain names, grouped counts and whole-step timing.
+
+### Alpha.742 Studio tuner v2 phase 7–9 follow-up — Explain retained settings and measurement history
+
+2026-12-29. From 0.1.0-alpha.741. Files: Wizard.cs, models.py, tuner.py and languages.txt.
+Distinguish recorded step speed from an applied change. Report stopped, unconfirmed quality, outside comparison, current and noise decisions. Use displayed arm order and hide counters during checks. Show grouped historical tries on results and explicit missing latency. Count distinct directly read documents with settings in this run only.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: stop equal mode after two of four new tries, verify retained star explanation, group order, missing latency, migration count and no page claim with web tips off.

@@ -49,7 +49,7 @@ sealed partial class Calibration {
         return Number(row,key)>0?Number(row,key).ToString("#,0.#",CultureInfo.CurrentCulture):L("configs.no_time");
     }
     static string FirstWord(Data row){
-        if(Number(row,"first_word")<=0)return L("configs.no_time");
+        if(Number(row,"first_word")<=0)return L("results.no_first_word");
         string time=String.Format(L("unit.seconds"),Number(row,"first_word").ToString("0.0",CultureInfo.CurrentCulture));
         return Yes(row,"estimated")?String.Format(L("say.estimate"),time):time;
     }
@@ -514,7 +514,7 @@ sealed partial class Calibration {
             how+=" --battery";
         }
         if(!recheck)how+=" --no-checks";
-        string workerError="";Data end=null;speedPlan=livePhase=liveChange=liveEta=liveStart=liveBest=null;wayNow.Clear();liveRevision=0;
+        string workerError="";Data end=null;speed=null;speedPlan=livePhase=liveChange=liveEta=liveStart=liveBest=null;wayNow.Clear();liveRevision=0;
         var history=Rows(Own,"tries").Where(r=>Yes(r,"ok")).ToList();
         liveStart=history.FirstOrDefault(r=>Yes(r,"star"));
         liveBest=history.OrderByDescending(r=>Number(r,"right")).ThenBy(r=>Number(r,"step")).FirstOrDefault();
@@ -567,11 +567,13 @@ sealed partial class Calibration {
             string action=Yes(p,"check")?L("run.recheck")+" · "+L("run.phase_"+name):name==""?L("wizard.starting"):L("run.phase_"+name);
             var group=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==Value(p,"arm"));
             device.Text=w==""?job.Detail:Joined(" · ",group==null?Motor(Value(p,"engine")):PlainBuild(Value(group,"build")),WayName(group==null?w:Value(group,"requested")),Yes(group,"experimental")?L("arm.not_declared"):"");
-            counts.Text=Joined(" · ",Number(p,"index")>0?String.Format(L("run.way_of"),Value(p,"index"),Value(p,"groups")):"",
+            var order=Rows(speedPlan,"ways");
+            int position=order.FindIndex(x=>Value(x,"arm")==Value(p,"arm"))+1;
+            counts.Text=Yes(p,"check")?"":Joined(" · ",position>0?String.Format(L("run.way_of"),position,order.Count):"",
                 Number(p,"number")>0?String.Format(L(Number(p,"of")>0?"run.try_of":"run.try_number"),Value(p,"number"),Value(p,"of")):"",
                 Number(p,"overall")>0 && Number(p,"total")>0?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
             phase.Text=action+" · "+Seconds(Number(p,"seconds"))+(Number(p,"of_seconds")>0?" / "+Seconds(Number(p,"of_seconds")):"");
-            change.Text=name=="settling"?"":ChangeText();
+            change.Text=Yes(p,"check") || name=="settling"?"":ChangeText();
             eta.Text=liveEta==null?"":String.Format(L("run.time_left"),Math.Ceiling(Number(liveEta,"seconds_left")/60));
             if(said!=action || announced!=liveBest){
                 job.Detail=Joined(" · ",action,w==""?"":WayName(w),announced!=liveBest?L("run.best_so_far")+" "+Rates(liveBest):"");
@@ -632,15 +634,15 @@ sealed partial class Calibration {
     void SpeedResults(){
         Top(String.Format(L("page.configs"),Short(model)),L("page.configs_help"));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
         var tries=Rows(Own,"tries");
-        if(speed!=null && Part(speed,"after")!=null){
+        if(speed!=null && Value(speed,"model")==model && Part(speed,"after")!=null){
             if(Yes(speed,"empty"))Put(T(L("say.everything_tried"),16,"Text",true));
             if(Part(speed,"start_point")!=null){
                 Put(T(L("results.start_point")+" · "+Rates(Part(speed,"start_point"))));
                 Put(T(L("run.best_so_far")+" · "+Rates(Part(speed,"champion"))+" · "+StepText(Part(speed,"champion")),17,"Text",true));
                 if(Value(speed,"gain_pct")!="")Put(T(String.Format(L("results.gain"),Value(speed,"gain_pct")),16,"Accent",true,10));
             }
-            string pages=Number(speed,"pages")>0?" "+String.Format(L("configs.pages"),Value(speed,"pages")):"";string counted=String.Format(L("configs.counted"),Value(speed,"tried"),Value(speed,"known"))+pages;
-            Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("configs.same"),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));
+            string pages=Yes(speed,"online_read") && Number(speed,"pages")>0?" "+String.Format(L("configs.pages"),Value(speed,"pages")):"";string counted=String.Format(L("configs.counted"),Value(speed,"tried"),Value(speed,"known"))+pages;
+            Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("results.keep_"+(Value(speed,"keep_reason")==""?"none":Value(speed,"keep_reason"))),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));
         }
         if(tries.Count==0)Put(Notice("info",L("say.not_tested"),L("say.find_fastest_help")));
         var ways=Rows(Own,"ways");if(local)Advise();
@@ -655,6 +657,7 @@ sealed partial class Calibration {
             foreach(var w in ways){
                 string id=Value(w,"best_id"),name=Joined(" · ",PlainBuild(Value(w,"build")),WayName(Value(w,"way")),Yes(w,"experimental")?L("arm.not_declared"):"");bool measured=Value(w,"best_step")!="";
                 string text=!measured?(Value(w,"state")=="slow"?String.Format(L("way.slow"),Value(w,"tries")):Why(Value(w,"state")=="failed"?"failed":"no_room")):String.Format(L(Number(w,"tries")==1?"results.way_line_one":"results.way_line"),Rates(w),Value(w,"tries"))+(Number(w,"tries")<=1?" · "+L("results.one_try"):"");
+                if(Number(w,"grouped")>0)text+=" · "+String.Format(L("way.grouped"),(int)(Number(w,"tries")+Number(w,"grouped")),Value(w,"tries"));
                 string badge=Joined(" · ",Value(w,"state")=="leader"?L("results.quickest"):"",Value(w,"arm")==used?L("results.in_use"):"");
                 lines.Add(Entry(name,text,badge,measured && Value(w,"arm")!=used?B(L("btn.star"),delegate {starring=id;Star();},"Plain",null,L("btn.star")+", "+name):null));
             }

@@ -639,7 +639,9 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         nonlocal number,check_time
         key=ident(layout)
         if not check and key in saved_keys:return None
-        if not more() or not switch(g["arm"]):return None
+        if not more():return None
+        live.phase("checking" if check else "preparing",check=check,arm=g["arm"],way=g["way"],engine=layout.get("engine") or "base",index=0 if check else g["index"],groups=len(groups),number=0,overall=0,devices=[])
+        if not switch(g["arm"]):return None
         busy=optimizer.preflight(options,continuing,more,live.phase,stopping)
         if not more():return None
         if not check:say(event="speed_arm",**dict(brief(g),state="running",of=len(groups),tries_done=count(g),tries_planned=g.get("target",g["tries_planned"])))
@@ -652,7 +654,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             return "/".join(names.get(i,str(i)) for i in v) if isinstance(v,list) else str(v)
         why="run.recheck" if check else "run.config_zero" if stage=="zero" else "run.seed" if not prior or stage=="seed" else "run.changing"
         say(event="speed_change",arm=g["arm"],setting=k,old=value(prior),new=value(layout),stage=stage,why_key=why)
-        live.phase("checking" if check else "preparing",arm=g["arm"],way=w,engine=layout.get("engine") or "base",devices=[names.get(c,c) for c in layout.get("cards",[])],number=0 if check else count(g)+1,of=g.get("target",per),index=g["index"],groups=len(groups),overall=number+int(not check),total=total,check=check)
+        live.phase("checking" if check else "preparing",arm=g["arm"],way=w,engine=layout.get("engine") or "base",devices=[names.get(c,c) for c in layout.get("cards",[])],number=0 if check else count(g)+1,of=g.get("target",per),index=0 if check else g["index"],groups=len(groups),overall=0 if check else number+1,total=total,check=check)
         if not check:say(event="speed_try",setting=stage,value=layout,way=w,number=number+1,all=total,arm=g["arm"])
         if layout.get("engine")=="ollama":
             private=None
@@ -731,7 +733,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
             gain=100*(baseline["step"]/max(.001,existing["step"])-1) if baseline.get("ok") else 0
             say(event="speed_best",scope="champion",gain_pct=round(gain,1),vs="start_point",**metrics(existing))
     if web and more() and (continuing or total>number):
-        live.phase("preparing",check=False,arm="",way="",devices=[])
+        live.phase("preparing",check=False,arm="",way="",devices=[],index=0,number=0,overall=0)
         say(event="speed_web")
         tips,pages=tuner.tips(model,about,cards,cpu,stopping.is_set)
         for g in groups:
@@ -786,12 +788,19 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     best=champion()
     for g in groups:
         if best and g["arm"]==best["arm"]:status(g,"leader")
-    saved=bool(best and best in ranked and best.get("quality") is not None and not stopping.is_set() and (not baseline.get("ok") or best["right"]>=baseline["right"] and optimizer.score(best,options.objective)*(1+max(.02,2*cv))<optimizer.score(baseline,options.objective)))
+    reason=""
+    if stopping.is_set():reason="stopped"
+    elif not best:reason="none"
+    elif best.get("key")==baseline.get("key"):reason="current"
+    elif best not in ranked:reason="outside"
+    elif best.get("quality") is None or best.get("right",0)<baseline.get("right",0):reason="quality"
+    elif baseline.get("ok") and not optimizer.score(best,options.objective)*(1+max(.02,2*cv))<optimizer.score(baseline,options.objective):reason="noise"
+    saved=not reason
     if saved and best["layout"].get("engine")=="ollama":
         if not held:keep(model,ollama_options(model,best["layout"]));engine.choose(model,"")
     elif saved:engine.store(model,best["layout"].get("engine") or "fast",best["layout"],metrics(best),choose=not held)
     gain=round(100*(baseline["step"]/max(.001,best["step"])-1),1) if baseline.get("ok") and best else None
-    say(event="speed_end",model=model,saved=saved,before=baseline,after=metrics(best),start_point=baseline,champion=metrics(best),leaders=list(map(metrics,ranked)),exhausted=sorted(exhausted),gain_pct=gain,tried=number,known=len(known),held=held,empty=len(exhausted)==len(groups),moved=saved and not held,quicker=saved and held,pages=pages,ended="stopped" if stopping.is_set() else "done",ways=ways_of([r for g in groups for r in g["rows"]]))
+    say(event="speed_end",model=model,saved=saved,keep_reason=reason,before=baseline,after=metrics(best),start_point=baseline,champion=metrics(best),leaders=list(map(metrics,ranked)),exhausted=sorted(exhausted),gain_pct=gain,tried=number,known=len(known),held=held,empty=len(exhausted)==len(groups),moved=saved and not held,quicker=saved and held,online_read=bool(web and pages),pages=pages,ended="stopped" if stopping.is_set() else "done",ways=ways_of([r for g in groups for r in g["rows"]]))
 
 def ollama_options(model,layout):
     options=dict(stored(model),num_ctx=layout["context"])

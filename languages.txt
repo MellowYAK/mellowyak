@@ -3968,7 +3968,7 @@ budget.checks|Check the best again (recommended)|Перепроверять лу
 budget.checks_help|Three initial checks measure variation. Extra checks aim for 5% of the search time and do not use tries. Short runs may spend more on the initial checks.|Три начальные проверки оценивают разброс. На проверки отводится около 5% времени поиска, они не расходуют попытки. При коротком поиске начальные проверки могут занять больше времени.
 results.start_point|Starting point|Исходный результат
 results.config_zero|Engine defaults|Исходные настройки движка
-results.gain|Overall change: {0}%|Общее изменение: {0}%
+results.gain|Best recorded Yak step speed vs. starting point · {0}%|Скорость лучшего записанного шага Яка по сравнению с начальной · {0}%
 results.exhausted|Everything near the best result has been tried.|Все варианты вблизи лучшего результата проверены.
 configs.delete_arm|Delete this group|Удалить эту группу
 configs.delete_engine|Delete this engine’s results|Удалить результаты движка
@@ -4109,3 +4109,10 @@ way.grouped|{0} recorded tries grouped into {1} distinct configurations during m
 eng.build_details|Build details|Сведения о сборке
 eng.local_version|Bundled version|Встроенная версия
 eng.llama_name|llama.cpp|llama.cpp
+results.no_first_word|not measured|не измерено
+results.keep_stopped|You stopped the search. The previous settings are still in use, even if a faster result is listed.|Вы остановили поиск. Прежние настройки сохранены, даже если есть более быстрый результат.
+results.keep_quality|The fastest result has no confirmed answer quality check. The star stays where it is.|Качество ответов самого быстрого варианта не подтверждено. Звезда остаётся на месте.
+results.keep_outside|The best stored result was outside this comparison. The previous settings are still in use.|Лучший сохранённый результат не участвовал в этом сравнении. Прежние настройки сохранены.
+results.keep_noise|The improvement did not exceed the measurement noise threshold. The star stays where it is.|Улучшение не превысило порог погрешности измерений. Звезда остаётся на месте.
+results.keep_current|The current settings remain the best confirmed choice.|Текущие настройки остаются лучшим подтверждённым вариантом.
+results.keep_none|No qualifying result was available. The previous settings are still in use.|Подходящих результатов нет. Прежние настройки сохранены.

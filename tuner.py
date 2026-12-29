@@ -164,16 +164,20 @@ def tips(model,about,cards,cpu,stop=lambda:False):
     """Settings that people wrote about for this family of models, the most often named first. Returns them with the page where each was seen."""
     name=public_name(model);found={};pages=0
     if not name:return [],0
-    def take(text,url):
+    documents=set()
+    def take(text,url,direct=True):
         nonlocal pages
-        pages+=1
-        for kind,change in dict((mark(c),(k,c)) for k,c in settings_in(text)).values():
+        matches=dict((mark(c),(k,c)) for k,c in settings_in(text))
+        if direct and matches and url not in documents:
+            documents.add(url)
+            pages+=1
+        for kind,change in matches.values():
             row=found.setdefault(mark(change),dict(setting=kind,change=change,count=0,url=url));row["count"]+=1
     ask=urllib.parse.quote;family=name.split(" ")[0]
     for query in (f'"{name}" llama-server',f'"{family}" llama-server "ubatch-size"',f'repo:ggml-org/llama.cpp "{family}" tokens per second'):
         if stop():return [],pages
         try:
-            for item in json.loads(page("https://api.github.com/search/issues?per_page=20&q="+ask(query))).get("items",[]):take(str(item.get("body") or "")[:60000],str(item.get("html_url",""))[:200])
+            for item in json.loads(page("https://api.github.com/search/issues?per_page=20&q="+ask(query))).get("items",[]):take(str(item.get("body") or "")[:60000],str(item.get("html_url",""))[:200],direct=False)
         except (OSError,ValueError):pass
     try:
         for row in json.loads(page("https://huggingface.co/api/models?limit=4&sort=downloads&search="+ask(name.replace(" ","-")+"-gguf"))):
