@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.760 Out of the box comparison
+2026-12-29. From alpha.759. Owner: a person must see compared to what. The search end now carries plain: the zero try (the engine as installed, nothing changed) on the way of the best, else the quickest zero. The results page shows three boxes: Out of the box, Before this search, Best found (with x faster than out of the box and than before, and the why line against out of the box).
+
 ### Alpha.759 Clear before and best, why it is better, old best counts again, ice for cooling
 2026-12-29. From alpha.758. Physical run on alpha.758: 10 tries on Only on Tesla P40 then 10 on the split, strict order, no repeats, no computer memory in card-only ways, 18 of 20 ok. Owner found the start point unclear and the gain (1.09x) too small. Cause of the small gain: rows stored before the card fingerprint existed (measured here, best split 1,519 reading / 63 writing, step 5.1 s) had no cards field and were left out of the champion and of the seeds; history.migrate now gives such migrated rows the cards of now once. Run card and results page now show two boxes: Before this search (with the way Yak used) and Best found so far (with its way, times faster than before, and a generated why line: reading up and writing down, writing up, or both up, with the real percentages). Results title is short (Speed results) with the model name below. Cooling: blue ice cubes drift down over the cards in use, cold wind blows across them, blue snowflake.
 

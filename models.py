@@ -836,7 +836,10 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if not held:keep(model,ollama_options(model,best["layout"]));engine.choose(model,"")
     elif saved:engine.store(model,best["layout"].get("engine") or "fast",best["layout"],metrics(best),choose=not held)
     gain=round(100*(baseline["step"]/max(.001,best["step"])-1),1) if baseline.get("ok") and best else None
-    say(event="speed_end",model=model,saved=saved,keep_reason=reason,before=baseline,after=metrics(best),start_point=baseline,champion=metrics(best),leaders=list(map(metrics,ranked)),exhausted=sorted(exhausted),gain_pct=gain,tried=number,known=len(known),held=held,empty=len(exhausted)==len(groups),moved=saved and not held,quicker=saved and held,online_read=bool(web and pages),pages=pages,ended="stopped" if stopping.is_set() else "done",ways=ways_of([r for g in groups for r in g["rows"]]))
+    # Out of the box: the engine as installed, nothing changed (the zero try), on the way of the best; else the quickest zero.
+    zeros=[r for r in history.rows(model) if r.get("stage")=="zero" and r.get("ok") and r.get("step")]
+    plain=next((r for r in zeros if best and r.get("arm")==best.get("arm")),None) or min(zeros,key=lambda r:r["step"],default=None)
+    say(event="speed_end",plain=metrics(plain),model=model,saved=saved,keep_reason=reason,before=baseline,after=metrics(best),start_point=baseline,champion=metrics(best),leaders=list(map(metrics,ranked)),exhausted=sorted(exhausted),gain_pct=gain,tried=number,known=len(known),held=held,empty=len(exhausted)==len(groups),moved=saved and not held,quicker=saved and held,online_read=bool(web and pages),pages=pages,ended="stopped" if stopping.is_set() else "done",ways=ways_of([r for g in groups for r in g["rows"]]))
 
 def ollama_options(model,layout):
     options=dict(stored(model),num_ctx=layout["context"])

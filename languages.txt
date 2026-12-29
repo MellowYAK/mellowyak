@@ -4178,6 +4178,9 @@ explain.write_up|Why: it writes {1}% faster but reads {0}% slower. The writing g
 explain.both_up|Why: it reads {0}% faster and writes {1}% faster.|Почему: чтение быстрее на {0}%, письмо быстрее на {1}%.
 run.before_search|Before this search|До этого поиска
 run.best_found|Best found so far|Лучшее найденное
-run.times_before|{0}× faster than before this search|в {0} раза быстрее, чем до поиска
+run.times_before|{0}× faster than before this search|в {0} раза быстрее, чем до этого поиска
 run.found_on|Found on · {0}|Найдено · {0}
 page.configs_short|Speed results|Результаты скорости
+run.out_of_box|Out of the box|Без настройки
+run.out_of_box_help|The engine as installed, nothing changed|Движок как после установки, ничего не изменено
+run.times_plain|{0}× faster than out of the box|в {0} раза быстрее, чем без настройки

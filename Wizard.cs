@@ -716,9 +716,15 @@ sealed partial class Calibration {
                 Data before=Part(speed,"start_point"),top=Part(speed,"champion");
                 Func<Data,string> wayOf=r=>{string arm=Value(r,"arm");return arm.Contains("|")?WayName(arm.Substring(arm.LastIndexOf('|')+1)):"";};
                 double was=Number(before,"step"),now=Number(top,"step"),times=now>0?was/now:0;
-                var pair=new Grid {Margin=new Thickness(0,0,0,12)};pair.ColumnDefinitions.Add(new ColumnDefinition());pair.ColumnDefinitions.Add(new ColumnDefinition());
-                var left=Box(L("run.before_search"),Joined("\n",wayOf(before),Rates(before)),false);var right=Box(L("run.best_found")+(times>1.01?" · "+String.Format(L("run.times_before"),times.ToString("0.##")):""),Joined("\n",wayOf(top),Rates(top),StepText(top))+Explain(before,top),true);
-                Grid.SetColumn(right,1);right.Margin=new Thickness(10,0,0,0);pair.Children.Add(left);pair.Children.Add(right);Put(pair);
+                // Three steps a person can follow: the engine as installed, what Yak used before this search, and the best found.
+                Data plain=Part(speed,"plain");double raw=Number(plain,"step"),fromRaw=now>0 && raw>0?raw/now:0;
+                var pair=new Grid {Margin=new Thickness(0,0,0,12)};
+                var boxes=new List<Border>();
+                if(raw>0)boxes.Add(Box(L("run.out_of_box"),Joined("\n",L("run.out_of_box_help"),wayOf(plain),Rates(plain)),false));
+                boxes.Add(Box(L("run.before_search"),Joined("\n",wayOf(before),Rates(before)),false));
+                boxes.Add(Box(L("run.best_found"),Joined("\n",fromRaw>1.01?String.Format(L("run.times_plain"),fromRaw.ToString("0.##")):"",times>1.01?String.Format(L("run.times_before"),times.ToString("0.##")):"",wayOf(top),Rates(top),StepText(top))+Explain(raw>0?plain:before,top),true));
+                for(int i=0;i<boxes.Count;i++){pair.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetColumn(boxes[i],i);if(i>0)boxes[i].Margin=new Thickness(10,0,0,0);pair.Children.Add(boxes[i]);}
+                Put(pair);
             }
             string pages=Yes(speed,"online_read") && Number(speed,"pages")>0?" "+String.Format(L("configs.pages"),Value(speed,"pages")):"";string counted=String.Format(L("configs.counted"),Value(speed,"tried"),Value(speed,"known"))+pages;
             Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("results.keep_"+(Value(speed,"keep_reason")==""?"none":Value(speed,"keep_reason"))),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));
