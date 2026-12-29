@@ -4172,3 +4172,12 @@ art.cpu|Processor|Процессор
 art.idle|The devices of this computer|Устройства этого компьютера
 art.working|Working now: {0}|Сейчас работает: {0}
 art.ram_why|The part of the model that does not fit on the card is kept here and worked by the processor.|Часть модели, которая не помещается на карту, хранится здесь и обрабатывается процессором.
+run.start_of|The settings Yak used until now · {0}|Настройки, которыми Як пользовался до сих пор · {0}
+explain.read_up|Why: it reads the screen and the request {0}% faster but writes {1}% slower. Yak reads much more than it writes, so each step ends sooner.|Почему: экран и запрос читаются на {0}% быстрее, а текст пишется на {1}% медленнее. Як читает гораздо больше, чем пишет, поэтому каждый шаг заканчивается раньше.
+explain.write_up|Why: it writes {1}% faster but reads {0}% slower. The writing gain is larger here, so each step ends sooner.|Почему: текст пишется на {1}% быстрее, а читается на {0}% медленнее. Здесь выигрыш в письме больше, поэтому каждый шаг заканчивается раньше.
+explain.both_up|Why: it reads {0}% faster and writes {1}% faster.|Почему: чтение быстрее на {0}%, письмо быстрее на {1}%.
+run.before_search|Before this search|До этого поиска
+run.best_found|Best found so far|Лучшее найденное
+run.times_before|{0}× faster than before this search|в {0} раза быстрее, чем до поиска
+run.found_on|Found on · {0}|Найдено · {0}
+page.configs_short|Speed results|Результаты скорости

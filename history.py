@@ -101,6 +101,12 @@ def load():
 
 def migrate(model,about):
     data=load();rows=data.get(model,[])
+    # Rows from before the card fingerprint existed were measured on this computer (the file is local), so they get the
+    # cards of now once; otherwise they never count as the best and the search cannot start from them.
+    bare=[r for r in rows if r.get("migrated") and not r.get("cards")]
+    if bare:
+        for r in bare:r["cards"]=engine.fingerprint()
+        engine.write(engine.TRIES,data)
     if not about or not any(not r.get("key") for r in rows):return
     backup=engine.TRIES.with_name(time.strftime("engine-tries.backup-%Y%m%d-%H%M%S.json"))
     if not backup.exists():shutil.copy2(engine.TRIES,backup)

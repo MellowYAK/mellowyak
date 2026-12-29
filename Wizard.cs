@@ -496,6 +496,20 @@ sealed partial class Calibration {
         string text=String.Format(L("run.try_of"),number-had,of-had)+(of-number>0?" · "+String.Format(L("run.tries_left"),of-number):"");
         return text; // the tries kept from earlier searches are told on the setup page and in the details
     }
+    // A plain sentence that says why the best is better than the start: which of reading and writing moved, and that
+    // Yak reads much more than it writes (the screen and tools), so the time of a whole step decides.
+    string Explain(Data from,Data to){
+        double r0=Number(from,"reading"),r1=Number(to,"reading"),w0=Number(from,"writing"),w1=Number(to,"writing");
+        if(r0<=0 || w0<=0 || r1<=0 || w1<=0 || Value(from,"key")!="" && Value(from,"key")==Value(to,"key"))return "";
+        int dr=(int)Math.Round((r1/r0-1)*100),dw=(int)Math.Round((w1/w0-1)*100);
+        string key=dr>=3 && dw<=-3?"explain.read_up":dr<=-3 && dw>=3?"explain.write_up":dr>=3 && dw>=3?"explain.both_up":"";
+        return key==""?"":"\n"+String.Format(L(key),Math.Abs(dr),Math.Abs(dw));
+    }
+    Border Box(string head,string body,bool strong){
+        var b=new Border {CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(strong?2:1),Padding=new Thickness(14,10,14,12)};
+        b.SetResourceReference(Border.BorderBrushProperty,strong?"Accent":"Edge");
+        var st=new StackPanel();st.Children.Add(T(head,16,strong?"Accent":"Text",true,4));st.Children.Add(T(body,14));b.Child=st;return b;
+    }
     // Whether a card drives a screen: the probe lists the screens it is connected to.
     static bool Drives(Data h){object v;if(!h.TryGetValue("display_luids",out v) || v==null)return false;var e=v as System.Collections.IEnumerable;if(e==null || v is string)return true;foreach(var x in e)return true;return false;}
     void SeedsFile(string what){
@@ -624,8 +638,10 @@ sealed partial class Calibration {
             if(revision==liveRevision)return;
             revision=liveRevision;
             double score=Number(liveBest,"step"),ratio=score>0?Number(liveStart,"step")/score:0;
-            start.Text=L("run.start_point")+"\n"+Rates(liveStart);
-            best.Text=L("run.best_so_far")+(ratio>1.01?" · "+String.Format(L("say.times_faster"),ratio.ToString("0.##")):"")+"\n"+Rates(liveBest)+"\n"+StepText(liveBest);
+            string startArm=Value(liveStart,"arm"),startWay=startArm.Contains("|")?startArm.Substring(startArm.LastIndexOf('|')+1):"";
+            start.Text=L("run.before_search")+"\n"+(startWay==""?"":String.Format(L("run.start_of"),WayName(startWay))+"\n")+Rates(liveStart);
+            string bestArm=Value(liveBest,"arm"),bestWay=bestArm.Contains("|")?bestArm.Substring(bestArm.LastIndexOf('|')+1):"";
+            best.Text=L("run.best_found")+(ratio>1.01?" · "+String.Format(L("run.times_before"),ratio.ToString("0.##")):"")+"\n"+(bestWay==""?"":String.Format(L("run.found_on"),WayName(bestWay))+"\n")+Rates(liveBest)+"\n"+StepText(liveBest)+Explain(liveStart,liveBest);
             SpeedChart(chart);tables.Children.Clear();SpeedTables(tables);
         };
         tickJob();
@@ -689,16 +705,20 @@ sealed partial class Calibration {
     }
     // Every configuration that was measured, the quickest first. The one with the star is loaded with the model.
     void SpeedResults(){
-        Top(String.Format(L("page.configs"),Short(model)),L("page.configs_help"));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
+        Top(L("page.configs_short"),Short(model)+" · "+L("page.configs_help"));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
         var allTries=Rows(Own,"tries");
         Func<Data,string> kindOf=r=>{string wy=Value(r,"way");int at=wy.IndexOf(':');return at<0?wy:wy.Substring(0,at);};
         var tries=resultKind=="all"?allTries:allTries.Where(r=>kindOf(r)==resultKind).ToList();
         if(speed!=null && Value(speed,"model")==model && Part(speed,"after")!=null){
             if(Yes(speed,"empty"))Put(T(L("say.everything_tried"),16,"Text",true));
             if(Part(speed,"start_point")!=null){
-                Put(T(L("results.start_point")+" · "+Rates(Part(speed,"start_point"))));
-                Put(T(L("run.best_so_far")+" · "+Rates(Part(speed,"champion"))+" · "+StepText(Part(speed,"champion")),17,"Text",true));
-                if(Value(speed,"gain_pct")!="")Put(T(String.Format(L("results.gain"),Value(speed,"gain_pct")),16,"Accent",true,10));
+                // Two plain boxes, as on the run card: what Yak used before, and the best found, with its way and why it is better.
+                Data before=Part(speed,"start_point"),top=Part(speed,"champion");
+                Func<Data,string> wayOf=r=>{string arm=Value(r,"arm");return arm.Contains("|")?WayName(arm.Substring(arm.LastIndexOf('|')+1)):"";};
+                double was=Number(before,"step"),now=Number(top,"step"),times=now>0?was/now:0;
+                var pair=new Grid {Margin=new Thickness(0,0,0,12)};pair.ColumnDefinitions.Add(new ColumnDefinition());pair.ColumnDefinitions.Add(new ColumnDefinition());
+                var left=Box(L("run.before_search"),Joined("\n",wayOf(before),Rates(before)),false);var right=Box(L("run.best_found")+(times>1.01?" · "+String.Format(L("run.times_before"),times.ToString("0.##")):""),Joined("\n",wayOf(top),Rates(top),StepText(top))+Explain(before,top),true);
+                Grid.SetColumn(right,1);right.Margin=new Thickness(10,0,0,0);pair.Children.Add(left);pair.Children.Add(right);Put(pair);
             }
             string pages=Yes(speed,"online_read") && Number(speed,"pages")>0?" "+String.Format(L("configs.pages"),Value(speed,"pages")):"";string counted=String.Format(L("configs.counted"),Value(speed,"tried"),Value(speed,"known"))+pages;
             Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("results.keep_"+(Value(speed,"keep_reason")==""?"none":Value(speed,"keep_reason"))),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));

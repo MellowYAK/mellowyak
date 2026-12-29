@@ -180,8 +180,8 @@ sealed class DeviceArt : Canvas {
         if(useRam){At(ram,x,14);x+=206;}
         if(useCpu){At(cpu,x,24);x+=140;}
         lens.Opacity=useRam?1:0;
-        At(sign,x-30,70);   // the sign stands on its own to the right of the devices, never on a frame
-        Width=Math.Max(200,x+30);   // the page fits the drawing to its width
+        At(sign,x-4,70);   // the sign stands on its own to the right of the devices, never on a frame
+        Width=Math.Max(200,x+50);   // the page fits the drawing to its width
     }
     public void Show(IEnumerable<string> names,string way,string now){
         active=new HashSet<string>(names ?? new string[0]);phase=now ?? "";
@@ -203,7 +203,7 @@ sealed class DeviceArt : Canvas {
                  phase=="reading"?"M4,18 Q20,2 36,18 Q20,34 4,18 M20,13 A5,5 0 1 1 19.9,13":phase=="writing"?"M8,32 L12,22 L30,4 L36,10 L18,28 Z":
                  phase=="checking"?"M6,18 L16,28 L34,6":phase=="cooling"?"M20,2 L20,34 M5,10 L35,26 M5,26 L35,10":
                  phase=="settling" || phase=="busy" || phase=="idle" || phase=="preparing"?"M8,4 L32,4 L20,18 L32,32 L8,32 L20,18 Z":"";
-        if(d!="")sign.Children.Add(pen(d));
+        if(d!=""){var mark=pen(d);if(phase=="cooling")mark.Stroke=new SolidColorBrush(Color.FromRgb(0x3A,0x9B,0xE0));sign.Children.Add(mark);}
     }
     void Frame(){
         double t=(DateTime.Now-born).TotalSeconds;
@@ -240,7 +240,28 @@ sealed class DeviceArt : Canvas {
                 mark.Tag=new double[]{t,Canvas.GetLeft(first.Frame)+first.W,20+((t*37)%(first.H-30))};fx.Children.Add(mark);flying.Add(mark);
             }
         }
+        // cooling: blue ice cubes drift down over the cards in use and a cold wind blows across them
+        if(phase=="cooling" && shown.Count>0 && !still && spawn>.1 && flying.Count<22){
+            spawn=0;var on=shown[(int)(t*7)%shown.Count];double left=Canvas.GetLeft(on.Frame);
+            FrameworkElement mark;
+            if(((int)(t*10))%3==0){var wind=new Rectangle {Width=40,Height=3,RadiusX=1.5,RadiusY=1.5,Fill=new LinearGradientBrush(Color.FromArgb(0,0xBF,0xE9,0xFF),Color.FromArgb(220,0xBF,0xE9,0xFF),0),Tag=new double[]{t,left,14+((t*53)%(on.H-20)),2}};mark=wind;}
+            else {
+                var cube=new Border {Width=16,Height=16,CornerRadius=new CornerRadius(4),BorderThickness=new Thickness(1.5),BorderBrush=new SolidColorBrush(Color.FromArgb(230,255,255,255)),
+                    Background=new LinearGradientBrush(Color.FromArgb(235,0xA8,0xE4,0xFF),Color.FromArgb(235,0x3A,0x9B,0xE0),45),RenderTransform=new RotateTransform(t*90%360,8,8),
+                    Child=new Rectangle {Width=5,Height=3,Fill=new SolidColorBrush(Color.FromArgb(200,255,255,255)),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(2)},
+                    Tag=new double[]{t,left+20+((t*97)%Math.Max(20,on.W-40)),-10,1}};
+                mark=cube;
+            }
+            fx.Children.Add(mark);flying.Add(mark);
+        }
         foreach(var m in flying.ToList()){
+            var c=m.Tag as double[];
+            if(c!=null && c.Length==4){
+                double cold=t-c[0];if(cold>2.2 || still || phase!="cooling"){fx.Children.Remove(m);flying.Remove(m);continue;}
+                if(c[3]==1){At(m,c[1]+Math.Sin(cold*3)*4,c[2]+cold*55);((RotateTransform)m.RenderTransform).Angle+=3;m.Opacity=cold<1.6?1:(2.2-cold)/.6;}
+                else {At(m,c[1]+cold*100,c[2]);m.Opacity=1-cold/2.2;}
+                continue;
+            }
             var s=(double[])m.Tag;double age=t-s[0];if(age>1.4 || still){fx.Children.Remove(m);flying.Remove(m);continue;}
             bool dot=m is Ellipse;At(m,s[1]+age*(dot?20:22),dot?s[2]-age*45+Math.Sin(age*7)*3:s[2]);m.Opacity=1-age/1.4;
         }
