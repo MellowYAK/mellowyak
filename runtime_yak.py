@@ -11084,9 +11084,17 @@ def model_plan(a):
         raise ValueError("GGUF filename and SHA256 required")
     return dict(repo=repo,revision=rev,filename=name,sha256=digest)
 
+def models_home():
+    """The one folder of all of Yak's models: the one chosen in the model studio, else Yak's own folder."""
+    try:
+        chosen=json.loads((Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"models-folder.json").read_text(encoding="utf-8")).get("folder","")
+        if chosen and Path(chosen).is_dir():return Path(chosen)
+    except (OSError,ValueError,AttributeError):pass
+    return workspace().parent.parent/"Models"
+
 def transfer(key,a):
     import subprocess,sys,psutil
-    folder=workspace().parent.parent/"Models"
+    folder=models_home()
     folder.mkdir(exist_ok=True)
     command_directory(folder)
     if key=="model_memory_status":
@@ -11120,7 +11128,7 @@ def download_model(ident):
     state=lookup("models",ident)
     if not state or state["state"]!="queued":return 1
     plan=model_plan(state["plan"])
-    folder=workspace().parent.parent/"Models"
+    folder=models_home()
     dst=native_path(folder/plan["filename"])
     part=native_path(folder/(uuid.uuid4().hex+".part"))
     digest=hashlib.sha256()

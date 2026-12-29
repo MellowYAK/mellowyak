@@ -94,12 +94,15 @@ sealed partial class Calibration {
         else if(chosen!=null && !Yes(chosen,"sees"))Put(Notice("info",L("say.text_only"),L("say.text_only_help")));
         if(!local && model!="")Put(Notice("info",String.Format(L("say.online_now"),Short(model)),L("say.online_now_help")));
         if(chosen!=null)Put(Group(new[]{Entry(L("configs.title"),Starred(chosen),"",B(L("configs.open"),delegate {if(local && pick==model)Go(Tuned?"speed.results":"speed");else Use(pick,true,"speed.results");},"Plain","OpenConfigs"))}));
-        Put(Buttons(mine.Count>0?B(L("btn.compare"),delegate {Go("compare");}):null,server?B(L("btn.find"),delegate {finding=!finding;Draw();if(finding)FocusOn("TextBox|"+L("say.find_field"));}):null,server?B(L("btn.add_file"),AddFile):null));
+        Put(Buttons(mine.Count>0?B(L("btn.compare"),delegate {Go("compare");}):null,B(L("btn.find"),delegate {finding=!finding;Draw();if(finding)FocusOn("TextBox|"+L("say.find_field"));}),B(L("btn.add_file"),AddFile)));
         if(finding)FindModels();
         if(chosen!=null)Right(B(L(local && pick==model?"btn.to_speed":"btn.use_to_speed"),delegate {if(local && pick==model)Go("speed");else Use(pick,true,"speed");},"Primary"));
         else if(!local && model!="")Right(B(L("btn.to_skills"),delegate {Go("skills");},"Primary"));
     }
+    bool folderAsked;
     void FindModels(){
+        // The folder of the downloads is shown at once, so that Hugging Face can be searched without anything else first.
+        if(folder=="" && !folderAsked){folderAsked=true;Ask("models.py","--folder \"?\"",false,ReadFolder,delegate {Draw();});}
         var words=Edit(findWords);words.TextChanged+=delegate {findWords=words.Text;};
         Action search=delegate {searched=true;library.Clear();Ask("models.py","--search \""+Regex.Replace(findWords,@"[^\w .:-]","")+"\"",false,delegate(Data row){if(Value(row,"event")=="found")library=Rows(row,"models");},delegate {searched=false;note=library.Count==0 && hub.Count==0?L("wizard.nothing"):"";});string plain=Regex.Replace(findWords,@"[^\w .:-]","").Trim();hub=new List<Data>();if(plain!="")Ask("models.py","--hub \""+plain+"\"",false,delegate(Data row){ReadFolder(row);if(Value(row,"event")=="hub")hub=Rows(row,"models");},delegate {if(hub.Count>0)note="";Draw();});Draw();};
         words.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e){if(e.Key==System.Windows.Input.Key.Enter)search();};

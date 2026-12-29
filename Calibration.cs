@@ -48,7 +48,7 @@ sealed partial class Calibration {
     [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,int message,IntPtr w,IntPtr l);
     static readonly int ResultsMessage=RegisterWindowMessage("HeyYak-Calibration-Results");
-    static bool showResults;
+    static bool showResults,showFind; // --find opens the page of models with the search for Hugging Face and Ollama open.
     [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindow(string kind,string title);
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Edges {public int Left,Top,Right,Bottom;}
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Edges edges);
@@ -65,7 +65,7 @@ sealed partial class Calibration {
     [STAThread] static void Main(string[] args){
         bool first;
         using(var one=new System.Threading.Mutex(true,"Local\\HeyYak-Calibration",out first)){
-            showResults=args.Length>1 && args[1]=="--results";
+            showResults=args.Length>1 && args[1]=="--results";showFind=args.Length>1 && args[1]=="--find";
             if(!first){
                 if(showResults)PostMessage(new IntPtr(0xFFFF),ResultsMessage,IntPtr.Zero,IntPtr.Zero);
                 foreach(var other in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName))if(other.MainWindowHandle!=IntPtr.Zero){ShowWindow(other.MainWindowHandle,9);SetForegroundWindow(other.MainWindowHandle);}
@@ -254,7 +254,7 @@ sealed partial class Calibration {
         clickClear=delegate {foreach(var t in targets)clear(t);popup.IsOpen=false;check.IsChecked=false;Say("");};
         win.PreviewKeyDown+=delegate(object sender,KeyEventArgs e){if(e.Key==Key.Escape && job!=null && job.Kind=="clicks"){StopNow();e.Handled=true;}};
         win.Closed+=delegate {closed=stop=true;poll.Stop();popup.IsOpen=false;closeHand();if(this.ring!=null)this.ring.Close();if(web!=null)web.Stop();StopExam();List<System.Windows.Forms.Form> left;lock(places)left=places.Values.ToList();foreach(var open in left)try{open.BeginInvoke(new Action(open.Dispose));}catch(InvalidOperationException){}};
-        page=showResults?"results.tests":"model";return win;
+        page=showResults?"results.tests":"model";finding=showFind;return win;
     }
     void ToolPages(){
         Add("clicks.buttons","clicks",ClicksPage);Add("clicks.menus","clicks",ClicksPage);Add("clicks.timing","clicks",TimingPage);

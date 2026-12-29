@@ -855,12 +855,13 @@ def main():
         engine.release();gone=engines.remove(a.engine_remove)
         if gone:engine.without(a.engine_remove,engines.found())
         return say(event="engine_removed",ok=gone)
-    if not engine.awake():return say(event="no_server",pc=hardware())
-    if a.get:return get(a.get)
+    # A file of the person is read from the disk and needs no Ollama.
     if a.add_file:
         try:name=engine.add_own(a.add_file)
         except (OSError,ValueError,KeyError):name=""
         return say(event="added",ok=bool(name),model=name)
+    if not engine.awake():return say(event="no_server",pc=hardware())
+    if a.get:return get(a.get)
     if a.speed or a.see or a.clear or a.places or a.layout or a.engine or a.contest or a.strain or a.prove:
         lock=alone()
         if not lock:return say(event="busy")

@@ -5563,3 +5563,12 @@ Date: 2026-12-28. Source before: alpha.722 (8ad3af4). Files: Look.cs worker.py r
 - alpha.723: a laid-out answer takes its direction from its words (more Hebrew or Arabic letters than Latin ones: right to left), set on the answer itself, since it is built piece by piece and the bound direction did not follow it; the cards, steps, checklist and buttons under it follow the same direction. The model and the page reading are told to write a Hebrew or Arabic answer wholly in that language, with a Latin-only name at the end of its point.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.724 One models folder; model search and download always visible
+
+Date: 2026-12-28. Source before: alpha.723 (22ea351). Files: runtime_yak.py ManagedLocal.cs Wizard.cs Calibration.cs Chat.cs models.py languages.txt
+
+- Owner (through the parent session): all of Yak's models in one folder. Yak's own downloads went to %LOCALAPPDATA%\HeyYak\Models while the studio's went to the folder chosen in the studio. Owner also could not find search and download of models from Hugging Face and Ollama: in the studio the Find and Add-a-file buttons showed only while Ollama answered, and the local-model settings page offered only "Download a small ready model" without saying what it is.
+- alpha.724: the folder chosen in the model studio (models-folder.json) is now the one folder of all models: the runtime downloads and Yak's own small model (Qwen3 4B) use it too, and a model still in the old folder is found there. On this computer the folder is set locally and the two downloaded models were moved into it. In the studio, Find and Add a file are always shown; Hugging Face search and download and adding a file work without Ollama, and the download folder shows as soon as Find opens. The local-model settings page starts with a short explanation and a button "Find and download models (Hugging Face, Ollama)" that opens the studio with the search open; Yak's own small model is named so, with its size, and only Repair shows once it is installed; the llama.cpp controls are marked as for experts.
+
+STATUS: built. The result in the real Yak follows.

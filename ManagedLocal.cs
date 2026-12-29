@@ -65,7 +65,18 @@ sealed partial class Yak {
     }
     string ManagedRoot {get{return Path.Combine(home,"Runtime","LocalAI");}}
     string ManagedEngine {get{return Path.Combine(ManagedRoot,"managed-b13368-cuda12.4");}}
-    string ManagedModel {get{return Path.Combine(home,"Models","Qwen3-4B",ModelFile);}}
+    // All of Yak's models stand in one folder: the one chosen in the model studio, else Yak's own. A model that still lies in Yak's own folder is found there.
+    string ModelsHome {get{
+        try{
+            var m=System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(home,"models-folder.json")),"\"folder\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+            if(m.Success){var chosen=m.Groups[1].Value.Replace("\\\\","\\");if(Directory.Exists(chosen))return chosen;}
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+        return Path.Combine(home,"Models");
+    }}
+    string ManagedModel {get{
+        var there=Path.Combine(ModelsHome,"Qwen3-4B",ModelFile);var old=Path.Combine(home,"Models","Qwen3-4B",ModelFile);
+        return !File.Exists(there) && File.Exists(old)?old:there;
+    }}
     string ManagedInstallStatus() {
         if(managedServer!=null)try{if(!managedServer.HasExited && managedGpu)return L("local.running");}catch(Exception){}
         if(File.Exists(Path.Combine(ManagedEngine,"verified.txt")) &&

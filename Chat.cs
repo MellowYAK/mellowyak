@@ -807,9 +807,12 @@ sealed partial class Yak {
         pages[3].Children.Add(BrainMediaRole("brain.video","brain.video_help",true));
         pages[4].Children.Add(BrainModelRole("brain.story","brain.story_help",false));
         var localContent=new StackPanel();localContent.Children.Add(BrainHeading("brain.local"));
-        localContent.Children.Add(new TextBlock {Text=ManagedInstallStatus(),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(3,4,3,8)});
-        Add(localContent,L("local.managed"),ShowManagedSetup);
-        Add(localContent,L("local.repair"),ShowManagedSetup);
+        // First what most people come for: finding and downloading a model, in the model studio. Yak's own small model and the expert controls come after it.
+        localContent.Children.Add(new TextBlock {Text=L("local.page_help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(3,4,3,8)});
+        var find=Add(localContent,L("local.find_models"),delegate {OpenStudio("--find");});find.Background=Ink("Accent");find.Foreground=Brushes.White;find.FontWeight=FontWeights.SemiBold;
+        string own=ManagedInstallStatus();localContent.Children.Add(new TextBlock {Text=own,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(3,12,3,8)});
+        if(own==L("local.installed") || own==L("local.running"))Add(localContent,L("local.repair"),ShowManagedSetup);else Add(localContent,L("local.managed"),ShowManagedSetup);
+        localContent.Children.Add(new TextBlock {Text=L("local.expert_help"),TextWrapping=TextWrapping.Wrap,Opacity=.75,Margin=new Thickness(3,14,3,4)});
         while(local.Children.Count>0){var item=local.Children[0];local.Children.RemoveAt(0);localContent.Children.Add(item);}
         pages[5].Children.Add(BrainYakRole());
         pages[6].Children.Add(BrainCard(localContent));
