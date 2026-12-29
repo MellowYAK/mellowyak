@@ -497,7 +497,7 @@ sealed partial class Calibration {
         return text; // the tries kept from earlier searches are told on the setup page and in the details
     }
     // Whether a card drives a screen: the probe lists the screens it is connected to.
-    static bool Drives(Data h){object v;if(!h.TryGetValue("display_luids",out v))return true;if(v==null)return false;var e=v as System.Collections.IEnumerable;if(e==null || v is string)return true;foreach(var x in e)return true;return false;}
+    static bool Drives(Data h){object v;if(!h.TryGetValue("display_luids",out v) || v==null)return false;var e=v as System.Collections.IEnumerable;if(e==null || v is string)return true;foreach(var x in e)return true;return false;}
     void SeedsFile(string what){
         Data got=null;
         Ask("models.py",what+" --of \""+model+"\"",true,delegate(Data d){if(Value(d,"event")=="seeds")got=d;},delegate {
@@ -576,8 +576,8 @@ sealed partial class Calibration {
         var gpus=Rows(Part(advice,"hardware"),"gpus");
         var art=new DeviceArt(Rows(advice,"cards").Select(c=>{var h=gpus.FirstOrDefault(x=>Value(x,"name")==Value(c,"name"));
             return new DeviceArt.Device {Id=Value(c,"id"),Name=Value(c,"name"),Vendor=Value(c,"vendor"),Mb=Number(c,"total"),Integrated=Yes(c,"integrated"),Display=h==null || Drives(h)};}),L);
-        art.Margin=new Thickness(0,10,0,6);
-        foreach(var t in new FrameworkElement[]{title,device,art,counts,progress,phase,eta})box.Children.Add(t);
+        var artFit=new Viewbox {Stretch=System.Windows.Media.Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,10,0,6),Child=art};
+        foreach(var t in new FrameworkElement[]{title,device,artFit,counts,progress,phase,eta})box.Children.Add(t);
         Put(Frame(box,"Page","Line",16));
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
         var start=T("");var best=T("");

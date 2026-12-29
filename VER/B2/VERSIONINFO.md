@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.755 A look for each card series
+2026-12-29. From alpha.754. Owner request: cards of different series must look apart. The drawing alone reads the card name (display only; no decision of Yak or the tuner reads it): the series picks the cooler colours and pattern (NVIDIA greens: 50 black with glowing edge, 40 grey with X ribs, 30 graphite with stripes, 20 silver frame, GTX dark with angles; AMD reds: RX 9000 glow, 7000 band, 6000 silver with stripes, 5000 and older red with angles; Intel blues: Arc B white with glow, Arc A dark with band), the tier (50 to 90) its size and fan count together with memory. Unknown names are drawn from vendor and memory. Fixed: a card the probe lists without screens (field missing) was drawn with fans; the processor was cut at the right edge (the drawing now shrinks to fit the page).
+
 ### Alpha.754 Devices drawn apart, only those in use
 2026-12-29. From alpha.753. Owner review: the cards looked alike and too small. Now a card with more memory is drawn bigger; a card that drives no screen (the probe lists no screens) gets a brushed metal body with a grille and a blower whose vents glow and blow air while it works; a card that drives screens gets a coloured cooler with stripes, fans (one to three by memory) and a light bar that changes colour while it works; integrated graphics a chip on a board. Only the devices of the current try are shown: one card, both cards, or cards with computer memory and processor (with a moving magnifier over the memory). A sign above them says the phase (arrow in, eye, pen, tick, snowflake, arrow out, hourglass). Fixed: a card the probe lists with no screens was drawn as a screen card.
 

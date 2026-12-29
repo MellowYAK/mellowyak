@@ -19,7 +19,7 @@ sealed class DeviceArt : Canvas {
     sealed class Drawn {
         public Device D;public Border Frame;public Canvas Root;public double W,H;
         public List<Rectangle> Chips=new List<Rectangle>();public List<RotateTransform> Fans=new List<RotateTransform>();
-        public Rectangle Scan,Light;public List<Rectangle> Vents=new List<Rectangle>();
+        public Rectangle Scan,Light;public Color Accent;public List<Rectangle> Vents=new List<Rectangle>();
     }
     readonly List<Drawn> parts=new List<Drawn>();readonly Canvas fx=new Canvas();readonly List<FrameworkElement> flying=new List<FrameworkElement>();
     readonly DispatcherTimer timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(33)};readonly DateTime born=DateTime.Now;
@@ -31,7 +31,7 @@ sealed class DeviceArt : Canvas {
         foreach(var d in devices.Where(x=>x.Kind=="gpu"))parts.Add(Card(d));
         ram=Ram();cpu=Cpu();lens=Lens();sign=new Canvas {Width=60,Height=44};
         Children.Add(fx);Children.Add(lens);Children.Add(sign);
-        SizeChanged+=delegate {Arrange();};timer.Tick+=delegate {Frame();};
+        timer.Tick+=delegate {Frame();};
         Loaded+=delegate {timer.Start();};Unloaded+=delegate {timer.Stop();};
     }
     static Color Of(string v){
@@ -51,8 +51,8 @@ sealed class DeviceArt : Canvas {
         t.SetResourceReference(TextBlock.ForegroundProperty,"Text");return t;
     }
     Drawn Card(Device d){
-        double share=Math.Min(1,Math.Max(0,d.Mb/24576.0));
-        var g=new Drawn {D=d,W=d.Integrated?150:210+110*share,H=d.Integrated?90:96+34*share};
+        var look=Style(d);
+        var g=new Drawn {D=d,W=d.Integrated?150:210+140*look.Size,H=d.Integrated?90:96+46*look.Size,Accent=look.Accent};
         g.Root=new Canvas {Width=g.W+16,Height=g.H+52};
         Color brand=Of(d.Vendor);
         if(d.Integrated){
@@ -74,10 +74,11 @@ sealed class DeviceArt : Canvas {
                 for(int i=0;i<5;i++){var v=new Rectangle {Width=34,Height=4,RadiusX=2,RadiusY=2,Fill=S(0x55,0x5C,0x66)};At(v,g.W-32,16+i*((g.H-34)/5));g.Root.Children.Add(v);g.Vents.Add(v);}
             } else {
                 // card that drives screens: a coloured cooler with fans, more fans on a bigger card, and a light bar
-                var shroud=new Rectangle {Width=g.W-4,Height=g.H-22,RadiusX=12,RadiusY=12,Fill=G(Color.FromRgb(0x3A,0x3F,0x48),Color.FromRgb(0x20,0x23,0x28))};At(shroud,10,8);g.Root.Children.Add(shroud);
-                for(int i=0;i<3;i++){var stripe=new Rectangle {Width=10,Height=g.H-22,Fill=new SolidColorBrush(Color.FromArgb(90,brand.R,brand.G,brand.B)),RenderTransform=new SkewTransform(-25,0)};At(stripe,22+i*16,8);g.Root.Children.Add(stripe);}
-                g.Light=new Rectangle {Width=g.W-40,Height=5,RadiusX=2,RadiusY=2,Fill=new SolidColorBrush(brand)};At(g.Light,28,12);g.Root.Children.Add(g.Light);
-                int fans=d.Mb<=4096?1:d.Mb>=16384?3:2;double size=Math.Min(g.H-36,(g.W-40)/fans-8),start=8+(g.W-fans*(size+8))/2+4;
+                brand=look.Accent;double sw=g.W-4,sh=g.H-22;
+                var shroud=new Rectangle {Width=sw,Height=sh,RadiusX=12,RadiusY=12,Fill=G(look.Top,look.Bottom)};At(shroud,10,8);g.Root.Children.Add(shroud);
+                Pattern(g.Root,look,sw,sh);
+                g.Light=new Rectangle {Width=g.W-40,Height=5,RadiusX=2,RadiusY=2,Fill=new SolidColorBrush(brand)};At(g.Light,28,look.Pattern=="glow"?8+sh-9:12);g.Root.Children.Add(g.Light);
+                int fans=look.Fans;double size=Math.Min(g.H-36,(g.W-40)/fans-8),start=8+(g.W-fans*(size+8))/2+4;
                 for(int i=0;i<fans;i++){
                     var fan=new Canvas {Width=size,Height=size};
                     fan.Children.Add(new Ellipse {Width=size,Height=size,Fill=S(0x14,0x16,0x19),Stroke=S(0x60,0x67,0x72),StrokeThickness=2});
@@ -93,6 +94,56 @@ sealed class DeviceArt : Canvas {
         var mem=Label(String.Format(say("art.memory"),(d.Mb/1024).ToString("0.#")),12);mem.Opacity=.7;At(mem,8,g.H+38);g.Root.Children.Add(mem);
         g.Frame=new Border {CornerRadius=new CornerRadius(12),BorderThickness=new Thickness(2),Padding=new Thickness(4),Child=g.Root};
         Children.Add(g.Frame);return g;
+    }
+    // Only the drawing reads the card's name: the series picks the cooler's colours and pattern, the tier its size and fans,
+    // so cards look apart. A name the drawing does not know is drawn from its vendor and memory. Nothing else reads this.
+    sealed class Look {public Color Top=Color.FromRgb(0x3A,0x3F,0x48),Bottom=Color.FromRgb(0x20,0x23,0x28),Accent;public string Pattern="stripes";public int Fans;public double Size;}
+    static Look Style(Device d){
+        string n=(d.Name ?? "").ToUpperInvariant();double mem=Math.Min(1,Math.Max(0,d.Mb/24576.0));
+        var k=new Look {Accent=Of(d.Vendor),Fans=d.Mb<=4096?1:d.Mb>=16384?3:2,Size=mem};
+        var m=System.Text.RegularExpressions.Regex.Match(n,@"\b(RTX|GTX|RX|ARC)\s*([AB])?\s*(\d{3,4})");
+        if(!m.Success)return k;
+        string line=m.Groups[1].Value,letter=m.Groups[2].Value;int num=int.Parse(m.Groups[3].Value);
+        int gen,tier;
+        if(line=="ARC"){gen=letter=="B"?2:1;tier=num/100;}
+        else if(num>=1000){gen=num/1000;tier=0;}
+        else {gen=num/100;tier=(num/10)%10;}
+        if(num>=1000 && line!="ARC")tier=(num/10)%10;   // 5090 -> 9, 3050 -> 5, 7900 -> 0 (AMD: 7900 tier is 9)
+        if(line=="RX" && num>=1000)tier=(num/100)%10;   // RX 7900 -> 9, RX 6600 -> 6
+        if(line=="RX" && num<1000)tier=(num/10)%10;     // RX 580 -> 8
+        double tierSize=tier>=9?1:tier>=8?.85:tier>=7?.68:tier>=6?.5:tier>=5?.32:.2;
+        k.Size=Math.Min(1.1,.6*tierSize+.4*mem+(tier>=9?.1:0));
+        k.Fans=tier>=8?3:tier==7?(d.Mb>=12288?3:2):tier==6?2:tier==5?(d.Mb>4096?2:1):1;
+        Func<int,int,int,Color> C=(r,g,b)=>Color.FromRgb((byte)r,(byte)g,(byte)b);
+        if(line=="RTX" || line=="GTX"){
+            if(gen==5){k.Top=C(0x18,0x1A,0x1E);k.Bottom=C(0x08,0x09,0x0B);k.Accent=C(0x8C,0xE0,0x10);k.Pattern="glow";}
+            else if(gen==4){k.Top=C(0x44,0x48,0x50);k.Bottom=C(0x26,0x29,0x2E);k.Accent=C(0xA4,0xD6,0x5E);k.Pattern="xribs";}
+            else if(gen==3){k.Top=C(0x32,0x36,0x3C);k.Bottom=C(0x1A,0x1C,0x20);k.Accent=C(0x76,0xB9,0x00);k.Pattern="stripes";}
+            else if(gen==2){k.Top=C(0x9A,0xA0,0xA8);k.Bottom=C(0x5E,0x64,0x6E);k.Accent=C(0x4E,0x8A,0x00);k.Pattern="frame";}
+            else {k.Top=C(0x2A,0x2C,0x30);k.Bottom=C(0x12,0x13,0x15);k.Accent=C(0x5F,0x9E,0x00);k.Pattern="angles";}
+        } else if(line=="RX"){
+            if(gen==9){k.Top=C(0x1C,0x1C,0x20);k.Bottom=C(0x0A,0x0A,0x0C);k.Accent=C(0xFF,0x30,0x30);k.Pattern="glow";}
+            else if(gen==7){k.Top=C(0x30,0x30,0x36);k.Bottom=C(0x16,0x16,0x1A);k.Accent=C(0xED,0x1C,0x24);k.Pattern="band";}
+            else if(gen==6){k.Top=C(0xA8,0xAC,0xB2);k.Bottom=C(0x6A,0x6E,0x76);k.Accent=C(0xC8,0x10,0x2E);k.Pattern="stripes";}
+            else {k.Top=C(0xA0,0x12,0x1A);k.Bottom=C(0x5C,0x08,0x10);k.Accent=C(0xFF,0x6A,0x6A);k.Pattern="angles";}
+        } else {
+            if(gen==2){k.Top=C(0xE8,0xEC,0xF2);k.Bottom=C(0xB4,0xBC,0xC8);k.Accent=C(0x2E,0x8B,0xFF);k.Pattern="glow";}
+            else {k.Top=C(0x22,0x26,0x30);k.Bottom=C(0x10,0x12,0x18);k.Accent=C(0x00,0x71,0xC5);k.Pattern="band";}
+        }
+        return k;
+    }
+    static void Pattern(Canvas root,Look k,double w,double h){
+        var a=k.Accent;
+        switch(k.Pattern){
+            case "stripes":for(int i=0;i<3;i++){var r=new Rectangle {Width=10,Height=h,Fill=new SolidColorBrush(Color.FromArgb(110,a.R,a.G,a.B)),RenderTransform=new SkewTransform(-25,0)};At(r,22+i*16,8);root.Children.Add(r);}break;
+            case "xribs":foreach(var pts in new[]{new[]{0.0,0.0,1.0,1.0},new[]{0.0,1.0,1.0,0.0}}){var l=new System.Windows.Shapes.Line {X1=14+pts[0]*(w-8),Y1=10+pts[1]*(h-4),X2=14+pts[2]*(w-8),Y2=10+pts[3]*(h-4),StrokeThickness=6,Stroke=new SolidColorBrush(Color.FromArgb(150,0xD8,0xDC,0xE2))};root.Children.Add(l);}
+                {var bar=new Rectangle {Width=w*.3,Height=4,Fill=new SolidColorBrush(a)};At(bar,10+w*.35,8+h-6);root.Children.Add(bar);}break;
+            case "frame":{var f=new Rectangle {Width=w-14,Height=h-12,RadiusX=9,RadiusY=9,Stroke=new SolidColorBrush(a),StrokeThickness=3};At(f,17,14);root.Children.Add(f);}break;
+            case "glow":{var f=new Rectangle {Width=w,Height=h,RadiusX=12,RadiusY=12,Stroke=new SolidColorBrush(a),StrokeThickness=2,Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=a,BlurRadius=14,ShadowDepth=0,Opacity=.9}};At(f,10,8);root.Children.Add(f);}break;
+            case "band":{var b=new Rectangle {Width=w,Height=h*.28,Fill=new SolidColorBrush(Color.FromArgb(120,a.R,a.G,a.B))};At(b,10,8+h*.36);root.Children.Add(b);}break;
+            case "angles":{var p=new Polygon {Points=new PointCollection{new Point(10,8),new Point(10+w*.28,8),new Point(10+w*.16,8+h),new Point(10,8+h)},Fill=new SolidColorBrush(Color.FromArgb(140,a.R,a.G,a.B))};root.Children.Add(p);
+                var q=new Polygon {Points=new PointCollection{new Point(10+w*.84,8),new Point(10+w,8),new Point(10+w,8+h),new Point(10+w*.72,8+h)},Fill=new SolidColorBrush(Color.FromArgb(140,a.R,a.G,a.B))};root.Children.Add(q);}break;
+        }
     }
     Border Ram(){
         var c=new Canvas {Width=150,Height=110};
@@ -122,13 +173,14 @@ sealed class DeviceArt : Canvas {
         double x=6;bool any=active.Count>0;
         foreach(var g in parts){
             bool show=!any || active.Contains(g.D.Name);g.Frame.Visibility=show?Visibility.Visible:Visibility.Collapsed;
-            if(!show)continue;At(g.Frame,x,4);x+=g.W+40;
+            if(!show)continue;At(g.Frame,x,4);x+=g.W+44;
         }
         ram.Visibility=useRam?Visibility.Visible:Visibility.Collapsed;cpu.Visibility=useCpu?Visibility.Visible:Visibility.Collapsed;
-        if(useRam){At(ram,x,24);x+=180;}
+        if(useRam){At(ram,x,24);x+=184;}
         if(useCpu){At(cpu,x,24);x+=140;}
         lens.Opacity=useRam?1:0;
-        At(sign,Math.Max(6,Math.Min(ActualWidth-70,x-30)),2);
+        At(sign,Math.Max(6,x-40),2);
+        Width=Math.Max(200,x);   // the page fits the drawing to its width
     }
     public void Show(IEnumerable<string> names,string way,string now){
         active=new HashSet<string>(names ?? new string[0]);phase=now ?? "";
@@ -170,7 +222,7 @@ sealed class DeviceArt : Canvas {
             if(g.Scan!=null){g.Scan.Opacity=on && phase=="reading" && !still ? 0.9 : 0;if(on && phase=="reading")Canvas.SetLeft(g.Scan,10+((t*150)%(g.W-30)));}
             // the light bar of a screen card changes colour while it works; the vents of a compute card glow warm
             if(g.Light!=null && on && Busy && !still && g.D.Display && !g.D.Integrated){var hue=(t*60)%360;g.Light.Fill=new SolidColorBrush(Hue(hue));}
-            else if(g.Light!=null && g.D.Display && !g.D.Integrated)g.Light.Fill=new SolidColorBrush(Of(g.D.Vendor));
+            else if(g.Light!=null && g.D.Display && !g.D.Integrated)g.Light.Fill=new SolidColorBrush(g.Accent);
             for(int i=0;i<g.Vents.Count;i++)g.Vents[i].Fill=on && Busy?(Brush)S(0xFF,(byte)(0x8C+0x40*Math.Sin(t*5+i)),0x40):S(0x55,0x5C,0x66);
         }
         if(useRam && !still){double rx=Canvas.GetLeft(ram);Canvas.SetLeft(lens,rx+20+(Math.Sin(t*1.3)+1)*45);Canvas.SetTop(lens,40+Math.Cos(t*2)*8);}
