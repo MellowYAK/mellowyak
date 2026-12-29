@@ -6742,4 +6742,4 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 2026-12-29. From 0.1.0-alpha.739. Files: Wizard.cs, languages.txt, probe.py, engine.py and optimizer.py.
 Show engine help, defaults and editable ranges, persist choices per build and constrain seeds, sweeps and sampling. Zero remains the default reference. Unsupported options are read-only. Experimental switches are limited to performance options. Read-only space confirmed batch, attention and filtered switches. Hardware behavior requires owner testing.
-Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: fix one setting and exclude another, then check that the search respects both.
+Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source ec5a8fb pushed to main. No installation or speed search by the assistant. Owner check: fix one setting and exclude another, then check that the search respects both.
