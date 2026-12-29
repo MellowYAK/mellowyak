@@ -496,6 +496,8 @@ sealed partial class Calibration {
         string text=String.Format(L("run.try_of"),number-had,of-had)+" · "+String.Format(L("run.tries_left"),Math.Max(0,of-number));
         return text; // the tries kept from earlier searches are told on the setup page and in the details
     }
+    // Whether a card drives a screen: the probe lists the screens it is connected to.
+    static bool Drives(Data h){object v;if(!h.TryGetValue("display_luids",out v))return true;var e=v as System.Collections.IEnumerable;if(e==null || v is string)return true;foreach(var x in e)return true;return false;}
     void SeedsFile(string what){
         Data got=null;
         Ask("models.py",what+" --of \""+model+"\"",true,delegate(Data d){if(Value(d,"event")=="seeds")got=d;},delegate {
@@ -570,7 +572,12 @@ sealed partial class Calibration {
         var counts=T("");var phase=T("");var change=T("",15,"Soft");var eta=T("",15,"Soft");
         // The card says only what is needed at a glance: what runs, how far it is, what happens now and how long is left. The rest is under Show details.
         var progress=new ProgressBar {Height=8,Minimum=0,Maximum=1,Margin=new Thickness(0,8,0,8)};AutomationProperties.SetName(progress,L("run.progress"));
-        foreach(var t in new FrameworkElement[]{title,device,counts,progress,phase,eta})box.Children.Add(t);
+        // A drawing of this computer's devices, built from what the probe found; the ones in use light up and move with the phase.
+        var gpus=Rows(Part(advice,"hardware"),"gpus");
+        var art=new DeviceArt(Rows(advice,"cards").Select(c=>{var h=gpus.FirstOrDefault(x=>Value(x,"name")==Value(c,"name"));
+            return new DeviceArt.Device {Id=Value(c,"id"),Name=Value(c,"name"),Vendor=Value(c,"vendor"),Mb=Number(c,"total"),Integrated=Yes(c,"integrated"),Display=h==null || Drives(h)};}),L);
+        art.Margin=new Thickness(0,10,0,6);
+        foreach(var t in new FrameworkElement[]{title,device,art,counts,progress,phase,eta})box.Children.Add(t);
         Put(Frame(box,"Page","Line",16));
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
         var start=T("");var best=T("");
@@ -602,6 +609,9 @@ sealed partial class Calibration {
                 Number(p,"overall")>0 && Number(p,"total")>0 && order.Count>1?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
             if(name=="busy")action+=" · "+String.Format(L("run.load_reason"),Value(p,"cpu"),Value(p,"gpu"));
             if(name=="idle")action+=" · "+String.Format(L("run.input_reason"),Value(p,"input_age"));
+            {var cur=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==Value(p,"arm"));
+             var used=cur!=null?Rows(cur,"devices").Select(d=>Value(d,"name")).ToList():new List<string>();
+             string kindNow=w==""?"":(w.IndexOf(':')<0?w:w.Substring(0,w.IndexOf(':')));art.Show(used,kindNow,name);}
             if(Number(p,"total")>0 && Number(p,"overall")>0){progress.Maximum=Number(p,"total");progress.Value=Number(p,"overall")-1;}
             phase.Text=action+" · "+Seconds(Number(p,"seconds"))+(Number(p,"of_seconds")>0?" / "+Seconds(Number(p,"of_seconds")):"");
             Func<string,string> armName=a=>{var g=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==a);return g==null?"":Joined(" · ",PlainBuild(Value(g,"build")),WayName(Value(g,"requested")));};
