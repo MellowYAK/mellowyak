@@ -3550,8 +3550,10 @@ def known_sites(req,text):
         with db() as c:rows=c.execute("SELECT id,program,title,body,ok,fail FROM memory WHERE kind='site' AND status='active' ORDER BY ok-fail DESC,updated DESC LIMIT 200").fetchall()
         # Words of the request also meet with a preposition written onto them, as in "tofacebook".
         near=lambda a,b:sum(any(x in y or y in x for y in b) for x in a);long=lambda s:{w for w in __import__("re").findall(r"\w{5,}",str(s).casefold())};asked_now=long(req.get("goal",""))
+        # The name of a site is often said in another language than the one in which it is written.
+        heard={sound_of(w) for w in __import__("re").findall(r"\w{3,}",str(req.get("goal","")))}
         for ident,site,title,body,ok,fail in rows:
-            data=json.loads(body);search=data.get("search") or {};named=bool(recall_keys(site.split(".")[0])&talk);alike=max(len(recall_keys(data.get("asked",""))&goal),near(long(data.get("asked","")),asked_now))
+            data=json.loads(body);search=data.get("search") or {};name=sound_of(site.split(".")[0]);named=bool(recall_keys(site.split(".")[0])&talk) or len(name)>2 and any(name in (s,s[1:]) for s in heard);both=recall_keys(data.get("asked",""))&goal;plainly=sum(not k.startswith("~") for k in both);alike=max(plainly,len(both)-plainly,near(long(data.get("asked","")),asked_now))
             if named or alike>=2 or search and alike:found.append((named,alike,bool(search),ident,title,dict(site=site,address=data["address"],led_to=title,person_asked=data.get("asked"),pressed=data.get("way") or None,**(dict(search=search) if search else {}),confidence=confidence(ok,fail))))
         found.sort(key=lambda r:r[:3],reverse=True);found=found[:5]
         req["_sites_known"]=[r[5] for r in found]

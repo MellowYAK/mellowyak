@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.778 Stopped requests are named so, and unrelated sites are no longer offered
+2026-12-29. From alpha.777. Goal: what two real stopped requests showed on alpha.777. A request that was stopped before the worker could say its last word was recorded as broken off; it is now called stopped, and a request that has ended is not shown as working while its record is being packed. Two real requests that shared only the word open were given five unrelated websites from memory: one shared word was counted twice, by its letters and by its sound. It counts once now. A site is also found when its name is said in another language, such as Facebook in Hebrew or Russian. Measured: the long wait of 18 s in the second request was the local model reading its rules, not the recording; the file is written by a thread of its own. Files: runs.py, runtime_yak.py. Not yet checked: a request that ends with Yes, the window What Yak did.
+
 ### Alpha.777 Always the newest installed version
 2026-12-29. From alpha.776. Each installed version lies in a folder of its own and started only itself, so an old file or an old window kept starting an old version (alpha.749 ran while 774 was installed). HeyYak.exe and YakCalibration.exe now look for a newer installed version at the start, start that one with the same arguments and end (Newest.cs). The argument --this-version keeps the version that was started. Limits: versions before this one cannot hand over, and a Yak that is already running stays until it is closed.
 

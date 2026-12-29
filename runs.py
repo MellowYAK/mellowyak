@@ -291,14 +291,14 @@ def summarize(lines):
         calls=len(calls),input=sum_("input_tokens"),cached=sum_("cached_tokens"),output=sum_("output_tokens"),reasoning=sum_("reasoning_tokens"),cost=round(sum_("cost_usd"),6),first=firsts[len(firsts)//2] if firsts else None,
         steps=sum(not s["look"] for s in steps),looks=sum(s["look"] for s in steps),failed=sum(s["failed"] for s in steps),fixes=len(fixes),seconds=round(lines[-1][0],1),timing=timing.get("totals") or {},
         thinking="kept" if "kept" in states else next(iter(states),"none"),program=str((begin_.get("in_front") or {}).get("program") or ""),window=str((begin_.get("in_front") or {}).get("title") or ""),
-        result="stopped" if any(k=="error" and p.get("where")=="dispatch" and p.get("type")=="InterruptedError" for _,k,p in lines) else (last or {}).get("kind") or "cut",reason=str((last or {}).get("reason") or ""),answer=str((last or {}).get("text") or "")[:1500],given={k:sorted(v) for k,v in given.items() if k})
+        result="stopped" if any(k=="error" and p.get("where")=="dispatch" and p.get("type")=="InterruptedError" or last is None and "InterruptedError" in (p.get("type"),p.get("error")) for _,k,p in lines) else (last or {}).get("kind") or "cut",reason=str((last or {}).get("reason") or ""),answer=str((last or {}).get("text") or "")[:1500],given={k:sorted(v) for k,v in given.items() if k})
 
 def short(place):
     """The summary of one record together with the verdict. A record without an end is closed first, when nobody writes to it any more."""
     row=read(place/"summary.json")
     if not row:
         plain=place/"run.jsonl"
-        if plain.exists() and time.time()-plain.stat().st_mtime<20:row=dict(summarize(rows(place)),running=True)
+        if plain.exists() and time.time()-plain.stat().st_mtime<20:row=summarize(rows(place));row.update({"running":True} if row["result"]=="cut" else {})
         else:
             try:row=close(place)
             except OSError:return {}
