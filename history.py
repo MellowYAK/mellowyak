@@ -1,0 +1,163 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
+"""Local measurement history. Only an explicit check adds a sample to an existing key."""
+import functools,hashlib,json,shutil,statistics,time
+from pathlib import Path
+import engine,tuner
+
+def digest(data):
+    return hashlib.sha1(json.dumps(data,sort_keys=True).encode()).hexdigest()
+
+@functools.lru_cache(maxsize=128)
+def file_id(path,size,mtime):
+    with open(path,"rb") as stream:
+        head=stream.read(4194304)
+        stream.seek(max(0,size-4194304))
+        return str(size)+"-"+hashlib.sha1(head+stream.read(4194304)).hexdigest()
+
+def identify(file):
+    path=Path(file);stat=path.stat()
+    return file_id(path,stat.st_size,stat.st_mtime_ns)
+
+@functools.lru_cache(maxsize=64)
+def facts(model):
+    try:
+        info=engine.facts(model)
+        if info or model in engine.read(engine.OWN):return info
+        item=next((r for r in engine.web(engine.OLLAMA+"/api/tags").get("models",[]) if r.get("name")==model),None)
+        if item and item.get("digest"):
+            return dict(model=model,model_id=item["digest"],only_ollama=True,mb=round(item.get("size",0)/2**20),context=0,layers=0,eyes="",eyes_mb=0,experts=0,sees=False)
+    except (OSError,ValueError,KeyError):return None
+
+@functools.lru_cache(maxsize=64)
+def installed(kind):
+    item=engine.read(engine.ENGINES).get(kind,{})
+    found=engine.program(kind) if kind!="ollama" else None
+    path=found[0] if found else engine.read(engine.SERVICE).get("program")
+    backend=item.get("backend") or "auto"
+    if found:
+        import re
+        hint=found[1].get("GGML_BACKEND_PATH","")+" "+str(path.parent.name)
+        match=re.search(r"(cuda\d+|vulkan|sycl|rocm|openvino|cpu)",hint.lower())
+        if match:backend=match[1]
+        elif found[2]:backend=re.sub(r"\d+$","",found[2][0]["id"]).lower()
+    version=str(item.get("version") or "local")
+    if path and Path(path).is_file():version+="-"+identify(path).split("-")[-1][:12]
+    return (kind or "base")+"@"+version+"/"+backend,backend
+
+def canon(about,layout):
+    out={k:v for k,v in layout.items() if k not in ("plain","engine","build","backend","env","zero_way") and v not in ("",None,False)}
+    if layout.get("engine")=="ollama":
+        return {k:layout[k] for k in ("context","batch","threads","num_gpu") if k in layout}
+    if layout.get("zero"):
+        return {k:out[k] for k in ("zero","cards","context","think") if k in out}
+    cards=out.get("cards",[])
+    out.setdefault("batch",512)
+    out.setdefault("context",16384)
+    out.setdefault("flash","auto")
+    if not about.get("experts"):
+        out.pop("experts_out",None);out.pop("cache",None)
+    if not about.get("eyes"):
+        for k in ("eyes","see_min","see_max"):out.pop(k,None)
+    if len(cards)<2:
+        out.pop("split",None);out.pop("way",None)
+    else:
+        out.setdefault("way","layer")
+        shares=out.get("split",[])
+        if sum(shares):out["split"]=[round(20*x/sum(shares)) for x in shares]
+    if not cards:out.pop("layers",None);out.pop("cards",None)
+    else:out["layers"]=layout.get("layers",999)
+    if not tuner.partly(about,layout):
+        out.pop("threads",None);out.pop("threads_batch",None)
+    if out.get("pack"):out["flash"]="on"
+    for k in ("features","disabled"):
+        if k in out:out[k]=sorted(out[k])
+    return out
+
+def arm_of(about,layout):
+    kind=layout.get("engine","")
+    build,backend=(layout["build"],layout.get("backend") or layout["build"].split("/")[-1]) if layout.get("build") else installed(kind)
+    way=tuner.way(layout)
+    return dict(engine=kind or "base",build=build,backend=backend,way=way,arm=build+"|"+way,model_id=about.get("model_id") or identify(about["file"]),about=about)
+
+def key(arm,layout,env):
+    return digest([arm["build"],arm["backend"],arm["model_id"],arm["way"],canon(arm["about"],layout),env])
+
+def fields(about,layout):
+    arm=arm_of(about,layout);env=layout.get("env",{})
+    ident=key(arm,layout,env);arm.pop("about")
+    return dict(arm,key=ident,env=env)
+
+def sample(row,check):
+    return dict({k:row[k] for k in (*engine.SHOWN,"time") if k in row and k!="places"},check=check)
+
+def load():
+    if not engine.TRIES.exists():return {}
+    data=json.loads(engine.TRIES.read_text(encoding="utf-8"))
+    if not isinstance(data,dict):raise ValueError("Invalid measurement history")
+    return data
+
+def migrate(model,about):
+    data=load();rows=data.get(model,[])
+    if not about or not any(not r.get("key") for r in rows):return
+    backup=engine.TRIES.with_name(time.strftime("engine-tries.backup-%Y%m%d-%H%M%S.json"))
+    if not backup.exists():shutil.copy2(engine.TRIES,backup)
+    for r in rows:
+        if r.get("key"):continue
+        r.update(fields(about,r["layout"]),migrated=True,stage="legacy",score=r.get("step"))
+        r["samples"]=[sample(r,False)]
+    engine.write(engine.TRIES,data)
+
+def add(model,layout,result,setting="",source="",check=False):
+    about=facts(model)
+    if not about or not result or result.get("why")=="stopped":return
+    migrate(model,about)
+    data=load();rows=data.setdefault(model,[])
+    row=fields(about,layout)
+    old=next((r for r in rows if r["key"]==row["key"]),None)
+    if old and not check:return old
+    row.update({k:result[k] for k in engine.SHOWN if k in result})
+    row.update(layout={k:v for k,v in layout.items() if k!="plain"},time=time.strftime("%Y-%m-%d %H:%M:%S"),score=result.get("step"),stage="zero" if layout.get("zero") else setting,setting=setting,source=source,cards=engine.fingerprint(),samples=[],check_only=check)
+    if not old:rows.append(row)
+    target=old or row
+    target["samples"].append(sample(row,check))
+    if check and row.get("ok") and not target.get("ok"):target.update({k:row[k] for k in engine.SHOWN if k in row})
+    for k in ("reading","writing","first_word","step","score","load","look"):
+        values=[s[k] for s in target["samples"] if s.get("ok") and s.get(k) is not None]
+        if values:target[k]=round(statistics.median(values),3)
+    target.update(runs=len(target["samples"]),time=row["time"])
+    engine.write(engine.TRIES,data)
+    return target
+
+def rows(model,arm=None):
+    about=facts(model)
+    migrate(model,about)
+    return [r for r in load().get(model,[]) if not arm or r.get("arm")==arm]
+
+def seen(key):
+    return any(r.get("key")==key for group in load().values() for r in group)
+
+def leader(model,arm):
+    return min((r for r in rows(model,arm) if r.get("ok")),key=lambda r:(-r["right"],r["score"]),default=None)
+
+def zero(model,arm):
+    return next((r for r in rows(model,arm) if r.get("stage")=="zero"),None)
+
+def seeds(model,arm,n=5):
+    old=[r for r in rows(model) if r.get("model_id")==arm["model_id"] and r.get("way")==arm["way"] and r.get("engine")==arm["engine"] and r.get("build")!=arm["build"] and r.get("ok") and r.get("stage")!="zero"]
+    return sorted(old,key=lambda r:(-r["right"],r["score"]))[:n]
+
+def delete(model,ident):
+    data=load();group=data.get(model,[])
+    def match(r):
+        return not ident or ident in (r.get("key"),engine.short(r["layout"]),"arm:"+digest(r.get("arm")),"engine:"+digest(r.get("engine")))
+    gone=[r for r in group if match(r)]
+    data[model]=[r for r in group if not match(r)]
+    if not data[model]:data.pop(model,None)
+    engine.write(engine.TRIES,data)
+    saved=engine.read(engine.PROFILES);profiles=saved.get(model,{})
+    for name,p in list(profiles.get("profiles",{}).items()):
+        if not ident or engine.short(p["layout"])==ident or (facts(model) and match(dict(fields(facts(model),p["layout"]),layout=p["layout"]))) or any(engine.mark(p["layout"])==engine.mark(r["layout"]) for r in gone):
+            if name==profiles.get("chosen"):p["history_deleted"]=True
+            else:profiles["profiles"].pop(name)
+    if profiles:engine.write(engine.PROFILES,saved)
+    return len(gone)

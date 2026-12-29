@@ -3918,7 +3918,7 @@ run.phase_settling|Waiting for memory and devices to be free|Ожидание о
 run.try_of|Try {0} of {1}|Попытка {0} из {1}
 run.try_number|Try {0}|Попытка {0}
 run.way_of|Group {0} of {1}|Группа {0} из {1}
-run.overall_of|{0} of {1} in all|Всего {0} из {1}
+run.overall_of|{0} of {1} new tries|Новая попытка {0} из {1}
 run.changing|Trying {0} — {1} instead of {2}|Проверяю параметр «{0}» — {1} вместо {2}
 run.config_zero|Engine defaults|Исходные настройки движка
 run.seed|Starting settings|Начальные настройки
@@ -3927,7 +3927,7 @@ run.start_point|Starting point|Исходный результат
 run.best_so_far|Best so far|Лучший результат
 run.chart_summary|Writing started at {0} and reached {1} tokens/s over {2} tries.|Начальная скорость записи — {0}, лучшая за {2} попыток — {1} токенов/с.
 run.legend|Reading (dashed) and writing (solid), each on its own scale. Stairs show the highest writing speed so far.|Чтение (пунктир) и запись (сплошная линия), каждое в своём масштабе. Ступени показывают лучшую скорость записи.
-run.default|Default|По умолчанию
+run.default|default|по умолчанию
 run.done|Finished|Завершено
 run.setting|Engine setting|Параметр движка
 setting.batch|Tokens per batch|Токенов в пакете
@@ -3951,3 +3951,28 @@ setting.way|Split mode|Режим разделения
 setting.lock|Lock memory|Закрепить память
 setting.talk|Communication|Обмен
 setting.context|Context|Контекст
+budget.title|How long should Yak search?|Как долго искать?
+budget.per_way|For each way|Для каждого способа
+budget.per_engine|For each engine|Для каждого движка
+budget.total|In total|Всего
+budget.until|Until a time|До указанного времени
+budget.forever|Until I stop it|Пока я не остановлю
+budget.time|Stop at (HH:MM)|Остановить в (ЧЧ:ММ)
+budget.number|Number of tries|Число попыток
+budget.summary|{0} groups × {1} tries = {2} tries|Групп: {0} × попыток: {1} = {2}
+budget.counts_done|Already measured: {0}. New tries: {1}.|Уже измерено: {0}. Новых попыток: {1}.
+budget.rounds|Yak goes through the groups in order, 10 tries at a time. Each result is saved.|Yak проверяет группы по очереди, по 10 попыток. Каждый результат сохраняется.
+budget.start_until|Search until {0}|Искать до {0}
+budget.start_forever|Search until I stop it|Искать, пока я не остановлю
+budget.checks|Check the best again (recommended)|Перепроверять лучший результат (рекомендуется)
+budget.checks_help|Three initial checks measure variation. Extra checks aim for 5% of the search time and do not use tries. Short runs may spend more on the initial checks.|Три начальные проверки оценивают разброс. На проверки отводится около 5% времени поиска, они не расходуют попытки. При коротком поиске начальные проверки могут занять больше времени.
+results.start_point|Starting point|Исходный результат
+results.config_zero|Engine defaults|Исходные настройки движка
+results.gain|Overall change: {0}%|Общее изменение: {0}%
+results.exhausted|Everything near the best result has been tried.|Все варианты вблизи лучшего результата проверены.
+configs.delete_arm|Delete this group|Удалить эту группу
+configs.delete_engine|Delete this engine’s results|Удалить результаты движка
+configs.delete_confirm|{0} for {1}? The active settings will stay in use.|{0} для {1}? Текущие настройки останутся в силе.
+say.everything_tried|Everything Yak can change here was tried.|Все доступные здесь настройки проверены.
+run.recheck|Checking the best again|Повторная проверка лучшего результата
+advice.case.ollama|Ollama decides where to put this model.|Ollama выбирает, где разместить эту модель.

@@ -5660,3 +5660,13 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 2026-12-29. From 0.1.0-alpha.732. Files: models.py, engine.py, Shell.cs, Wizard.cs, languages.txt.
 A 1.5 second heartbeat reports load, workload, checks and release. Show device names, current change, progress, estimated time and rates on stable controls. Plot reading and writing with a running writing maximum and an accessible summary. Until history v2 the first successful result provides the baseline.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 149c51a pushed to main. No installation or speed search by the assistant. Owner check: run any search and watch the phase update every 1–2 seconds and the best line rise.
+
+### Alpha.734 Studio tuner v2 phase 3 — Resume from versioned measurements
+
+2026-12-29. From 0.1.0-alpha.733. Files: history.py, models.py, engine.py, tuner.py, Look.cs, Wizard.cs, languages.txt, build.cmd, compiler packaging.
+Back up legacy rows before migration. Use canonical build and model keys, store check samples and show medians. Add group defaults, a three-check starting point, gain, optional checks, deletion by group or engine, counted targets and rotating timed or unlimited rounds. Initial checks can exceed 5% on short searches. Periodic checks wait for the champion block and remaining time allowance. Multiple build scheduling follows in phase 6. Package the module and import it in the compiler check.
+Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: stop midway and continue the next day, verify no repeated tries, baseline, gain and the 07:00 deadline.
+
+Build preflight deferred during an active Studio search. The worker and server exited naturally before compilation.
+
+Owner verified alpha.733 live phases, change, ETA and translations. Phase 3 addresses the reported gaps: compare the whole local history with the session, use the active profile as start, count only new tries, scale each chart series to its measured range with padding, show one decimal for first-word time and use lowercase default in sentences. The rising line still needs a run with a real improvement.

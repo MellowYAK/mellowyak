@@ -267,6 +267,12 @@ def arguments(about,layout,port):
         "-c",str(number("context",2048,262144,16384)),"-ngl",str(number("layers",0,999,999) if cards else 0),"-dev",",".join(cards) or "none","-b",str(max(2048,number("batch",32,8192,512))),"-ub",str(number("batch",32,8192,512)),
         "--reasoning","on" if layout.get("think") else "off"]
     if about.get("quiet") and not layout.get("think"):out+=["--chat-template-file",about["quiet"]]
+    if layout.get("zero"):
+        out=out[:out.index("-fit")]+["--no-webui","--jinja","-c",str(number("context",2048,262144,16384)),"-dev",",".join(cards) or "none"]
+        out+=["-sm","none","-ngl","999"] if layout.get("engine")=="ik" else ["-fit","on","-ngl","auto"]
+        if about.get("quiet") and not layout.get("think"):out+=["--chat-template-file",about["quiet"]]
+        if about.get("eyes"):out+=["-mm",about["eyes"]]
+        return out
     if len(cards)>1:
         out+=["-sm",layout["way"] if layout.get("way") in ("layer","row") else "layer"]
         if layout.get("split"):out+=["-ts",",".join(str(max(0,float(x))) for x in layout["split"])]
@@ -401,19 +407,8 @@ def choose(model,name):
     if not row or name and name not in row["profiles"]:return False
     row["chosen"]=name;write(PROFILES,rows);release();return True
 def drop_tries(model,ident=""):
-    """Takes measured configurations of a model out of the record: the one with this id, or all of the model. Returns how many went."""
-    rows=read(TRIES);before=rows.get(model,[])
-    kept=[r for r in before if ident and short(r["layout"])!=ident]
-    if kept:rows[model]=kept
-    else:rows.pop(model,None)
-    write(TRIES,rows);gone=len(before)-len(kept)
-    # A stored way that is not the one in use goes as well, since it would show again as a configuration.
-    saved=read(PROFILES);row=saved.get(model)
-    if row:
-        for name,p in list((row.get("profiles") or {}).items()):
-            if name!=row.get("chosen") and (not ident or short(p["layout"])==ident):row["profiles"].pop(name);gone+=1
-        write(PROFILES,saved)
-    return gone
+    import history
+    return history.delete(model,ident)
 def forget(model,name):
     rows=read(PROFILES);row=rows.get(model)
     if not row or name not in row["profiles"]:return False
@@ -440,31 +435,30 @@ def alike(a,b):
 def short(layout):return hashlib.sha1(mark(layout).encode()).hexdigest()[:8]
 SHOWN=("first_word","estimated","score","quality","ok","why","right","step","reading","writing","look","kept","places","load")
 def remember(model,layout,result,setting="",source=""):
-    """Keeps what was measured, so that no search does the same work twice. Measured again, a configuration shows the average, because one lucky moment says little."""
-    if not result or result.get("why")=="stopped":return
-    rows=read(TRIES);kept=rows.setdefault(model,[]);cards=fingerprint();old=next((r for r in kept if mark(r["layout"])==mark(layout) and same_cards(r.get("cards"))),None)
-    new={k:result[k] for k in SHOWN if k in result}
-    if old and old.get("ok") and not new.get("ok"):return
-    if old and old.get("ok"):
-        n=min(5,old.get("runs",1))
-        for k in ("step","reading","writing","look"):
-            if k in new:new[k]=round((old.get(k,new[k])*n+new[k])/(n+1),2 if k=="look" else 1)
-        old.update(new,runs=old.get("runs",1)+1,time=time.strftime("%Y-%m-%d %H:%M"))
-    else:
-        if old:kept.remove(old)
-        kept.append(dict(new,layout={k:v for k,v in layout.items() if k!="plain"},setting=setting or (old or {}).get("setting",""),source=source,runs=1,cards=cards,time=time.strftime("%Y-%m-%d %H:%M")))
-    write(TRIES,rows)
+    import history
+    return history.add(model,layout,result,setting,source)
 def tries(model):
     """Every configuration that was measured with the cards of now. First those that answer rightly, and among them the quickest. The one with the star is loaded together with the model."""
-    same={};fits=lambda cards:same.setdefault(cards,same_cards(cards));out={}
-    for r in read(TRIES).get(model,[]):
-        if fits(r.get("cards")):out[mark(r["layout"])]=dict(r)
-    kept=profiles(model)
+    import history
+    about=history.facts(model)
+    kept=profiles(model);out={}
+    for r in history.rows(model):
+        if not same_cards(r.get("cards")):continue
+        if about:
+            current=history.fields(about,r["layout"])
+            if current["model_id"]!=r.get("model_id") or current["build"]!=r.get("build"):continue
+        out.setdefault(r.get("key") or short(r["layout"]),dict(r))
     for p in (kept.get("profiles") or {}).values():
         r=p.get("result") or {}
-        if fits(p.get("cards")) and r.get("step"):out.setdefault(mark(p["layout"]),dict({k:r[k] for k in SHOWN if k in r},layout={k:v for k,v in p["layout"].items() if k!="plain"},setting="",source="",runs=1,time=p.get("time","")))
-    one=chosen(model);star=mark(one["layout"]) if one else "";rows=list(out.values());usual=[r for r in rows if r["layout"].get("engine")=="ollama" and r.get("ok")]
-    for r in rows:r.update(id=short(r["layout"]),star=bool(star) and mark(r["layout"])==star);r["own"]=r["star"] and bool(kept.get("held") or (one.get("result") or {}).get("picked"))
+        if p.get("history_deleted") or not about or not same_cards(p.get("cards")) or not r.get("step"):continue
+        meta=history.fields(about,p["layout"])
+        if r.get("key") and r["key"]!=meta["key"]:continue
+        out.setdefault(meta["key"],dict(meta,**{k:r[k] for k in SHOWN if k in r},layout=p["layout"],setting="",source="",runs=1,time=p.get("time","")))
+    one=chosen(model);star=history.fields(about,one["layout"])["key"] if one and about else ""
+    rows=list(out.values());usual=[r for r in rows if r["layout"].get("engine")=="ollama" and r.get("ok")]
+    for r in rows:
+        r.update(id=r.get("key") or short(r["layout"]),star=bool(star) and r.get("key")==star,arm_id=history.digest(r.get("arm")),engine_id=history.digest(r.get("engine")))
+        r["own"]=r["star"] and bool(kept.get("held") or (one.get("result") or {}).get("picked"))
     if not one and usual:
         batch=ollama_batch(model);(next((r for r in usual if r["layout"].get("batch")==batch),None) or usual[0])["star"]=True
     def grade(r):

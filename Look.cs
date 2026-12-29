@@ -679,7 +679,7 @@ sealed partial class Yak {
         Func<object,List<Dictionary<string,object>>> many=v=>v is System.Collections.IEnumerable?((System.Collections.IEnumerable)v).OfType<Dictionary<string,object>>().ToList():new List<Dictionary<string,object>>();
         Func<Dictionary<string,object>,string,double> number=(r,k)=>{object v;return r.TryGetValue(k,out v) && v!=null?Convert.ToDouble(v,System.Globalization.CultureInfo.InvariantCulture):0;};
         Func<Dictionary<string,object>,string,bool> yes=(r,k)=>{object v;return r.TryGetValue(k,out v) && Object.Equals(v,true);};
-        var cards=many(found["cards"]).ToDictionary(c=>Convert.ToString(c["id"]),c=>Configs.Card(Convert.ToString(c["name"])));var rows=many(found["rows"]).Where(r=>yes(r,"ok")).ToList();
+        var cards=many(found["cards"]).ToDictionary(c=>Convert.ToString(c["id"]),c=>Configs.Card(Convert.ToString(c["name"])));var rows=many(found["rows"]).ToList();
         object known;if(found.TryGetValue("models",out known) && known is System.Collections.IEnumerable)configsTried=((System.Collections.IEnumerable)known).Cast<object>().Select(Convert.ToString).ToList();
         configsFor=name;configsFilling=true;configsBody.Children.Clear();configsModel.Items.Clear();configsBody.Children.Add(Words(L("configs.title"),17,InkMain,true));
         // The list holds only models whose settings were measured. A model without any is named, with the way to measure it, and the list of the others follows below it.
@@ -696,22 +696,30 @@ sealed partial class Yak {
         configsBody.Children.Add(Words(L("configs.pick_help"),14,InkSoft));int place=0;
         // Rows of the same way stand together, the quickest way first. Folded, only the best of each way and the one in use are shown.
         Func<Dictionary<string,object>,string> wayOf=r=>{object w;return r.TryGetValue("way",out w) && w!=null?Convert.ToString(w):"";};
-        rows=rows.GroupBy(wayOf).SelectMany(g=>g).ToList();var headed=new HashSet<string>();int ways=rows.Select(wayOf).Distinct().Count();
+        Func<Dictionary<string,object>,string,string> field=(r,k)=>r.ContainsKey(k)?Convert.ToString(r[k]):"";
+        var motorsSeen=new HashSet<string>();
+        rows=rows.GroupBy(r=>field(r,"arm")).SelectMany(g=>g).ToList();var headed=new HashSet<string>();int ways=rows.Select(r=>field(r,"arm")).Distinct().Count();
         foreach(var r in rows){
-            bool now=yes(r,"star"),own=yes(r,"own");place++;string way=wayOf(r);bool first=!headed.Contains(way);if(!configsAll && !first && !now)continue;
+            bool now=yes(r,"star"),own=yes(r,"own");place++;string way=wayOf(r);string arm=field(r,"arm");bool first=!headed.Contains(arm);if(!configsAll && !first && !now)continue;
             var layout=(Dictionary<string,object>)r["layout"];string id=Convert.ToString(r["id"]);Func<string,string> card=c=>cards.ContainsKey(c)?cards[c]:c;object deep;
-            if(first){headed.Add(way);var title=Words(Configs.WayName(L,way,card),14,InkSoft,true);title.Margin=new Thickness(0,12,0,0);configsBody.Children.Add(title);}
+            if(first){headed.Add(arm);var title=Words(field(r,"build")+" · "+Configs.WayName(L,way,card),14,InkSoft,true);title.Margin=new Thickness(0,12,0,0);configsBody.Children.Add(title);
+                var controls=new WrapPanel();string groupId="arm:"+field(r,"arm_id"),engineId="engine:"+field(r,"engine_id");
+                Press(controls,"configs.delete_arm",Role.Soft,delegate {DropConfigs(name,groupId);});
+                if(motorsSeen.Add(engineId))Press(controls,"configs.delete_engine",Role.Soft,delegate {DropConfigs(name,engineId);});
+                configsBody.Children.Add(controls);
+            }
             string right=r.TryGetValue("quality",out deep) && deep!=null?String.Format(L("configs.right_ten"),deep):String.Format(L("configs.right"),number(r,"right"));
+            if(!yes(r,"ok"))right=L("layout.why_"+(field(r,"why")==""?"failed":field(r,"why")));
             string motor=String.Format(L("configs.motor"),Configs.Motor(L,layout));
             string head=String.Format(L("configs.row"),place,motor,right);
-            string wait=number(r,"first_word")>0?String.Format(L("unit.seconds"),number(r,"first_word").ToString("0.###")):L("configs.no_time");
+            string wait=number(r,"first_word")>0?String.Format(L("unit.seconds"),number(r,"first_word").ToString("0.0")):L("configs.no_time");
             if(yes(r,"estimated"))wait=String.Format(L("say.estimate"),wait);
             var words=new StackPanel();words.Children.Add(Words(head,16,InkMain,true));
-            string tag=own?L("configs.own"):now?L("configs.in_use"):"";if(place==1)tag=tag.Length==0?L("configs.best"):L("configs.best")+" · "+tag;if(tag.Length>0)words.Children.Add(Words(tag,14,Teal,true));
+            string tag=own?L("configs.own"):now?L("configs.in_use"):"";if(place==1 && yes(r,"ok"))tag=tag.Length==0?L("configs.best"):L("configs.best")+" · "+tag;if(tag.Length>0)words.Children.Add(Words(tag,14,Teal,true));
             words.Children.Add(Words(String.Format(L("say.rates"),number(r,"reading").ToString("#,0.#"),number(r,"writing").ToString("#,0.#"),wait),14,InkSoft));
             words.Children.Add(Words(String.Join(" · ",new[]{Configs.Place(L,layout,r,card),Configs.Extras(L,layout,card)}.Where(x=>x.Length>0)),13,InkSoft));
             var line=new DockPanel();
-            if(!own){var side=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(side,Dock.Right);var take=Press(side,"configs.take",Role.Second,delegate {ChooseConfig(name,id);});take.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(take,L("configs.take")+": "+head+", "+motor);line.Children.Add(side);}
+            if(!own && yes(r,"ok")){var side=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(side,Dock.Right);var take=Press(side,"configs.take",Role.Second,delegate {ChooseConfig(name,id);});take.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(take,L("configs.take")+": "+head+", "+motor);line.Children.Add(side);}
             {var drop=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(drop,Dock.Right);var bin=Press(drop,"configs.delete",Role.Soft,delegate {DropConfigs(name,id);});bin.Margin=new Thickness(8,0,0,0);System.Windows.Automation.AutomationProperties.SetName(bin,L("configs.delete")+" "+place);line.Children.Add(drop);}
             line.Children.Add(words);configsBody.Children.Add(new Border {Child=line,Background=Ink("Page"),BorderBrush=Ink(now?"Accent":"Line"),BorderThickness=new Thickness(now?2:1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,8,0,0)});
         }
@@ -721,7 +729,7 @@ sealed partial class Yak {
     // Measured configurations go away after a question: one, or all of the model. What is in use now goes on working.
     async void DropConfigs(string name,string id){
         if(configsBusy)return;
-        if(MessageBox.Show(settingsWindow??(Window)this,String.Format(L(id.Length>0?"configs.delete_one":"configs.delete_all_ask"),name),L("configs.delete"),MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(MessageBox.Show(settingsWindow??(Window)this,id.Contains(":")?String.Format(L("configs.delete_confirm"),L(id.StartsWith("arm:")?"configs.delete_arm":"configs.delete_engine"),name):String.Format(L(id.Length>0?"configs.delete_one":"configs.delete_all_ask"),name),L("configs.delete"),MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         configsBusy=true;configsBody.IsEnabled=false;
         try{ShowConfigs(await ModelTool("--drop \""+name+"\" --name "+(id.Length>0?id:"all"),"tries"),name);}catch(Exception ex){HostLog(ex.GetType().Name);configsBody.Children.Add(Words(L("configs.unread"),15,Red));}
         finally{configsBusy=false;configsBody.IsEnabled=true;}
