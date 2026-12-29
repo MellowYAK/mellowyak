@@ -494,7 +494,7 @@ sealed partial class Calibration {
     string NewTryText(double number,double of,Data group){
         double had=Math.Min(Number(group,"tries_done"),Math.Max(0,number-1));
         string text=String.Format(L("run.try_of"),number-had,of-had)+" · "+String.Format(L("run.tries_left"),Math.Max(0,of-number));
-        return had>0?text+" · "+String.Format(L("run.kept_before"),had):text;
+        return text; // the tries kept from earlier searches are told on the setup page and in the details
     }
     void SeedsFile(string what){
         Data got=null;
@@ -596,10 +596,10 @@ sealed partial class Calibration {
             if(Value(p,"arm")!=lastArm){lastArm=Value(p,"arm");lastNumber=0;lastOf=0;}
             if(!Yes(p,"check") && Number(p,"number")>0){lastNumber=Number(p,"number");lastOf=Number(p,"of");}
             double shownNumber=Yes(p,"check") || Number(p,"number")<=0?lastNumber:Number(p,"number"),shownOf=Number(p,"of")>0 && !Yes(p,"check")?Number(p,"of"):lastOf;
-            counts.Text=Joined(" · ",position>0?String.Format(L("run.way_of"),position,order.Count):"",
+            counts.Text=Joined(" · ",position>0 && order.Count>1?String.Format(L("run.way_of"),position,order.Count):"",
                 Yes(p,"check")?(shownNumber>0?String.Format(L("run.check_after"),shownNumber,shownOf):""):
                 shownNumber>0?(shownOf>0?NewTryText(shownNumber,shownOf,group):String.Format(L("run.try_number"),shownNumber)):"",
-                Number(p,"overall")>0 && Number(p,"total")>0?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
+                Number(p,"overall")>0 && Number(p,"total")>0 && order.Count>1?String.Format(L("run.overall_of"),Value(p,"overall"),Value(p,"total")):"");
             if(name=="busy")action+=" · "+String.Format(L("run.load_reason"),Value(p,"cpu"),Value(p,"gpu"));
             if(name=="idle")action+=" · "+String.Format(L("run.input_reason"),Value(p,"input_age"));
             if(Number(p,"total")>0 && Number(p,"overall")>0){progress.Maximum=Number(p,"total");progress.Value=Number(p,"overall")-1;}
@@ -697,7 +697,9 @@ sealed partial class Calibration {
         var ways=Rows(Own,"ways");if(local)Advise();
         // Only ways the person chose (or Yak recommends) are compared for fairness; a way left unticked on purpose is not a reason to warn.
         var chosenWays=new HashSet<string>(picked.Concat(Rows(advice,"ways").Select(x=>Value(x,"way"))));
-        var measuredWays=ways.Where(w=>w.ContainsKey("way") && Value(w,"way")!="ollama" && chosenWays.Contains(Value(w,"way"))).ToList();
+        // One row per way: the engine that tried it most stands for it, so a refused try of another engine does not count as the way.
+        var measuredWays=ways.Where(w=>w.ContainsKey("way") && Value(w,"way")!="ollama" && chosenWays.Contains(Value(w,"way")) && Value(w,"state")!="refused" && Value(w,"state")!="not_compatible")
+            .GroupBy(w=>Value(w,"way")).Select(x=>x.OrderByDescending(w=>Number(w,"tries")).First()).ToList();
         if(measuredWays.Count>1 && measuredWays.Max(w=>Number(w,"tries"))>measuredWays.Min(w=>Number(w,"tries"))){
             var most_=measuredWays.OrderByDescending(w=>Number(w,"tries")).First();var least_=measuredWays.OrderBy(w=>Number(w,"tries")).First();
             Put(Notice("warn",L("results.unfair"),String.Format(L("results.unfair_help"),WayName(Value(most_,"way")),Value(most_,"tries"),WayName(Value(least_,"way")),Value(least_,"tries"))));
