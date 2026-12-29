@@ -274,7 +274,7 @@ def raw_arguments(about,layout,port):
         if about.get("eyes"):out+=["-mm",about["eyes"]]
         return out
     if len(cards)>1:
-        out+=["-sm",layout["way"] if layout.get("way") in ("layer","row","tensor") else "layer"]
+        out+=["-sm",layout["way"] if layout.get("way") in ("layer","row","tensor","graph","attn") else "layer"]
         if layout.get("split"):out+=["-ts",",".join(str(max(0,float(x))) for x in layout["split"])]
     if layout.get("experts_out"):out+=["-ncmoe",str(number("experts_out",0,999,0))]
     if layout.get("talk")=="memory":out+=["-nkvo"]
@@ -327,7 +327,14 @@ def arguments(about,layout,port):
     if not flags:
         if layout.get("build"):raise ValueError("Missing capabilities")
         return args
-    return probe.supported(args,flags)
+    out=probe.supported(args,flags)
+    if layout.get("engine")=="ik" and not layout.get("zero"):
+        for key,(names,stage,values) in probe.IK.items():
+            flag=names.split()[0]
+            if flag in flags and layout.get(key) in values:
+                out.append(flag)
+                if flags[flag]["type"]!="flag":out.append(str(layout[key]))
+    return out
 
 def free_port():
     with socket.socket() as s:s.bind(("127.0.0.1",0));return s.getsockname()[1]
@@ -335,8 +342,8 @@ def start(about,layout,limit=300,stop=lambda:False,record=False,on_wait=None):
     """The model in the engine that its layout names."""
     if on_wait:on_wait(0,"loading")
     if layout.get("engine","") in ("","llama","ik","lemonade"):return Server(about,layout,limit,stop,record,on_wait)
-    import engines
-    return engines.SERVERS[layout["engine"]](about,layout,limit,stop,record)
+    import adapters
+    return adapters.start(about,layout,limit,stop,record)
 class Server:
     """One running model. It ends together with the program that started it."""
     def command(self,record):

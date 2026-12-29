@@ -1,0 +1,80 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
+"""Provider-specific server lifetimes and settings."""
+import os,shutil,json,urllib.request
+from pathlib import Path
+import engine,engines,probe
+
+def ollama():
+    known=engine.read(engine.SERVICE)
+    path=Path(known.get("program") or shutil.which("ollama") or Path(os.environ["LOCALAPPDATA"])/"Programs"/"Ollama"/"ollama.exe")
+    return path,known.get("models") or os.environ.get("OLLAMA_MODELS") or str(Path.home()/".ollama"/"models")
+
+def libraries():
+    folder=ollama()[0].parent/"lib"/"ollama"
+    return [p.name for p in folder.glob("*") if p.is_dir()]
+
+class PrivateOllama(engine.Server):
+    def command(self,record):
+        exe,folder=ollama()
+        self.url=f"http://127.0.0.1:{self.port}"
+        env=dict(os.environ,OLLAMA_HOST=self.url,OLLAMA_MODELS=folder)
+        for key,name in (("flash","FLASH_ATTENTION"),("pack","KV_CACHE_TYPE"),("library","LLM_LIBRARY"),("spread","SCHED_SPREAD")):
+            if key in self.layout:env["OLLAMA_"+name]=str(self.layout[key])
+        return [str(exe),"serve"],env
+    def up(self):return bool(engine.web(self.url+"/api/version",timeout=2).get("version"))
+
+class Mistral(engine.Server):
+    def command(self,record):
+        exe,env,_=engine.for_layout(self.layout)
+        cmd=[str(exe),"serve","-f",self.about["file"],"--port",str(self.port)]
+        flags=probe.parse(probe.read_tool(exe,env,["serve","--help"]))[0]
+        if "--no-paged-attn" in flags:cmd.append("--no-paged-attn")
+        if "--host" in flags:cmd+=["--host","127.0.0.1"]
+        if "--num-device-layers" in flags and self.layout.get("layers"):cmd+=["--num-device-layers",str(self.layout["layers"])]
+        return cmd,env
+    def up(self):
+        rows=engine.web(f"http://127.0.0.1:{self.port}/v1/models",timeout=3).get("data",[])
+        if rows:self.model=rows[0]["id"]
+        return bool(rows)
+    def chat(self,messages,most=160,limit=120,**more):
+        return engines.spoken(self.port,"mistral",dict(model=self.model,messages=messages,temperature=0,max_tokens=most,**more),limit)
+
+class External:
+    port=8484
+    seconds=0
+    def __init__(self,about,layout,*args):
+        self.about=about
+        self.layout=layout
+        import catalogue
+        self.token=catalogue.SESSION_KEY
+        if not self.token:raise ValueError("LocalMaxxer API key")
+        req=urllib.request.Request("http://127.0.0.1:8484/v1/models",headers={"Authorization":"Bearer "+self.token})
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=5) as reply:
+            models=json.load(reply)["data"]
+        self.model=next((m["id"] for m in models if m["id"] in (about["model"],Path(about["file"]).name)),None)
+        if not self.model:raise ValueError("LocalMaxxer /v1/models: "+about["model"])
+        self.ready=True
+    def chat(self,messages,most=160,limit=120,**more):
+        return engines.spoken(self.port,"localmaxxer",dict(model=self.model,messages=messages,temperature=0,max_tokens=most,**more),limit,self.token)
+    def places(self):return {}
+    def close(self):pass
+    def alive(self):return True
+
+def start(about,layout,limit,stop,record):
+    kind=layout["engine"]
+    cls={"mistral":Mistral,"localmaxxer":External}.get(kind) or engines.SERVERS[kind]
+    return cls(about,layout,limit,stop,record)
+
+def settings(kind,seed):
+    if kind=="ollama":
+        return {"C":{"batch":[128,256,512,1024,2048],"threads":list(range(1,(os.cpu_count() or 1)+1)),"num_gpu":[0,8,16,32,999]},
+                "M":{"flash":["1","0"],"pack":["f16","q8_0","q4_0"],"spread":["1","0"],**({"library":libraries()} if libraries() else {})}}
+    if kind=="lmstudio":return {"C":{"batch":[128,256,512,1024]},"M":{"flash":["on","off"],"talk":["memory","device"]}}
+    if kind=="strata":return {"C":{"batch":[256,512,1024,2048]},"M":{"kv":["int8","q4_0","k8v4"],"kv_streaming":[True],"reserve":[512,1024,2048],"resident":[1,2,4,8],"dense":[True]}}
+    if kind=="kobold":
+        flags=probe.flag_map(engine.for_layout(seed))
+        return {"C":{key:values for key,flag,values in [
+            ("batch","--blasbatchsize",[128,256,512,1024]),("flash","--flashattention",["on"]),("pack","--quantkv",["q8_0","q4_0"]),
+            ("lock","--usemlock",[True]),("mmap","--usemmap",[True]),("threads","--threads",list(range(1,(os.cpu_count() or 1)+1))),
+            ("threads_batch","--blasthreads",[2,4,8]),("mtp","--usemtp",[True])] if flag in flags}}
+    return {}

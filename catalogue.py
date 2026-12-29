@@ -1,8 +1,9 @@
 # User-facing text must use translation keys only, including English. Edit language resources first.
 """Optional Windows engine builds. Inventory is local. Only an explicit offer contacts a provider."""
-import hashlib,json,re,shutil,time
+import os,hashlib,json,re,shutil,time
 from pathlib import Path
 import engine
+SESSION_KEY=os.environ.pop("YAK_LOCALMAXXER_KEY","")
 STATE=engine.HOME/"engine-builds.json"
 
 def entry(name,licence,source,exe,assets,status="official",declares="any-gguf",size=0):
@@ -52,6 +53,7 @@ def eligibility(info,kind,a):
     if a["needs"]["arch"]!=info["os"]["arch"]:return "needs_"+a["needs"]["arch"],False
     if isa and isa not in cpu["isa"]:return "needs_"+isa,False
     if kind=="localmaxxer" and "avx2" not in cpu["isa"]:return "needs_avx2",False
+    if kind=="localmaxxer" and not vulkan13():return "vulkan13",False
     caps=[float(cc) for g in gpus if re.fullmatch(r"\d+(\.\d+)?",cc:=str(g.get("nvidia",{}).get("compute_cap","")))]
     if backend.startswith("cuda"):
         if not caps:return "needs_nvidia",False
@@ -85,6 +87,9 @@ def choices(info,about):
             declared=item["declares"]=="any-gguf" or arch in item["declares"]
             base=dict(engine=kind,asset=a["id"],slug=slug,backend=a["backend"],status=item["status"],licence=item["licence"],recommended=preferred and kind=="llama" and not why,
                       declared=declared,reason=why,installed=False,downloadable=bool(a["match"]) and not why,build="",devices=[])
+            if kind=="localmaxxer" and not why and SESSION_KEY:
+                rows.append(dict(base,installed=True,build="localmaxxer@external/vulkan",managed=True))
+                continue
             matches=[r for r in records.values() if r["slug"]==slug]
             for row in matches:
                 rows.append(dict(base,installed=True,build=row["build"],version=row["version"],devices=row.get("devices",[]),error=row.get("error",""),reason="does_not_load" if row.get("loads") is False else "",managed=True))
@@ -154,3 +159,25 @@ def remove(build):
     if folder.exists():return False
     engine.write(STATE,rows)
     return True
+
+def vulkan13():
+    """Require a physical Vulkan 1.3 device for the external server."""
+    import ctypes as c
+    try:
+        vk=c.WinDLL("vulkan-1")
+        class Create(c.Structure):
+            _fields_=[("type",c.c_uint),("next",c.c_void_p),("flags",c.c_uint),("app",c.c_void_p),("layers",c.c_uint),("names",c.c_void_p),("extensions",c.c_uint),("ext",c.c_void_p)]
+        instance=c.c_void_p()
+        if vk.vkCreateInstance(c.byref(Create(1)),None,c.byref(instance)):return False
+        try:
+            n=c.c_uint()
+            if vk.vkEnumeratePhysicalDevices(instance,c.byref(n),None):return False
+            devices=(c.c_void_p*n.value)()
+            if vk.vkEnumeratePhysicalDevices(instance,c.byref(n),devices):return False
+            for device in devices:
+                props=(c.c_uint*1024)()
+                vk.vkGetPhysicalDeviceProperties(c.c_void_p(device),props)
+                if props[0]>=(1<<22)+(3<<12) and props[4]!=4:return True
+        finally:vk.vkDestroyInstance(instance,None)
+    except (OSError,AttributeError):pass
+    return False

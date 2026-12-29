@@ -674,7 +674,15 @@ sealed partial class Calibration {
             var row=item;string name=BuildName(row),id=Value(row,"build");
             Button get=null,drop=null;
             if(Yes(row,"downloadable") && (!Yes(row,"installed") || Value(row,"latest")!="" && Value(row,"latest")!=Value(row,"version")))get=B(L("eng.download"),delegate {GetBuild(row);},"Plain",null,L("eng.download")+" "+name);
-            if(Yes(row,"managed"))drop=B(L("btn.drop_engine"),delegate {
+            if(Value(row,"engine")=="localmaxxer" && Value(row,"reason")=="")get=B(L("eng.local_key"),delegate {
+                var bytes=new byte[32];
+                using(var rng=System.Security.Cryptography.RandomNumberGenerator.Create())rng.GetBytes(bytes);
+                var token=Convert.ToBase64String(bytes);
+                Environment.SetEnvironmentVariable("YAK_LOCALMAXXER_KEY",token);
+                MessageBox.Show(window,L("eng.local_instructions")+Environment.NewLine+token,name);
+                armsFor=buildsFor="";ReadBuilds();
+            },"Plain");
+            else if(Yes(row,"managed"))drop=B(L("btn.drop_engine"),delegate {
                 if(Sure(String.Format(L("layout.engine_drop_ask"),name),L("btn.drop_engine")))Ask("models.py","--build-remove \""+id+"\"",true,delegate(Data d){if(!Yes(d,"ok"))note=L("layout.engine_bad_failed");},delegate {armsFor=buildsFor="";ReadBuilds();});
             },"Plain",null,L("btn.drop_engine")+" "+name);
             list.Add(Entry(name,BuildInfo(row),Yes(row,"recommended")?L("advice.recommended"):"",get,drop,B(L("eng.read"),delegate {MessageBox.Show(window,L("readme."+Value(row,"engine")),name);},"Plain",null,L("eng.read")+" "+name)));

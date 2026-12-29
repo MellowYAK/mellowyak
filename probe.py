@@ -62,10 +62,17 @@ def parse(text):
         for flag in aliases:flags[flag]=dict(long=next((a for a in aliases if a.startswith("--")),flag),aliases=aliases,type=typ,default=default[1] if default else "",values=values,help=line)
     return flags,unparsed
 
+IK={key:(flag,stage,values) for key,flag,stage,values in [
+    ("fmoe","--no-fmoe","C",[True]),("active","-ooae","P",[True]),("merge","-muge","C",[True]),("qkv","-mqkv","C",[True]),
+    ("ser","-ser","X",["1,6"]),("khad","-khad","M",[True]),("vhad","-vhad","M",[True]),
+    ("graph_reuse","-gr","C",[True]),("async_schedule","-sas","C",[True]),("autotune","--spec-autotune","X",[True]),
+    ("cuda_options","-cuda","C",["graphs=0","fa-fabsum=1","offload-batch-size=128"])]}
+
 def space(flags,kind="llama"):
     import psutil
     rows=[];used=set()
-    for key,(names,stage,choices) in AXES.items():
+    for key,(names,stage,choices) in {**AXES,**(IK if kind=="ik" else {})}.items():
+        if kind=="ik" and key=="way":choices=choices+["graph","attn"]
         flag=next((f for f in names.split() if f in flags),None)
         if not flag:continue
         item=flags[flag];used.update(item["aliases"])
@@ -94,7 +101,7 @@ def capabilities(found,kind,build,save=False):
     cache=engine.read(CACHE);info=cache.get(digest)
     if not info:
         version=read_tool(path,env,["--version"]).strip()[:512]
-        text=read_tool(path,env,["--help"])
+        text=read_tool(path,env,["serve","--help"] if kind=="mistral" else ["--help"])
         flags,unknown=parse(text)
         info=dict(version=version,flags=flags,unparsed=unknown,loads=None,load_error="",help_hash=hashlib.sha256(text.encode()).hexdigest(),probed=time.strftime("%Y-%m-%d %H:%M"))
     devices=engine.listed(path,env) if kind in ("base","llama","ik","lemonade") else listed

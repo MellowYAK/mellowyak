@@ -47,7 +47,7 @@ def installed(kind):
 def canon(about,layout):
     out={k:v for k,v in layout.items() if k not in ("plain","engine","build","backend","env","zero_way") and v not in ("",None,False)}
     if layout.get("engine")=="ollama":
-        return {k:layout[k] for k in ("context","batch","threads","num_gpu") if k in layout}
+        return {k:layout[k] for k in ("context","batch","threads","num_gpu","pack","flash","spread","library") if k in layout}
     if layout.get("zero"):
         return {k:out[k] for k in ("zero","cards","context","think") if k in out}
     cards=out.get("cards",[])
@@ -69,7 +69,7 @@ def canon(about,layout):
         if sum(shares):out["split"]=[round(20*x/sum(shares)) for x in shares]
     if not cards:out.pop("layers",None);out.pop("cards",None)
     else:out["layers"]=layout.get("layers",999)
-    if not tuner.partly(about,layout):
+    if not tuner.partly(about,layout) and layout.get("engine")!="kobold":
         out.pop("threads",None);out.pop("threads_batch",None)
     if str(out.get("pack")).startswith("q"):out["flash"]="on"
     for k in ("features","disabled"):

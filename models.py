@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import contest,engine,engines,exam,studio,tuner,history
 import hardware as devices
-import planner,catalogue,optimizer
+import planner,catalogue,optimizer,adapters
 HOME=exam.HOME;stopping=exam.stopping
 _output=threading.RLock()
 def say(**row):
@@ -139,7 +139,7 @@ def unload(model):
     except (OSError,ValueError):pass
 class Ollama:
     """The usual way, as Yak works without a stored layout. It answers in the same form as the engine."""
-    def __init__(self,model,options):self.model=model;self.options=options
+    def __init__(self,model,options,url=SERVER):self.model=model;self.options=options;self.url=url
     def chat(self,messages,most=160,limit=120,**more):
         rows=[]
         for m in messages:
@@ -150,9 +150,9 @@ class Ollama:
         first=None
         def request():
             nonlocal first
-            if not more.get("time_first"):return ask("/api/chat",body,limit)
+            if not more.get("time_first"):return engine.web(self.url+"/api/chat",body,limit)
             start=time.monotonic();words=[]
-            req=urllib.request.Request(SERVER+"/api/chat",json.dumps(dict(body,stream=True)).encode(),{"Content-Type":"application/json"})
+            req=urllib.request.Request(self.url+"/api/chat",json.dumps(dict(body,stream=True)).encode(),{"Content-Type":"application/json"})
             with urllib.request.urlopen(req,timeout=limit) as response:
                 for line in response:
                     part=json.loads(line);message=part.get("message") or {}
@@ -167,7 +167,7 @@ class Ollama:
         rate=lambda n,t:reply.get(n,0)*1e9/max(1,reply.get(t,0) or 1)
         return dict(choices=[dict(message=dict(content=reply["message"]["content"]))],timings=dict(first_token_s=first,prompt_n=reply.get("prompt_eval_count",0),prompt_per_second=rate("prompt_eval_count","prompt_eval_duration"),predicted_n=reply.get("eval_count",0),predicted_per_second=rate("eval_count","eval_duration")))
     def places(self):
-        try:row=next(m for m in ask("/api/ps").get("models",[]) if m.get("name")==self.model)
+        try:row=next(m for m in engine.web(self.url+"/api/ps").get("models",[]) if m.get("name")==self.model)
         except (OSError,ValueError,StopIteration):return {}
         out={"cards":round(row.get("size_vram",0)/2**20),"memory":round((row.get("size",0)-row.get("size_vram",0))/2**20)};return {k:v for k,v in out.items() if v>0}
 def ignored(server):
@@ -301,7 +301,7 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=un
             if getattr(server,"process",None) and best and out.get("writing",0)<.5*best.get("writing",0) and optimizer.shared(server.process.pid)>500:
                 out.update(spilled=True,ok=False,why="spilled")
             out.update(places=server.places(),load=server.seconds,ignored=ignored(server))
-            if deep and out["ok"] and (layout.get("guess") or layout.get("pack") or layout.get("env") or not best or (-out["right"],out["step"])<(-best["right"],best["step"])):
+            if deep and out["ok"] and (layout.get("engine")=="ik" or layout.get("guess") or layout.get("pack") or layout.get("env") or not best or (-out["right"],out["step"])<(-best["right"],best["step"])):
                 phase("checking")
                 out["quality"]=understands(server)
             if persist and not short:engine.remember(about["model"],layout,out,note,source)
@@ -649,12 +649,16 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         live.phase("checking" if check else "preparing",arm=g["arm"],way=w,engine=layout.get("engine") or "base",devices=[names.get(c,c) for c in layout.get("cards",[])],number=0 if check else count(g)+1,of=g.get("target",per),index=g["index"],groups=len(groups),overall=number+int(not check),total=total,check=check)
         if not check:say(event="speed_try",setting=stage,value=layout,way=w,number=number+1,all=total,arm=g["arm"])
         if layout.get("engine")=="ollama":
+            private=None
             try:
-                talk=Ollama(model,ollama_options(model,layout))
+                private=adapters.PrivateOllama(about,layout,120,stopping.is_set)
+                if not private.ready:raise RuntimeError("ollama serve")
+                talk=Ollama(model,ollama_options(model,layout),private.url)
                 result=workload(talk,about["sees"],phase=live.phase)
                 if result and result["ok"] and not check:result["quality"]=understands(talk)
-            except (OSError,ValueError,KeyError):result=dict(ok=False,why="failed",step=9999,right=0)
-            finally:unload(model)
+            except (OSError,ValueError,KeyError,RuntimeError) as exc:result=dict(ok=False,why="failed",step=9999,right=0,error=str(exc),start_failed=True)
+            finally:
+                if private:private.close()
         else:result=lay(about,layout,None if check else top,note=stage,deep=not check,phase=live.phase,persist=False)
         if not result:return None
         result.update(busy=busy,throttled=optimizer.throttled(),need=optimizer.estimate(about,layout))

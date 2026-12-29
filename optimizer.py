@@ -18,7 +18,9 @@ ALLOWED_ENV["GGML_OP_OFFLOAD_MIN_BATCH"]={"32","128","512"}
 def axes(g,about,experimental):
     seed=g["seed"];devices=g["devices"];many=len(devices)>1
     kind=g["engine"];partial=tuner.partly(about,seed)
-    if kind not in ("llama","base","ik","lemonade"):return {}
+    if kind not in ("llama","base","ik","lemonade"):
+        import adapters
+        return adapters.settings(kind,seed)
     flags=probe.flag_map(engine.for_layout(seed))
     result={stage:{} for stage in SHARES}
     for item in probe.space(flags,kind):
@@ -66,7 +68,8 @@ def assign(layout,k,v):
     else:out[k]=v
     if k=="cards" and layout.get("split"):out["split"]=[layout["split"][layout["cards"].index(c)] for c in v]
     if k=="batch":out["logical_batch"]=max(v,out.get("logical_batch",2048))
-    if k=="pack" and str(v).startswith("q"):out["flash"]="on"
+    if k=="pack" and str(v).startswith("q"):out["flash"]="1" if out.get("engine")=="ollama" else "on"
+    if k=="qkv":out["load_mode"]="none"
     if k=="cache" and v:out.update(batch=32,load_mode="none")
     if k=="guess" and v=="none":out.pop("guess",None)
     if k=="guess" and str(v).startswith("draft-"):
@@ -180,7 +183,8 @@ def valid(g,about,l):
     if tuner.way(l)!=g["way"]:return False
     if l.get("batch",512)>l.get("logical_batch",max(2048,l.get("batch",512))):return False
     quant=str(l.get("pack","")).startswith("q")
-    if quant and l.get("flash")=="off":return False
+    if (l.get("khad") or l.get("vhad")) and not quant:return False
+    if quant and l.get("flash") in ("off","0"):return False
     if g["backend"].startswith("cuda") and l.get("pack_v",l.get("pack"))!=l.get("pack"):return False
     if l.get("way")=="tensor" and (l.get("flash")!="on" or quant or l.get("zero") or len(g["devices"])<2 or len({c["vendor"] for c in g["devices"]})!=1):return False
     if l.get("cache") and (l.get("batch",512)>32 or l.get("repack")=="on"):return False
@@ -206,6 +210,7 @@ def propose(g,about,top,rank,seen,options,continuing):
     spaces=g["space"]
     def fresh(l):return not seen(l) and valid(g,about,l)
     if not seen(g["zero"]):return "zero",g["zero"]
+    if g["engine"] in ("localmaxxer","mistral"):return None
     while g["queue"] and (sum(r.get("stage") in ("seed","shared","tip","way") for r in rows)<4 or not spaces):
         stage,candidate=g["queue"].pop(0)
         if fresh(candidate):return stage,candidate

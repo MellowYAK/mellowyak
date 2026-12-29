@@ -149,11 +149,11 @@ def shape(kind,body):
         if not (body.pop("chat_template_kwargs",None) or {}).get("enable_thinking"):body["reasoning_effort"]="none"
     if kind=="strata" and "chat_template_kwargs" not in body and "reasoning_effort" not in body:body["chat_template_kwargs"]=dict(enable_thinking=False) # It thinks unless every request says otherwise.
     return body
-def spoken(port,kind,body,limit):
+def spoken(port,kind,body,limit,token=None):
     """An answer that is read while it is written, because these engines do not say how quick they were."""
     body=shape(kind,dict(body,stream=True,stream_options=dict(include_usage=True)));words=[];first=last=0;pieces=0;usage={};timings={};began=time.monotonic()
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",json.dumps(body).encode(),{"Content-Type":"application/json"}),timeout=limit) as reply:
+    with opener.open(urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",json.dumps(body).encode(),{"Content-Type":"application/json",**({"Authorization":"Bearer "+token} if token else {})}),timeout=limit) as reply:
         for line in reply:
             if not line.startswith(b"data:"):continue
             piece=line[5:].strip()
@@ -175,6 +175,13 @@ class Kobold(engine.Server):
         if not found:raise RuntimeError("no engine")
         about,layout=self.about,self.layout;cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:str(max(low,min(high,int(layout.get(key,standard)))))
         out=[str(found[0]),"--model",about["file"],"--host","127.0.0.1","--port",str(self.port),"--skiplauncher","--quiet","--contextsize",number("context",2048,262144,16384),"--batchsize",str(max(2048,int(number("batch",32,4096,512)))),"--ubatchsize",number("batch",32,4096,512),"--jinja","--jinja_kwargs",json.dumps(dict(enable_thinking=bool(layout.get("think"))))]
+        import probe
+        flags=probe.flag_map(found)
+        if "--blasbatchsize" in flags:
+            del out[out.index("--batchsize"):out.index("--jinja")]
+            out+=["--blasbatchsize",number("batch",32,4096,512)]
+        for key,flag in (("mmap","--usemmap"),("mtp","--usemtp"),("flash","--flashattention")):
+            if layout.get(key) in (True,"on") and flag in flags:out.append(flag)
         if about.get("quiet") and not layout.get("think"):out+=["--jinjatemplate",about["quiet"]]
         if cards:
             out+=["--usecuda" if cards[0].startswith("CUDA") else "--usevulkan","--device",",".join(cards),"--gpulayers",number("layers",0,999,999)]
@@ -182,7 +189,7 @@ class Kobold(engine.Server):
         else:out+=["--usecpu"]
         if layout.get("experts_out"):out+=["--moecpu",number("experts_out",0,999,0)]
         if layout.get("talk")=="memory":out+=["--lowvram"]
-        if layout.get("pack") in ("q8_0","q4_0"):out+=["--quantkv",layout["pack"]]
+        if layout.get("pack") in ("q8_0","q4_0"):out+=["--quantkv","1" if layout["pack"]=="q8_0" else "2"]
         elif layout.get("flash")=="off":out+=["--noflashattention"]
         if layout.get("threads"):out+=["--threads",number("threads",1,256,4)]
         if layout.get("threads_batch"):out+=["--blasthreads",number("threads_batch",1,256,4)]
@@ -212,6 +219,13 @@ class LmStudio:
         key=self.linked() if self.answers() else ""
         if key:
             share="off" if not layout.get("cards") else "max" if layout.get("layers",999)>=about["layers"] else str(round(layout["layers"]/max(1,about["layers"]),2))
+            if any(k in layout for k in ("batch","flash","talk")):
+                opts=dict(model=key,context_length=layout.get("context",16384),eval_batch_size=layout.get("batch",512),flash_attention=layout.get("flash")!="off",offload_kv_cache_to_gpu=layout.get("talk")!="memory")
+                loaded=engine.web(f"http://127.0.0.1:{self.PORT}/api/v1/models/load",opts,limit)
+                self.instance=loaded.get("instance_id")
+                self.ready=bool(self.instance)
+                self.seconds=round(time.monotonic()-began,1)
+                return
             self.lms(30,"unload",about["model"]);done=self.lms(limit,"load",key,"--identifier",about["model"],"--context-length",str(max(2048,min(262144,int(layout.get("context",16384))))),"--gpu",share,"--parallel","1","--ttl","3600","-y");self.ready=done==0 and self.held()
         self.seconds=round(time.monotonic()-began,1)
     def wake(self):
@@ -260,14 +274,17 @@ class LmStudio:
             key=next((m["modelKey"] for m in json.loads(text[text.find("["):] if "[" in text else "[]") if m.get("path","").replace("\\","/")==f"yak/{name}/{name}.gguf"),"")
             if key or self.stop() or time.monotonic()>until:return key
             time.sleep(1)
-    def chat(self,messages,most=160,limit=120,**more):return spoken(self.port,"lmstudio",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more),limit)
+    def chat(self,messages,most=160,limit=120,**more):return spoken(self.port,"lmstudio",dict(model=getattr(self,"instance",self.about["model"]),messages=messages,temperature=0,max_tokens=most,**more),limit)
     def places(self):return {}
     def proof(self):
         """What the service says about the model it holds."""
         text=subprocess.run([self.tool,"ps","--json"],capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=40,stdin=subprocess.DEVNULL,creationflags=engine.QUIET).stdout
         row=next((m for m in json.loads(text[text.find("["):] if "[" in text else "[]") if m.get("identifier")==self.about["model"]),{});want=int(self.layout.get("context",16384));seen=row.get("contextLength")
         return [dict(key="engine",want="lmstudio",seen="lmstudio" if row else "",state="yes" if row else "no"),dict(key="context",want=want,seen=seen,state="told" if seen is None else "yes" if seen>=want else "no")]
-    def close(self):self.stop=lambda:False;self.lms(30,"unload",self.about["model"])
+    def close(self):
+        self.stop=lambda:False
+        if getattr(self,"instance",None):engine.web(f"http://127.0.0.1:{self.PORT}/api/v1/models/unload",dict(instance_id=self.instance),30)
+        else:self.lms(30,"unload",self.about["model"])
 def rest():
     """Ends the service of LM Studio when Yak had started it."""
     found=engine.program("lmstudio")
@@ -340,6 +357,9 @@ class Strata(engine.Server):
         put("--prompt-cache-every","1024");put("--prompt-cache","16");put("--conversation-cache-min-tokens","2000")
         # Yak puts the newest state of the screen into the last message of the person. The place before it is kept, so that only the new state is read.
         put("--tail-role-token",self.person_token(words))
+        for key,flag in (("kv","--kv"),("reserve","--vram-reserve-mib"),("resident","--resident-experts")):
+            if key in layout:put(flag,str(layout[key]))
+        if layout.get("kv_streaming") and "--kv-streaming" not in words:words.append("--kv-streaming")
         config.update(args=words,gpu=self.card(layout),host="127.0.0.1",open_browser=False,drafting="mtp" if guesses else "off",log=str(self.LOG))
         config["thinking"]=config["ui_thinking_written"]="on" if layout.get("think") else "off"
         for key in ("args_written","args_derived","user_args","launch_set","ui_effort_base"):config.pop(key,None)

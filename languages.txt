@@ -4072,3 +4072,6 @@ run.phase_idle|Paused while you work|Пауза, пока вы работает�
 run.phase_power|Waiting for mains power|Ожидание подключения к сети
 run.phase_drift|The computer slowed down briefly. Waiting a minute.|Компьютер временно замедлился. Ждём минуту.
 layout.why_spilled|Shared memory slowed writing|Общая память замедлила запись
+eng.not_here_reason_vulkan13|Requires Vulkan 1.3|Нужен Vulkan 1.3
+eng.local_key|Create a session key|Создать ключ сеанса
+eng.local_instructions|Set this key in the unofficial server on port 8484 and open the same model. Keep the server running during comparison.|Укажите этот ключ в неофициальном сервере на порту 8484 и откройте ту же модель. Не закрывайте сервер во время сравнения.
