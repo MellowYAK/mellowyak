@@ -5653,4 +5653,4 @@ STATUS: built. The result in the real Yak follows.
 
 2026-12-29. From 0.1.0-alpha.731. Files: models.py, engine.py, engines.py, contest.py, Wizard.cs, Look.cs, languages.txt.
 Stream the second request, retain first-token latency and label estimates. Display reading, writing and latency. Count slow tries without placement data, prune within the engine and way, and check quality during the original load instead of timing stored finalists again. Missing historical latency is shown as unavailable.
-Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: short search, translated states, three measures and slow ways retaining their tries.
+Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 7dbfb74 pushed to main. No installation or speed search by the assistant. Owner check: short search, translated states, three measures and slow ways retaining their tries.
