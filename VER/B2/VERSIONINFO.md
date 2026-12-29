@@ -5626,3 +5626,14 @@ Date: 2026-12-29. Source before: alpha.728 (f8d2b84). Files: models.py Wizard.cs
 - Limits: the adaptive mode (floor plus halving) stays in models.py but is no longer offered in the studio, since the owner named the three modes.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.730 One simple list of ways with ticks; the recommendation counts a card Yak holds as free
+
+Date: 2026-12-29. Source before: alpha.729 (8137b32). Files: models.py Wizard.cs languages.txt
+
+- Owner (photo of the alpha.729 speed page, from Hebrew): the screen was confusing. "Cards and memory", "Only one way" and "Let Yak choose" did not show ways such as card against card, or a card and the processor separately; the owner wants to compare equally any set of ways there are on the computer, and the page must be simple and guiding for people who are not technical. In the photo "Let Yak choose" listed both cards and memory, P40 and memory, processor only, instead of P40 alone, both cards, P40 and memory.
+- Cause of the wrong list: the advice used the free room of the cards at that moment; while Yak held a model on the P40, the P40 looked almost full, so the case became too_big. With no model loaded the same call gave fits_big_card.
+- alpha.730: the advice counts the room of a card as at least its total less 700 MB, because the search lets the held model go first; it also returns `possible`, every way there is on this computer (each card alone, the cards together, pairs with 3+ cards, each card with memory, the cards with memory, the processor), each marked whether it fits. The speed page now has two choices: "Compare the ways I tick, equally" (recommended) and "Follow the fastest". In the first, one list shows every way with a tick, its tries so far and the Recommended tag; a card too small for the model is shown and cannot be ticked; three buttons tick Yak's recommendation, graphics cards only, or everything; then "tries for each way", and the plan in words per ticked way with the new tries and minutes. "What to compare", "Only one way" and the card checkboxes under Advanced are gone (ticking one way replaces Only one way). models.py takes `--ways w1,w2`.
+- Checks: Python parses; CheckLanguages passes; `--advise` with no model loaded gave fits_big_card, card:CUDA1, cards:CUDA0+CUDA1, card_ram:CUDA1; build. No speed search was run.
+
+STATUS: built. The result in the real Yak follows.

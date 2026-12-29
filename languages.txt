@@ -3831,16 +3831,16 @@ results.not_measured|not measured yet|ещё не измерено
 results.old_check|measured with the old check|измерено старой проверкой
 results.quickest|Quickest|Самый быстрый
 results.in_use|In use|Используется
-mode.title|1. How do you want to test?|1. Как вы хотите проверять?
-mode.even|Equal tries for every way|Поровну попыток для каждого способа
-mode.even_help|Every way gets the same number of tries, so the comparison is fair. For example 30 tries = 10 on one card, 10 on both cards, 10 on a card with memory.|Каждый способ получает одинаковое число попыток, поэтому сравнение честное. Например, 30 попыток = 10 на одной карте, 10 на двух картах, 10 на карте с памятью.
+mode.title|1. How should Yak test?|1. Как Яку проверять?
+mode.even|Compare the ways I tick, equally|Сравнить отмеченные способы поровну
+mode.even_help|You tick the ways. Each one gets the same number of tries, so the comparison is fair.|Вы отмечаете способы. Каждый получает одинаковое число попыток, поэтому сравнение честное.
 mode.one|Only one way|Только один способ
 mode.one_help|All tries go to one way that you choose, for example to tune a way that was measured only once.|Все попытки идут на один выбранный вами способ, например чтобы настроить способ, измеренный только один раз.
 mode.fastest|Follow the fastest|Идти за самым быстрым
 mode.fastest_help|Yak measures every way once, then keeps tuning whichever is quickest at the moment. Quicker, but a slower first try can hide a good way.|Як измеряет каждый способ один раз, затем настраивает тот, что сейчас быстрее. Быстрее, но медленная первая попытка может скрыть хороший способ.
 mode.which_way|2. Which way?|2. Какой способ?
 mode.least_tested|Fewest tries|Меньше всего попыток
-mode.how_many|How many tries?|Сколько попыток?
+mode.how_many|3. How many tries for each way?|3. Сколько попыток на каждый способ?
 mode.each_way|Tries for each way|Попыток на каждый способ
 mode.this_way|New tries on this way|Новых попыток на этот способ
 mode.even_count|{0} tries — {1} for each way|{0} попыток — по {1} на каждый способ
@@ -3851,7 +3851,7 @@ mode.had|{0} tries so far|пока попыток: {0}
 mode.had_one|1 try so far|пока 1 попытка
 mode.fastest_plan|Yak measures every way once, then gives the rest to the quickest. Up to {0} tries, about {1} minutes.|Як измеряет каждый способ один раз, а остальное отдаёт самому быстрому. До {0} попыток, около {1} минут.
 mode.one_plan|Now I test only this way: {0} new tries on {1} (it has {2} now), about {3} minutes.|Сейчас я проверяю только этот способ: {0} новых попыток на {1} (сейчас у него {2}), около {3} минут.
-mode.even_plan|Now I test so that every way ends with {0} tries:|Сейчас я проверяю так, чтобы у каждого способа было по {0} попыток:
+mode.even_plan|You ticked {0} ways. Each one will have {1} tries in the end:|Вы отметили способов: {0}. В конце у каждого будет {1} попыток:
 mode.line_done|{0}: already has {1}, nothing new|{0}: уже есть {1}, ничего нового
 mode.line_new|{0}: {1} new (has {2})|{0}: {1} новых (есть {2})
 mode.even_nothing|Every way already has this many. Choose a larger number to test more.|У каждого способа уже столько есть. Выберите больше, чтобы проверить ещё.
@@ -3861,3 +3861,12 @@ results.unfair_help|{0} has {1} tries, but {2} has only {3}. A way with few trie
 btn.next_tests|Choose the next tests|Выбрать следующие проверки
 results.way_line_one|best {0} s a step, reads {1} and writes {2} tokens a second · {3} try|лучшее {0} с на шаг, читает {1} и пишет {2} токенов в секунду · попыток: {3}
 results.next_help|Choose how to test: equal tries for every way, only one way, or follow the fastest.|Выберите, как проверять: поровну на каждый способ, только один способ или идти за самым быстрым.
+mode.which_ways|2. Which ways should Yak compare?|2. Какие способы сравнить?
+mode.which_help|A way is where the model runs: on one card, on both cards, or partly in the computer's memory. Yak has already ticked what it recommends. Tick or untick anything you like.|Способ — это где работает модель: на одной карте, на двух картах или частично в памяти компьютера. Як уже отметил то, что рекомендует. Отмечайте или снимайте что хотите.
+mode.pick_yak|Yak's recommendation|Рекомендация Яка
+mode.pick_cards|Graphics cards only|Только видеокарты
+mode.pick_all|Everything|Всё
+mode.too_small|too small for this model|мала для этой модели
+mode.how_many_all|2. How many tries in all?|2. Сколько попыток всего?
+mode.tries_each|{0} tries for each way|по {0} попыток на каждый способ
+mode.none_ticked|Tick at least one way.|Отметьте хотя бы один способ.

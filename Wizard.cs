@@ -17,7 +17,7 @@ sealed partial class Calibration {
     string model="",pick="",netPick="",netWords="",findWords="",others="",spend="1.00";bool local,server=true,loaded,finding,searched,webTips=true,quickTune,freshTest;int most=10,asked=20;string starring="";
     Data map,speed,tuned,failed,pc=new Data(),stored=new Data();List<Data> mine=new List<Data>(),library=new List<Data>(),motors=new List<Data>(),compared=new List<Data>();List<string> catalog;
     // What Yak found on this computer for the chosen model (models.py --advise), what the person chose to compare, and how the ways stand during a search.
-    Data advice,speedPlan;string adviceFor="",scope="auto",testMode="even",oneWay="";int perWay=10;bool adaptiveMode,advancedOpen;readonly HashSet<string> offCards=new HashSet<string>();readonly Dictionary<string,Data> wayNow=new Dictionary<string,Data>();
+    Data advice,speedPlan;string adviceFor="",scope="auto",testMode="even",oneWay="";int perWay=10;bool adaptiveMode,advancedOpen;readonly HashSet<string> offCards=new HashSet<string>(),picked=new HashSet<string>();readonly Dictionary<string,Data> wayNow=new Dictionary<string,Data>();
     HashSet<string> rivals,fuels;string winner="",moreFor="",check="short";readonly HashSet<string> areas=new HashSet<string>(areaNames);
 
     static string CardName(Data pc,string id){var card=Rows(pc,"cards").FirstOrDefault(c=>Value(c,"id")==id);return card==null?id:PlainCard(Value(card,"name"));}
@@ -241,34 +241,36 @@ sealed partial class Calibration {
         string found=cards.Count==0?String.Format(L("advice.found_none"),gb):String.Format(L("advice.found_cards"),cards.Count,String.Join(", ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+(Number(c,"total")/1024).ToString("0",CultureInfo.CurrentCulture)+" GB")),gb);
         string fits=PlainCard(Value(cards.FirstOrDefault(c=>Yes(c,"fits")),"name"));
         Put(Notice("info",L("advice.title"),Joined(" ",found,String.Format(L("advice.cpu_found"),Value(cpu,"cores"),Value(cpu,"threads")),String.Format(L("advice.need"),(Number(advice,"need_mb")/1024).ToString("0.#",CultureInfo.CurrentCulture)),String.Format(L("advice.case."+Value(advice,"case")),fits),L("advice.even"))));
-        // Step 1: how to test.
+        // Step 1: how to test. Two plain choices.
         Put(Under(L("mode.title")));var modes=new StackPanel {Margin=new Thickness(0,0,0,12)};
-        foreach(var one in new[]{"even","one","fastest"}){string m=one;var tile=Choice("mode",L("mode."+m),L("mode."+m+"_help"),m=="even"?L("advice.recommended"):"",testMode==m,delegate {testMode=m;Draw();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);modes.Children.Add(tile);}
-        Put(modes);
+        foreach(var one in new[]{"even","fastest"}){string m=one;var tile=Choice("mode",L("mode."+m),L("mode."+m+"_help"),m=="even"?L("advice.recommended"):"",testMode==m,delegate {testMode=m;Draw();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);modes.Children.Add(tile);}
+        Put(modes);if(testMode!="fastest")testMode="even";
         var summary=T("",15,"Text");summary.Margin=new Thickness(2,4,0,14);AutomationProperties.SetLiveSetting(summary,AutomationLiveSetting.Polite);Button start=B("",FindFastest,"Primary","StartSpeed");
         Action update=delegate {
             int fresh;summary.Text=TestPlan(out fresh);string words=testMode=="fastest"?String.Format(L("mode.start_up_to"),most):String.Format(L("mode.start"),fresh);
             ((TextBlock)start.Content).Text=words;AutomationProperties.SetName(start,words);start.IsEnabled=testMode=="fastest" || fresh>0;
         };
-        // Step 2: which ways.
         if(testMode=="even"){
-            Put(Under(L("advice.compare")));var tiles=new StackPanel {Margin=new Thickness(0,0,0,12)};
-            foreach(var one in Texts(advice,"scopes")){string sc=one;var tile=Choice("scope",L("scope."+sc),L("scope."+sc+"_help"),sc==Value(advice,"recommended_scope")?L("advice.recommended"):"",scope==sc,delegate {scope=sc;Draw();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);tiles.Children.Add(tile);}
-            Put(tiles);
-        }
-        else if(testMode=="one"){
-            Put(Under(L("mode.which_way")));var all=AllWays();string least=all.OrderBy(Had).FirstOrDefault();if(oneWay=="" || !all.Contains(oneWay))oneWay=least ?? "";var tiles=new StackPanel {Margin=new Thickness(0,0,0,12)};
-            foreach(var one in all){string w=one;var tile=Choice("way",WayName(w),HadText(w),w==least?L("mode.least_tested"):"",oneWay==w,delegate {oneWay=w;update();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);tiles.Children.Add(tile);}
-            Put(tiles);
+            // Step 2: every way there is on this computer, with a tick. Yak's recommendation is ticked already.
+            Put(Under(L("mode.which_ways")));Put(T(L("mode.which_help"),15,"Soft",false,8));
+            var recommended=new HashSet<string>(Rows(advice,"ways").Select(w=>Value(w,"way")));var possible=Rows(advice,"possible");
+            Put(Buttons(B(L("mode.pick_yak"),delegate {picked.Clear();picked.UnionWith(recommended);Draw();},"Plain"),
+                B(L("mode.pick_cards"),delegate {picked.Clear();picked.UnionWith(possible.Where(w=>Yes(w,"fits") && (Value(w,"way").StartsWith("card:") || Value(w,"way").StartsWith("cards:"))).Select(w=>Value(w,"way")));Draw();},"Plain"),
+                B(L("mode.pick_all"),delegate {picked.Clear();picked.UnionWith(possible.Where(w=>Yes(w,"fits")).Select(w=>Value(w,"way")));Draw();},"Plain")));
+            var ticks=new StackPanel {Margin=new Thickness(0,0,0,12)};
+            foreach(var w in possible){
+                string way=Value(w,"way");bool fit=Yes(w,"fits");string text=Joined(" · ",WayName(way),fit?HadText(way):L("mode.too_small"),recommended.Contains(way)?L("advice.recommended"):"");
+                var tick=Mark(text,fit && picked.Contains(way),delegate(bool on){if(on)picked.Add(way);else picked.Remove(way);update();});tick.IsEnabled=fit;tick.Margin=new Thickness(0,0,0,8);ticks.Children.Add(tick);
+            }
+            Put(ticks);
         }
         // Step 3: how many tries.
-        Put(Under(L("mode.how_many")));var fields=new Fields {Margin=new Thickness(0,0,0,6)};int advised=(int)Math.Max(1,Number(advice,"per_way"));int count=ScopeWays(scope).Count;
+        Put(Under(L(testMode=="even"?"mode.how_many":"mode.how_many_all")));var fields=new Fields {Margin=new Thickness(0,0,0,6)};int advised=(int)Math.Max(1,Number(advice,"per_way"));
         if(testMode=="fastest")fields.Children.Add(HowMany(update));
-        else fields.Children.Add(Labelled(L(testMode=="even"?"mode.each_way":"mode.this_way"),Pick(PerWay.Select(n=>new KeyValuePair<string,string>(n.ToString(),(testMode=="even"?String.Format(L("mode.even_count"),n*count,n):String.Format(L("mode.one_count"),n))+(n==advised?" · "+L("advice.recommended"):""))),perWay.ToString(),delegate(string v){perWay=Int32.Parse(v);update();})));
+        else fields.Children.Add(Labelled(L("mode.each_way"),Pick(PerWay.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L("mode.tries_each"),n)+(n==advised?" · "+L("advice.recommended"):""))),perWay.ToString(),delegate(string v){perWay=Int32.Parse(v);update();})));
         fields.Children.Add(Labelled(L("say.current_engine"),Edit(Motor(EngineOf(Own)),true)));Put(fields);Put(summary);update();
         // Advanced, folded away: which cards may be used, advice from the internet, manual settings and the engines.
         var inside=new StackPanel {Margin=new Thickness(0,8,0,0)};
-        foreach(var c in cards){string id=Value(c,"id");var use=Mark(String.Format(L("advice.use_card"),PlainCard(Value(c,"name"))),!offCards.Contains(id),delegate(bool on){if(on)offCards.Remove(id);else offCards.Add(id);Draw();});use.Margin=new Thickness(0,0,0,8);inside.Children.Add(use);}
         var tips=Mark(L("say.web_tips"),webTips,delegate(bool on){webTips=on;});tips.Margin=new Thickness(0,0,0,10);inside.Children.Add(tips);
         inside.Children.Add(Group(new[]{Entry(L("page.manual"),"","",B(L("page.manual"),delegate {draft=null;Go("manual.cpu");},"Plain")),Entry(L("say.engines_settings"),L("say.engines_settings_help"),"",B(L("btn.manage"),delegate {Go("engines");},"Plain",null,L("btn.manage")+", "+L("say.engines_settings"))),Entry(L("say.performance"),L("say.performance_help"),"",B(L("nav.diagnostics"),delegate {Go("diagnostics");},"Plain","OpenDiagnostics"))}));
         var more=new Expander {Header=T(L("advice.advanced"),16,"Text",true),Content=inside,IsExpanded=advancedOpen,Margin=new Thickness(0,0,0,12)};AutomationProperties.SetName(more,L("advice.advanced"));
@@ -286,16 +288,16 @@ sealed partial class Calibration {
     // What the chosen test will do, in words, and how many new tries that is.
     string TestPlan(out int fresh){
         if(testMode=="fastest"){fresh=most;return String.Format(L("mode.fastest_plan"),most,most*2);}
-        if(testMode=="one"){fresh=oneWay==""?0:perWay;return oneWay==""?"":String.Format(L("mode.one_plan"),perWay,WayName(oneWay),Had(oneWay),perWay*2);}
-        var ways=ScopeWays(scope);fresh=ways.Sum(w=>Math.Max(0,perWay-Had(w)));
+        var ways=Rows(advice,"possible").Select(w=>Value(w,"way")).Where(picked.Contains).ToList();fresh=ways.Sum(w=>Math.Max(0,perWay-Had(w)));
+        if(ways.Count==0)return L("mode.none_ticked");
         var lines=ways.Select(w=>Had(w)>=perWay?String.Format(L("mode.line_done"),WayName(w),Had(w)):String.Format(L("mode.line_new"),WayName(w),perWay-Had(w),Had(w)));
-        return String.Format(L("mode.even_plan"),perWay)+"\n"+String.Join("\n",lines.Select(x=>"• "+x))+"\n"+(fresh==0?L("mode.even_nothing"):String.Format(L("mode.new_total"),fresh,fresh*2));
+        return String.Format(L("mode.even_plan"),ways.Count,perWay)+"\n"+String.Join("\n",lines.Select(x=>"• "+x))+"\n"+(fresh==0?L("mode.even_nothing"):String.Format(L("mode.new_total"),fresh,fresh*2));
     }
     // Reads the hardware and the model once for each model; no model is loaded for this.
     void Advise(){
         if(adviceFor==model)return;adviceFor=model;advice=null;Data got=null;
         Ask("models.py","--advise \""+model+"\"",false,delegate(Data r){if(Value(r,"event")=="advice" && Value(r,"case")!="")got=r;},delegate {
-            if(got==null || adviceFor!=model)return;advice=got;perWay=(int)Math.Max(1,Number(got,"per_way"));int tries=(int)Number(got,"recommended_tries");if(Counts.Contains(tries))most=tries;scope=Value(got,"recommended_scope")==""?"auto":Value(got,"recommended_scope");offCards.Clear();
+            if(got==null || adviceFor!=model)return;advice=got;perWay=(int)Math.Max(1,Number(got,"per_way"));int tries=(int)Number(got,"recommended_tries");if(Counts.Contains(tries))most=tries;scope=Value(got,"recommended_scope")==""?"auto":Value(got,"recommended_scope");offCards.Clear();picked.Clear();picked.UnionWith(Rows(got,"ways").Select(w=>Value(w,"way")));
         });
     }
     // The ways one choice compares, as models.py scope_ways() lists them, without the cards the person switched off.
@@ -323,8 +325,7 @@ sealed partial class Calibration {
         if(advice==null)how=" --most "+most+" --minutes "+most*2;
         else if(testMode=="fastest")how=" --greedy --most "+most+" --minutes "+most*2+limit;
         // Tries of one way: the earlier tries of that way count, so the target is what it has plus the new ones.
-        else if(testMode=="one" && oneWay!=""){fresh=perWay;how=" --only-way "+oneWay+" --per-way "+(Had(oneWay)+perWay)+" --minutes "+(perWay+2)*2+limit;}
-        else {TestPlan(out fresh);how=" --scope "+(none?"cpu":scope)+limit+" --per-way "+perWay+" --minutes "+(fresh+2)*2;}
+        else {TestPlan(out fresh);how=" --ways "+String.Join(",",Rows(advice,"possible").Select(w=>Value(w,"way")).Where(picked.Contains))+" --per-way "+perWay+" --minutes "+(fresh+2)*2;}
         Data end=null;speedPlan=null;wayNow.Clear();
         Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Total=fresh+2},"models.py","--speed \""+model+"\""+how+(webTips?" --web":""),delegate(Data r){
                 string kind=Value(r,"event");if(kind=="speed_end")end=r;

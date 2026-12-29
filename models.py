@@ -367,6 +367,8 @@ def advise(model,about=None,cards=None):
     about=about or engine.facts(model)
     if not about:return None
     cards=engine.cards_free("llama") if cards is None else cards
+    # A model that Yak itself holds on a card now is let go before the search, so its room counts as free here.
+    cards=[dict(c,free=max(c["free"],(c.get("total") or c["free"])-700)) for c in cards]
     context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);need=need_mb(about,context);memory=psutil.virtual_memory()
     big=sorted(cards,key=lambda c:-c["free"]);fits=[c for c in big if need<=c["free"]];ids="+".join(sorted(c["id"] for c in cards))
     together=len(cards)>1 and need<=sum(max(1,c["free"]-900) for c in cards)
@@ -391,7 +393,13 @@ def advise(model,about=None,cards=None):
     # Equal tries for every way: the recommended total is rounded up to a count the studio offers.
     tries=next((n for n in OFFERED if n>=PER_WAY*len(ways)),OFFERED[-1])
     scopes=["auto"]+(["one_card"] if fits else [])+(["cards"] if fits or together else [])+(["cards_ram"] if cards else [])+(["cpu"] if not fits and not together else [])
-    return dict(event="advice",model=model,need_mb=round(need),ram_free_mb=round(memory.available/2**20),ram_total_mb=round(memory.total/2**20),cpu=processor(),
+    # Every way there is on this computer, so the person can tick any of them. A card too small for the whole model is listed as not fitting.
+    possible=[dict(way="card:"+c["id"],fits=need<=c["free"]) for c in big]
+    if len(cards)>1:
+        possible.append(dict(way="cards:"+ids,fits=together))
+        if len(cards)>2:possible+=[dict(way="cards:"+"+".join(sorted((a["id"],b["id"]))),fits=need<=a["free"]+b["free"]-1800) for a,b in itertools.combinations(big,2)]
+    possible+=[dict(way="card_ram:"+c["id"],fits=True) for c in big]+([dict(way="cards_ram:"+ids,fits=True)] if len(cards)>1 else [])+[dict(way="cpu",fits=True)]
+    return dict(event="advice",model=model,possible=possible,need_mb=round(need),ram_free_mb=round(memory.available/2**20),ram_total_mb=round(memory.total/2**20),cpu=processor(),
         cards=[dict(id=c["id"],name=c.get("name") or c["id"],total=c.get("total") or c["free"],free=c["free"],fits=need<=c["free"]) for c in big],
         case=case,ways=ways,scopes=scopes,recommended_scope="auto",recommended_tries=tries,per_way=PER_WAY,minimum_fair=3*len(ways)+2,experts=bool(about.get("experts")))
 def scope_ways(advice,scope):
@@ -480,7 +488,7 @@ def fastest(model,minutes,most=10,web=False,scope="auto",only_cards=None,per_way
     if only_cards:cards=[c for c in cards if c["id"] in only_cards] # The person chose which cards may be used.
     # Mode fastest first (greedy): every way once, then the tries follow whichever way is quickest, as the search did before alpha.728.
     adaptive=adaptive or greedy
-    advice=advise(model,about,cards);wanted=[only_way] if only_way else scope_ways(advice,scope);even=not adaptive;per=max(1,per_way or advice["per_way"])
+    advice=advise(model,about,cards);wanted=[w for w in only_way.split(",") if w] if only_way else scope_ways(advice,scope);even=not adaptive;per=max(1,per_way or advice["per_way"])
     if even:most=per*len(wanted)+2;until=time.time()+most*2*60
     say(event="speed_start",model=model,settings=before["layout"] if before else {},cards=found[2],mb=about["mb"],most=most,known=len(known))
     options=dict(stored(model),num_ctx=max(context,stored(model).get("num_ctx",0)));first=None;usual=None
@@ -1026,7 +1034,7 @@ def alone():
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
     ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","hub","hub-get","folder","add-file","drop","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","clear","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
-    ap.add_argument("--advise");ap.add_argument("--scope",default="auto",choices=("auto","one_card","cards","cards_ram","cpu"));ap.add_argument("--cards",default="");ap.add_argument("--per-way",type=int,default=0);ap.add_argument("--adaptive",action="store_true");ap.add_argument("--only-way",default="");ap.add_argument("--greedy",action="store_true")
+    ap.add_argument("--advise");ap.add_argument("--scope",default="auto",choices=("auto","one_card","cards","cards_ram","cpu"));ap.add_argument("--cards",default="");ap.add_argument("--per-way",type=int,default=0);ap.add_argument("--adaptive",action="store_true");ap.add_argument("--only-way","--ways",dest="only_way",default="");ap.add_argument("--greedy",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
