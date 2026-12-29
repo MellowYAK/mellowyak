@@ -5717,4 +5717,4 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 2026-12-29. From 0.1.0-alpha.741. Files: Wizard.cs, models.py, tuner.py and languages.txt.
 Distinguish recorded step speed from an applied change. Report stopped, unconfirmed quality, outside comparison, current and noise decisions. Use displayed arm order and hide counters during checks. Show grouped historical tries on results and explicit missing latency. Count distinct directly read documents with settings in this run only.
-Verification: source review and language validation. Build and push pending. No installation or speed search by the assistant. Owner check: stop equal mode after two of four new tries, verify retained star explanation, group order, missing latency, migration count and no page claim with web tips off.
+Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 3c05abb pushed to main. No installation or speed search by the assistant. Owner check: stop equal mode after two of four new tries, verify retained star explanation, group order, missing latency, migration count and no page claim with web tips off.
