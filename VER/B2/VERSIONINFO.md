@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.786 A first run of Strata with an IQ model starts
+2026-12-30. From alpha.785. Seen in the owner's search: the first run without settings of Qwen 4 IQ4_XS in Strata failed, so the page said 9999 s before the search. Strata prepares an IQ model as a native pack, which starts only with a window of at least two tokens (--spec). Yak took --spec away whenever nothing guessed ahead, which every first run without settings does. A native pack now keeps its window of at least two tokens. The owner's tries of this model were cleared at his request, so the search starts again from a true first run.
+
 ### Alpha.785 Strata's one-time preparation is its own step on the speed page
 2026-12-29. From alpha.784. The first time Strata meets a model in a new place it installs its engine package and prepares its own copy of the model, which can take tens of minutes on a slow disk. The speed page called this "Loading the model" with a running timer, while no card was used, so it looked stuck. Now it shows "Getting the model ready for this engine (once only)" with Strata's own latest progress line, and the timer counts that step alone. The preparation stays out of the measured load time. Cause seen on the owner's PC: Qwen 4 IQ4_XS moved to C:, where Strata's new folder held nothing yet, so Strata downloaded its engine package (1.2 GB) and checked 32 GB of model files.
 Also: on the engines page, an installed engine (llama.cpp, KoboldCpp, Strata) has "Where it lies". The person chooses the engine's folder and, for Strata, the folder of its prepared model copies. Yak checks that the engine's program is in that folder, saves the place and looks there from now on. Nothing is moved or downloaded.

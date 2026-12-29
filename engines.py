@@ -385,8 +385,10 @@ class Strata(engine.Server):
             while name in words:at=words.index(name);del words[at:at+2]
             if value is not None:words.extend([name,value])
         sure=str(max(.1,min(.95,float(layout["sure"])))) if layout.get("sure") else None
+        # A native (IQ) pack does not start without a window of at least two tokens, even when nothing guesses ahead.
+        spec_native=str(max(2,int(words[words.index("--spec")+1]))) if "--spec" in words else "2"
         guesses=layout.get("guesser")=="built" and bool(config.get("qwen4_mtp"))
-        put("--max-context",number("context",2048,262144,16384));put("--prefill",number("batch",256,8192,2048));put("--spec",number("ahead",1,7,3) if guesses else None);put("--spec-min-p",sure if guesses else None)
+        put("--max-context",number("context",2048,262144,16384));put("--prefill",number("batch",256,8192,2048));put("--spec",number("ahead",1,7,3) if guesses else None if "--native" not in words else spec_native);put("--spec-min-p",sure if guesses else None)
         # Without places to return to in the middle of a text it would read the unchanged beginning again at every step.
         put("--prompt-cache-every","1024");put("--prompt-cache","16");put("--conversation-cache-min-tokens","2000")
         # Yak puts the newest state of the screen into the last message of the person. The place before it is kept, so that only the new state is read.
