@@ -62,9 +62,29 @@ class External:
     def close(self):pass
     def alive(self):return True
 
+class OwnFormat:
+    """An engine with its own model files that the person already runs locally. Yak only measures it and never stops it."""
+    seconds=0
+    def __init__(self,about,layout,*args):
+        import catalogue
+        self.about=about;self.layout=layout;self.kind=layout["engine"]
+        url=catalogue.local_endpoint(self.kind)
+        if not url:raise ValueError(self.kind+" endpoint")
+        self.port=int(url.rsplit(":",1)[1])
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url+"/v1/models",timeout=5) as reply:models=json.load(reply)["data"]
+        stem=Path(about["file"]).stem.lower().replace("-","").replace("_","")
+        self.model=next((m["id"] for m in models if stem[:12] in m["id"].lower().replace("-","").replace("_","")),models[0]["id"] if len(models)==1 else None)
+        if not self.model:raise ValueError(self.kind+" /v1/models")
+        self.ready=True
+    def chat(self,messages,most=160,limit=120,**more):
+        return engines.spoken(self.port,self.kind,dict(model=self.model,messages=messages,temperature=0,max_tokens=most,**more),limit)
+    def places(self):return {}
+    def close(self):pass
+    def alive(self):return True
+
 def start(about,layout,limit,stop,record):
     kind=layout["engine"]
-    cls={"mistral":Mistral,"localmaxxer":External}.get(kind) or engines.SERVERS[kind]
+    cls={"mistral":Mistral,"localmaxxer":External,"foundry":OwnFormat,"openvino":OwnFormat,"tabby":OwnFormat,"vllm":OwnFormat}.get(kind) or engines.SERVERS[kind]
     return cls(about,layout,limit,stop,record)
 
 def settings(kind,seed,flags=None):

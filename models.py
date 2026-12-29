@@ -288,7 +288,7 @@ def understands(talk):
 
 def lay(about,layout,best=None,short=False,note="",source="",deep=False,phase=unchanged,persist=True,devices=()):
     """Starts the model with this layout, measures, and frees the cards again."""
-    server=None;engine.settled(45,stopping.is_set);ready=layout if layout.get("engine")=="localmaxxer" else fitted(about,layout)
+    server=None;engine.settled(45,stopping.is_set);ready=layout if layout.get("engine") in ("localmaxxer","foundry","openvino","tabby","vllm") else fitted(about,layout)
     if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
     try:
         initial=optimizer.adapter_memory(devices) if best else {}
@@ -571,7 +571,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         kind="" if motor=="base" else motor
         params=dict(engine=kind) if kind else {}
         if item["managed"]:params.update(build=item["build"],backend=item["backend"])
-        if kind=="localmaxxer":seeds=[dict(context=context)]
+        if kind in ("localmaxxer","foundry","openvino","tabby","vllm"):seeds=[dict(context=context)]
         elif kind=="ollama":
             seeds=[dict(context=context,batch=n) for n in (256,512,1024,2048)]
             seeds.extend(dict(context=context,threads=n) for n in set(cpu.values()))
@@ -831,7 +831,7 @@ def ollama_options(model,layout):
     return options
 
 def session_only(layout):
-    return layout.get("engine")=="localmaxxer" or layout.get("engine")=="ollama" and any(k in layout for k in ("library","spread","flash","pack"))
+    return layout.get("engine") in ("localmaxxer","foundry","openvino","tabby","vllm") or layout.get("engine")=="ollama" and any(k in layout for k in ("library","spread","flash","pack"))
 
 def star(model,which):
     """The person chooses which configuration is loaded with the model. The quickest one is followed when a later search finds a better one; any other choice stays."""
@@ -1202,6 +1202,9 @@ def main():
     duration.add_argument("--forever",action="store_true")
     duration.add_argument("--until",type=lambda value:time.strptime(value,"%H:%M"))
     ap.add_argument("--hardware",action="store_true")
+    ap.add_argument("--export-seeds")
+    ap.add_argument("--import-seeds")
+    ap.add_argument("--of",default="")
     ap.add_argument("--engines")
     ap.add_argument("--arms")
     ap.add_argument("--experimental",action="store_true")
@@ -1215,6 +1218,11 @@ def main():
     ap.add_argument("--refresh-builds",action="store_true")
     a=ap.parse_args()
     if a.hardware:return say(**devices.probe())
+    if a.export_seeds or a.import_seeds:
+        try:
+            n=history.export(a.of,a.export_seeds) if a.export_seeds else history.take(a.of,a.import_seeds)
+            return say(event="seeds",ok=True,count=n,way="export" if a.export_seeds else "import")
+        except (OSError,ValueError,KeyError) as e:return say(event="seeds",ok=False,error=type(e).__name__)
     import catalogue,probe
     if a.space:
         try:result=probe.inspect(a.space)

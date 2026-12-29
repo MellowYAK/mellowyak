@@ -145,9 +145,37 @@ def leader(model,arm):
 def zero(model,arm):
     return next((r for r in rows(model,arm) if r.get("stage")=="zero"),None)
 
+SHARED=engine.HOME/"shared-seeds.json"
+PLAIN=("engine","backend","way","right","reading","writing","first_word","step","score")
+
+def export(model,target):
+    """Write the best working configurations of one model to a file the person chose. No paths, names or keys of this computer go into it."""
+    import hardware
+    about=facts(model) or {}
+    found=sorted((r for r in rows(model) if r.get("ok") and r.get("stage")!="zero"),key=lambda r:(-r["right"],r["score"]))
+    best={};[best.setdefault(r["arm"],r) for r in found]
+    def clean(layout):return {k:v for k,v in layout.items() if k not in ("plain","env","build","file","path") and not (isinstance(v,str) and ("\\" in v or "/" in v and ":" in v))}
+    info=hardware.probe()
+    out=dict(kind="yak-speed-seeds",version=1,model=dict(arch=engine.head(Path(about["file"])).get("general.architecture","") if about.get("file") else "",mb=about.get("mb",0),layers=about.get("layers",0),experts=about.get("experts",0),quant=Path(about.get("file","")).stem.rsplit("-",1)[-1].lower()),
+             hardware=dict(gpus=[dict(vendor=g.get("vendor",""),mb=g.get("mb",0),compute=g.get("nvidia",{}).get("compute_cap","")) for g in info.get("gpus",[])],ram_mb=info.get("ram",{}).get("total_mb",0),cores=info.get("cpu",{}).get("cores",0)),
+             rows=[dict({k:r[k] for k in PLAIN if k in r},build=r.get("build","").split("@")[0],layout=clean(r["layout"])) for r in list(best.values())[:12]])
+    Path(target).write_text(json.dumps(out,indent=1,ensure_ascii=False),encoding="utf-8")
+    return len(out["rows"])
+
+def take(model,source):
+    """Read a shared file. Its rows only seed future searches; they are never counted as tries measured here."""
+    data=json.loads(Path(source).read_text(encoding="utf-8"))
+    if data.get("kind")!="yak-speed-seeds" or not isinstance(data.get("rows"),list):raise ValueError("not a seeds file")
+    keep=[dict({k:r[k] for k in PLAIN if k in r and isinstance(r[k],(int,float,str))},build=str(r.get("build",""))[:40],layout={k:v for k,v in r.get("layout",{}).items() if isinstance(v,(int,float,str,bool,list))}) for r in data["rows"][:50] if isinstance(r,dict) and isinstance(r.get("layout"),dict)]
+    store=engine.read(SHARED);store[model]=keep;engine.write(SHARED,store)
+    return len(keep)
+
+def shared(model,arm):
+    return [dict(r,ok=True,shared=True,right=r.get("right",0),score=r.get("score") or 1e9) for r in engine.read(SHARED).get(model,[]) if r.get("way")==arm["way"] and r.get("engine")==arm["engine"]]
+
 def seeds(model,arm,n=5):
-    old=[r for r in rows(model) if r.get("model_id")==arm["model_id"] and r.get("way")==arm["way"] and r.get("engine")==arm["engine"] and r.get("build")!=arm["build"] and r.get("ok") and r.get("stage")!="zero"]
-    return sorted(old,key=lambda r:(-r["right"],r["score"]))[:n]
+    old=shared(model,arm)+[r for r in rows(model) if r.get("model_id")==arm["model_id"] and r.get("way")==arm["way"] and r.get("engine")==arm["engine"] and r.get("build")!=arm["build"] and r.get("ok") and r.get("stage")!="zero"]
+    return sorted(old,key=lambda r:(not r.get("shared"),-r["right"],r["score"]))[:n]
 
 def delete(model,ident):
     data=load();group=data.get(model,[])

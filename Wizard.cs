@@ -1,4 +1,4 @@
-// User-facing text must use translation keys only, including English. Edit language resources first.
+﻿// User-facing text must use translation keys only, including English. Edit language resources first.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -268,7 +268,7 @@ sealed partial class Calibration {
     List<Data> SelectedArms(){
         return availableArms.Where(r=>selectedBuilds.Contains(Value(r,"build")) && (experimental || !Yes(r,"experimental")) &&
             (retryEngines || (Value(r,"state")!="refused" && Value(r,"state")!="not_compatible")) &&
-            (Value(r,"way")=="ollama" || Value(r,"way")=="localmaxxer" || picked.Contains(Value(r,"requested")))).ToList();
+            (Value(r,"way")=="ollama" || new[]{"localmaxxer","foundry","openvino","tabby","vllm"}.Contains(Value(r,"way")) || picked.Contains(Value(r,"requested")))).ToList();
     }
     void ArmChoices(Action update){
         Put(Under(L("arm.selection")));
@@ -306,7 +306,7 @@ sealed partial class Calibration {
                 bool shared=Yes(gpu,"integrated");
                 Put(T(String.Format(L(shared?"hw.gpu_integrated":"hw.gpu"),Value(gpu,"name"),(Number(gpu,shared?"shared_mb":"dedicated_mb")/1024).ToString("0.#")),15));
             }
-            foreach(var npu in Rows(hardware,"npus"))Put(T(String.Format(L("hw.npu"),Value(npu,"name")),15));
+            foreach(var npu in Rows(hardware,"npus"))Put(T(String.Format(L("hw.npu"),Value(npu,"name"))+" · "+L("hw.npu_note"),15));
             if(graphics.Count==0)Put(T(L("hw.none"),15));
             if(cards.Count==0)Put(T(L("advice.cpu_only_hint"),15,"Soft",false,8));
             if(graphics.Any(g=>Yes(g,"integrated")))Put(T(L("advice.shares_memory"),15,"Soft",false,8));
@@ -485,6 +485,12 @@ sealed partial class Calibration {
         var list=ways.Distinct().ToList();if(list.Count==0)list=adv;
         if(offCards.Count>0)list=list.Where(w=>w=="cpu" || !w.Substring(w.IndexOf(':')+1).Split('+').Any(offCards.Contains)).ToList();
         return list.Count==0?new List<string>{"cpu"}:list;
+    }
+    void SeedsFile(string what){
+        Data got=null;
+        Ask("models.py",what+" --of \""+model+"\"",true,delegate(Data d){if(Value(d,"event")=="seeds")got=d;},delegate {
+            Say(!Yes(got,"ok")?L("seeds.failed"):String.Format(L(Value(got,"way")=="export"?"seeds.exported":"seeds.imported"),Value(got,"count")));
+        });
     }
     string WayName(string way){return Configs.WayName(L,way,id=>CardName(advice ?? pc,id));}
     string WayState(Data now){
@@ -685,6 +691,13 @@ sealed partial class Calibration {
             if(advice!=null && adviceFor==model)foreach(var w in Rows(advice,"ways").Select(x=>Value(x,"way")).Where(x=>!ways.Any(y=>Value(y,"way")==x)))lines.Add(Entry(WayName(w),L("results.not_measured"),""));
             Put(Group(lines));
         }
+        if(local)Put(Buttons(B(L("seeds.export"),delegate {
+                var d=new Microsoft.Win32.SaveFileDialog {Title=L("seeds.export"),FileName="Yak-speed-"+Short(model),DefaultExt=".json",AddExtension=true,OverwritePrompt=true,Filter=L("seeds.filter").Replace('¦','|')};
+                if(d.ShowDialog(window)!=true)return;SeedsFile("--export-seeds \""+d.FileName+"\"");
+            },"Plain","SeedsExport"),B(L("seeds.import"),delegate {
+                var d=new Microsoft.Win32.OpenFileDialog {Title=L("seeds.import"),CheckFileExists=true,Filter=L("seeds.filter").Replace('¦','|')};
+                if(d.ShowDialog(window)!=true)return;SeedsFile("--import-seeds \""+d.FileName+"\"");
+            },"Plain","SeedsImport")));
         if(tries.Count>0){
             double right=tries.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"right")).DefaultIfEmpty(0).Max();
             if(!tries.Any(r=>Value(r,"id")==starring))starring=Value(tries.FirstOrDefault(r=>Yes(r,"star")) ?? tries[0],"id");

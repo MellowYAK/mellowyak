@@ -4123,3 +4123,26 @@ run.input_reason|Keyboard or mouse input {0} s ago · resumes after 60 s without
 way.localmaxxer|Device chosen by the external server|Устройство выбирает внешний сервер
 results.local_compare|Same model with llama.cpp and experts in system memory|Та же модель в llama.cpp с экспертами в ОЗУ
 results.keep_session|The faster result needs a private comparison server. The previous settings remain active.|Более быстрый вариант требует отдельного сервера сравнения. Прежние настройки остаются активными.
+hw.npu_note|uses less power, usually slower|меньше энергии, обычно медленнее
+layout.engine_foundry|Foundry Local (ONNX)|Foundry Local (ONNX)
+layout.engine_openvino|OpenVINO|OpenVINO
+layout.engine_tabby|TabbyAPI (ExLlamaV3)|TabbyAPI (ExLlamaV3)
+layout.engine_vllm|vLLM|vLLM
+eng.note_foundry|Runs ONNX models on the processor, graphics or a neural processor. Install and start it yourself with its own model; Yak then measures it.|Запускает модели ONNX на процессоре, видеокарте или нейропроцессоре. Установите и запустите его сами со своей моделью; затем Як его измерит.
+eng.note_openvino|Runs OpenVINO models on Intel processors, graphics and neural processors. Start its server with its own model; Yak then measures it.|Запускает модели OpenVINO на процессорах, видеокартах и нейропроцессорах Intel. Запустите его сервер со своей моделью; затем Як его измерит.
+eng.note_tabby|Runs EXL3 models on NVIDIA graphics from the RTX 20 series on. Start it with its own model; Yak then measures it.|Запускает модели EXL3 на видеокартах NVIDIA начиная с RTX 20. Запустите его со своей моделью; затем Як его измерит.
+eng.note_vllm|Runs models on NVIDIA graphics from the RTX 30 series on, good with several requests at once. Start it with its own model; Yak then measures it.|Запускает модели на видеокартах NVIDIA начиная с RTX 30, хорош при нескольких запросах сразу. Запустите его со своей моделью; затем Як его измерит.
+readme.foundry|Runs ONNX models on the processor, graphics or a neural processor. Install and start it yourself with its own model; Yak then measures it.|Запускает модели ONNX на процессоре, видеокарте или нейропроцессоре. Установите и запустите его сами со своей моделью; затем Як его измерит.
+readme.openvino|Runs OpenVINO models on Intel processors, graphics and neural processors. Start its server with its own model; Yak then measures it.|Запускает модели OpenVINO на процессорах, видеокартах и нейропроцессорах Intel. Запустите его сервер со своей моделью; затем Як его измерит.
+readme.tabby|Runs EXL3 models on NVIDIA graphics from the RTX 20 series on. Start it with its own model; Yak then measures it.|Запускает модели EXL3 на видеокартах NVIDIA начиная с RTX 20. Запустите его со своей моделью; затем Як его измерит.
+readme.vllm|Runs models on NVIDIA graphics from the RTX 30 series on, good with several requests at once. Start it with its own model; Yak then measures it.|Запускает модели на видеокартах NVIDIA начиная с RTX 30, хорош при нескольких запросах сразу. Запустите его со своей моделью; затем Як его измерит.
+eng.not_here_reason_own_format|Uses its own model files. Start it with such a model, then Yak can measure it.|Использует собственные файлы моделей. Запустите его с такой моделью, и Як сможет его измерить.
+eng.not_here_reason_needs_turing|Needs NVIDIA graphics from the RTX 20 series on.|Нужна видеокарта NVIDIA начиная с RTX 20.
+eng.not_here_reason_needs_ampere|Needs NVIDIA graphics from the RTX 30 series on.|Нужна видеокарта NVIDIA начиная с RTX 30.
+eng.status_experimental|Experimental|Экспериментальная
+seeds.export|Save my best settings to a file|Сохранить лучшие настройки в файл
+seeds.import|Start from settings in a file|Начать с настроек из файла
+seeds.filter|Yak speed settings (*.json)¦*.json|Настройки скорости Яка (*.json)¦*.json
+seeds.exported|Saved {0} best configurations. The file holds no names, paths or keys of this computer.|Сохранено лучших конфигураций: {0}. В файле нет имён, путей и ключей этого компьютера.
+seeds.imported|Read {0} configurations. The next search tries them first; they count only once measured here.|Прочитано конфигураций: {0}. Следующий поиск попробует их первыми; они засчитываются только после измерения здесь.
+seeds.failed|This file could not be used. Choose a file saved by Yak.|Этот файл нельзя использовать. Выберите файл, сохранённый Яком.

@@ -43,6 +43,11 @@ CATALOGUE={
     "strata":entry("strata","MIT","github.com/Niko1221/Strata","strata.py",fixed(["cuda12","cuda13","hip","sycl"]),declares=["qwen4moe"],size=1500),
     "localmaxxer":entry("localmaxxer","provider","installed","",fixed(["vulkan"]),"unofficial",["qwen4exp","qwen35moe","qwen3moe","lfm2moe","gpt-oss","gptoss","deepseek2","gemma4"]),
     "mistral":entry("mistral","MIT","community","mistralrs.exe",[asset("cpu",r"mistralrs-cpu-x86_64-pc-windows-msvc\.zip")]),
+    # Phase 10: engines with their own model files. Yak never installs them itself; it finds them when the person has them running.
+    "foundry":entry("foundry","MIT","installed","foundry.exe",fixed(["auto"]),"experimental","own-format"),
+    "openvino":entry("openvino","Apache-2.0","installed","ovms.exe",fixed(["openvino"]),"experimental","own-format"),
+    "tabby":entry("tabby","AGPL-3.0","installed","",fixed(["cuda12"]),"experimental","own-format"),
+    "vllm":entry("vllm","Apache-2.0","installed","",fixed(["cuda12"]),"experimental","own-format"),
     "lemonade":entry("lemonade","MIT","community","llama-server.exe",[asset("rocm",r"llama-.*-bin-win-rocm-.*-x64\.zip")],"community")
 }
 KNOWN={k:{n:v[n] for n in ("source","licence","about_mb")} for k,v in CATALOGUE.items() if v["about_mb"]}
@@ -53,6 +58,12 @@ def eligibility(info,kind,a):
     if a["needs"]["arch"]!=info["os"]["arch"]:return "needs_"+a["needs"]["arch"],False
     if isa and isa not in cpu["isa"]:return "needs_"+isa,False
     if kind=="localmaxxer" and "avx2" not in cpu["isa"]:return "needs_avx2",False
+    if kind in OWN_FORMAT:
+        caps=[float(cc) for g in gpus if re.fullmatch(r"\d+(\.\d+)?",cc:=str(g.get("nvidia",{}).get("compute_cap","")))]
+        if kind=="tabby" and not any(c>=7.5 for c in caps):return "needs_turing",False
+        if kind=="vllm" and not any(c>=8.0 for c in caps):return "needs_ampere",False
+        if kind=="openvino" and "intel" not in vendors and cpu["vendor"]!="intel" and not any(n.get("vendor")=="intel" for n in info.get("npus",[])):return "needs_intel",False
+        return ("" if local_endpoint(kind) else "own_format"),False
     if kind=="localmaxxer" and not vulkan13():return "vulkan13",False
     caps=[float(cc) for g in gpus if re.fullmatch(r"\d+(\.\d+)?",cc:=str(g.get("nvidia",{}).get("compute_cap","")))]
     if backend.startswith("cuda"):
@@ -65,6 +76,26 @@ def eligibility(info,kind,a):
     if backend in ("sycl","openvino") and "intel" not in vendors and (backend=="sycl" or cpu["vendor"]!="intel"):return "needs_intel",False
     if backend=="opencl" and "qualcomm" not in vendors:return "needs_qualcomm",False
     return "",backend in ("cpu","vulkan","sycl","openvino","opencl") or (backend=="oldpc" and bool(caps) and min(caps)<5)
+
+OWN_FORMAT=("foundry","openvino","tabby","vllm")
+PORTS={"tabby":[5000],"vllm":[8000],"openvino":[8000,9000]}
+
+def local_endpoint(kind):
+    """The address of a running local OpenAI-compatible server of this engine, or empty. Only 127.0.0.1 is asked."""
+    import subprocess,urllib.request
+    ports=list(PORTS.get(kind,[]))
+    if kind=="foundry":
+        exe=shutil.which("foundry")
+        if not exe:return ""
+        try:text=subprocess.run([exe,"service","status"],capture_output=True,text=True,timeout=10,creationflags=0x08000000).stdout
+        except (OSError,subprocess.SubprocessError):return ""
+        ports=[int(p) for p in re.findall(r"127\.0\.0\.1:(\d+)",text)]
+    for port in ports:
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{port}/v1/models",timeout=2) as reply:
+                if json.load(reply).get("data"):return f"http://127.0.0.1:{port}"
+        except (OSError,ValueError):continue
+    return ""
 
 def builds():
     return {k:v for k,v in engine.read(STATE).items() if Path(v["program"]).is_file()}
@@ -89,6 +120,10 @@ def choices(info,about):
                       declared=declared,reason=why,installed=False,downloadable=bool(a["match"]) and not why,build="",devices=[])
             if kind=="localmaxxer" and not why and SESSION_KEY:
                 rows.append(dict(base,installed=True,build="localmaxxer@external/vulkan",managed=True))
+                continue
+            if kind in OWN_FORMAT:
+                if not why:rows.append(dict(base,installed=True,build=kind+"@local/"+a["backend"],managed=True,declared=False,npu=bool(info.get("npus")) and kind in ("foundry","openvino")))
+                else:rows.append(base)
                 continue
             matches=[r for r in records.values() if r["slug"]==slug]
             for row in matches:

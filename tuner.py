@@ -18,6 +18,7 @@ def way(layout):
     """The way a layout divides the model: one card, several cards, a card or cards with ordinary memory, or the processor alone. Small settings (batch, flash attention, guesser, split ratios, threads) do not change it."""
     if layout.get("zero") and layout.get("zero_way"):return layout["zero_way"]
     if layout.get("engine")=="ollama":return "ollama" # Ollama divides the model by itself, so it is a way of its own.
+    if layout.get("engine") in ("localmaxxer","foundry","openvino","tabby","vllm"):return layout["engine"] # Its own server places the model.
     cards=tuple(sorted(layout.get("cards") or ()))
     if layout.get("engine")=="lmstudio" and not cards:return "cpu" if layout.get("layers",1)==0 or "cards" in layout else "cards:auto"
     ram=bool(layout.get("layers") or layout.get("experts_out")) # Some of the model lies in ordinary memory.
