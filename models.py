@@ -220,7 +220,8 @@ def workload(talk,sees,best=None,short=False):
     same=dict(role="system",content=f"Request {time.time_ns()}. {text} {text}")
     for question,answer in TESTS[:2]:
         if stopping.is_set():return None
-        reply=talk.chat([same,dict(role="user",content=f"Step {time.time_ns()}. {text} {ask}{question}")],40,120,**form);rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
+        # Room for a model that thinks before it answers, such as gpt-oss: with too few tokens its answer is cut before it is written and counts as wrong.
+        reply=talk.chat([same,dict(role="user",content=f"Step {time.time_ns()}. {text} {ask}{question}")],600,180,**form);rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
         if best and (5000 if best.get("kept") else 12000)/max(.1,rows[-1]["prompt_per_second"])>best["step"]*1.5:return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
     if stopping.is_set():return None
     # A good setting keeps what stays the same and reads only what is new.
@@ -846,7 +847,7 @@ def alone():
     except OSError:file.close();return None
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","hub","hub-get","folder","add-file","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","clear","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","hub","hub-get","folder","add-file","drop","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","clear","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -857,6 +858,9 @@ def main():
     if a.hub_get:return hub_get(a.hub_get,a.folder)
     if a.folder:models_folder("" if a.folder=="?" else a.folder);return
     if a.star:return star(a.star,a.name)
+    if a.drop:
+        # Measured configurations of one model are taken away: one by its id, or all of them. The one in use stays in use until another is chosen.
+        gone=engine.drop_tries(a.drop,"" if a.name in ("","all") else a.name);a.tries=a.drop;say(event="dropped",model=a.drop,count=gone)
     if a.tries:return say(event="tries",model=a.tries,models=engine.tried(),rows=engine.tries(a.tries),cards=(engine.program() or (0,0,[]))[2])
     if a.use_cloud:old=studio.switch(a.use_cloud,"3")[11];studio.reopen();return say(event="used",model=a.use_cloud,before=old)
     if a.engine_offer or a.engine_get:

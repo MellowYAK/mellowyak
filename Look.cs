@@ -705,9 +705,19 @@ sealed partial class Yak {
             words.Children.Add(Words(String.Join(" · ",new[]{Configs.Place(L,layout,r,card),Configs.Extras(L,layout,card)}.Where(x=>x.Length>0)),13,InkSoft));
             var line=new DockPanel();
             if(!own){var side=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(side,Dock.Right);var take=Press(side,"configs.take",Role.Second,delegate {ChooseConfig(name,id);});take.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(take,L("configs.take")+": "+head+", "+motor);line.Children.Add(side);}
+            {var drop=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(drop,Dock.Right);var bin=Press(drop,"configs.delete",Role.Soft,delegate {DropConfigs(name,id);});bin.Margin=new Thickness(8,0,0,0);System.Windows.Automation.AutomationProperties.SetName(bin,L("configs.delete")+" "+place);line.Children.Add(drop);}
             line.Children.Add(words);configsBody.Children.Add(new Border {Child=line,Background=Ink("Page"),BorderBrush=Ink(now?"Accent":"Line"),BorderThickness=new Thickness(now?2:1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,8,0,0)});
         }
+        {var wipe=new WrapPanel {Margin=new Thickness(0,8,0,0)};Press(wipe,"configs.delete_all",Role.Danger,delegate {DropConfigs(name,"");});configsBody.Children.Add(wipe);}
         if(!configsAll && rows.Count>5){var more=new WrapPanel {Margin=new Thickness(0,8,0,0)};var all=Press(more,"configs.all",Role.Second,delegate {configsAll=true;ShowConfigs(found,name);});var word=all.Content as TextBlock;string count=String.Format(L("configs.all"),rows.Count);if(word!=null)word.Text=count;else all.Content=count;System.Windows.Automation.AutomationProperties.SetName(all,count);configsBody.Children.Add(more);}
+    }
+    // Measured configurations go away after a question: one, or all of the model. What is in use now goes on working.
+    async void DropConfigs(string name,string id){
+        if(configsBusy)return;
+        if(MessageBox.Show(settingsWindow??(Window)this,String.Format(L(id.Length>0?"configs.delete_one":"configs.delete_all_ask"),name),L("configs.delete"),MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        configsBusy=true;configsBody.IsEnabled=false;
+        try{ShowConfigs(await ModelTool("--drop \""+name+"\" --name "+(id.Length>0?id:"all"),"tries"),name);}catch(Exception ex){HostLog(ex.GetType().Name);configsBody.Children.Add(Words(L("configs.unread"),15,Red));}
+        finally{configsBusy=false;configsBody.IsEnabled=true;}
     }
     async void ChooseConfig(string name,string id){
         if(configsBusy)return;configsBusy=true;configsBody.IsEnabled=false;

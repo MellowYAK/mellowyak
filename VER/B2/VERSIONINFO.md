@@ -5592,3 +5592,13 @@ Date: 2026-12-28. Source before: alpha.725 (be31651). Files: Look.cs languages.t
 - alpha.726: choosing a model in the settings shows the configurations of that model (the earlier choice in the configurations list no longer stays); a model without measured configurations is named with a short explanation and a button "Measure in Yak Studio"; the list of the configurations holds only models that have them, under "Configurations of other models"; each model of the list on this computer says how many configurations were measured, or that none were yet.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.727 Speed check gives thinking models room; configurations can be deleted
+
+Date: 2026-12-28. Source before: alpha.726 (d39b834). Files: models.py engine.py Look.cs languages.txt
+
+- Owner (photos of the configurations of huihui-gpt-oss-20b): every configuration showed 0 of 2 answers right; wants to be able to delete configurations, and no unrelated information on any screen. Owner also asked that no more automatic tuning be run by the assistant: the owner tests by himself and gives feedback on the visuals and on how Yak works; the search on huihui was stopped.
+- Cause found: the check of the speed search gave the model 40 tokens for its answer; gpt-oss thinks first (65 to 80 tokens in a direct try, where it answered {"result":42} rightly), so its answer was cut and counted as wrong.
+- alpha.727: the check gives room for a model that thinks before it answers (600 tokens); configurations can be deleted in the settings, one by one or all of a model, after a question; the one in use stays in use. The huihui configurations measured before are wrong about answers and can be deleted there.
+
+STATUS: built. The result in the real Yak follows.

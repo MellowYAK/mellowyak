@@ -3774,3 +3774,7 @@ configs.none_short|no configurations measured yet|конфигурации ещ�
 configs.none_yet|No configurations were measured for this model yet. It works with the usual settings. Yak Studio measures which settings work best on this computer.|Для этой модели конфигурации ещё не измерены. Она работает с обычными настройками. Yak Studio измерит, какие настройки лучше всего работают на этом компьютере.
 configs.measure|Measure in Yak Studio|Измерить в Yak Studio
 configs.others|Configurations of other models|Конфигурации других моделей
+configs.delete|Delete|Удалить
+configs.delete_all|Delete all configurations of this model|Удалить все конфигурации этой модели
+configs.delete_one|Delete this configuration of {0}? The one in use stays in use.|Удалить эту конфигурацию {0}? Используемая сейчас останется.
+configs.delete_all_ask|Delete all measured configurations of {0}? The one in use stays in use until another is chosen.|Удалить все измеренные конфигурации {0}? Используемая сейчас останется, пока не выбрана другая.

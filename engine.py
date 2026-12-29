@@ -398,6 +398,20 @@ def choose(model,name):
     rows=read(PROFILES);row=rows.get(model)
     if not row or name and name not in row["profiles"]:return False
     row["chosen"]=name;write(PROFILES,rows);release();return True
+def drop_tries(model,ident=""):
+    """Takes measured configurations of a model out of the record: the one with this id, or all of the model. Returns how many went."""
+    rows=read(TRIES);before=rows.get(model,[])
+    kept=[r for r in before if ident and short(r["layout"])!=ident]
+    if kept:rows[model]=kept
+    else:rows.pop(model,None)
+    write(TRIES,rows);gone=len(before)-len(kept)
+    # A stored way that is not the one in use goes as well, since it would show again as a configuration.
+    saved=read(PROFILES);row=saved.get(model)
+    if row:
+        for name,p in list((row.get("profiles") or {}).items()):
+            if name!=row.get("chosen") and (not ident or short(p["layout"])==ident):row["profiles"].pop(name);gone+=1
+        write(PROFILES,saved)
+    return gone
 def forget(model,name):
     rows=read(PROFILES);row=rows.get(model)
     if not row or name not in row["profiles"]:return False
