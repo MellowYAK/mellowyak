@@ -1278,7 +1278,12 @@ sealed partial class Calibration {
         string source=Regex.IsMatch(repository,@"^[\w.-]+/[\w.-]+$")?" --repository "+repository:"";
         Ask("models.py","--engines \""+model+"\""+(refresh?" --refresh-builds"+source:""),false,delegate(Data data){
             if(Value(data,"event")=="engines" && target==model){builds=Rows(data,"builds");buildsFor=target;}
-        },delegate {loadingBuilds=false;});
+        },delegate {
+            loadingBuilds=false;if(!refresh || page!="engines")return;
+            // A check always ends with an answer, also when nothing is new.
+            var newer=builds.Where(b=>Yes(b,"installed") && Value(b,"latest")!="" && Value(b,"latest")!=Value(b,"version")).Select(b=>Engine(Value(b,"engine"))+" "+Value(b,"latest")).Distinct().ToList();
+            note=buildsFor!=target || !builds.Any(b=>!Yes(b,"installed") && Value(b,"latest")!="")?L("eng.newer_failed"):newer.Count==0?L("eng.newer_none"):String.Format(L("eng.newer_some"),String.Join(", ",newer));
+        });
     }
     static string PlainBuild(string id){
         if(String.IsNullOrEmpty(id))return "";
@@ -1397,7 +1402,7 @@ sealed partial class Calibration {
         var strange=known.Where(odd).Select(b=>BuildRow(b,true)).ToList();if(strange.Count>0)Put(Fold(L("eng.odd")+" ("+strange.Count+")","eng.odd",Group(strange)));
         if(loadingBuilds)Put(T(L("wizard.looking"),15,"Soft"));
         var advanced=new StackPanel {Margin=new Thickness(0,10,0,0)};var repo=Edit(repository,false,L("eng.repo"));AutomationProperties.SetName(repo,L("eng.repo"));repo.TextChanged+=delegate {repository=repo.Text.Trim();};
-        var newer=B(L("eng.check_newer"),delegate {ReadBuilds(true);Draw();},"Plain","CheckNewer");newer.IsEnabled=!loadingBuilds;
+        var newer=B(L("eng.check_newer"),delegate {ReadBuilds(true);Say(L("eng.checking"));},"Plain","CheckNewer");newer.IsEnabled=!loadingBuilds;
         advanced.Children.Add(Labelled(L("eng.repo"),repo));advanced.Children.Add(Buttons(newer,B(L("page.manual"),delegate {draft=null;Go("manual.cpu");},"Plain","OpenManual")));Put(Fold(L("eng.advanced"),"eng.advanced",advanced));
         Left(B(L("wizard.back"),delegate {Back("speed");}));
     }

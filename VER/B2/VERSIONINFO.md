@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.841 Checking for newer engines gives an answer
+2026-12-30. From alpha.840. The check compared nothing with the installed version and said nothing. It now shows the installed version, names a newer one, and always ends with an answer.
+
 ### Alpha.840 Clearer results and engine versions
 2026-12-30. From alpha.839. Partly failed work is named as such, an uncounted test says so, the installed engine version comes first, and test details no longer repeat the table.
 

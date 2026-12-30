@@ -1556,6 +1556,12 @@ def main():
                     offer=catalogue.offer(row["slug"],a.repository,info)
                     row.update(latest=offer["version"],mb=offer["mb"])
                 except (engines.Refused,OSError,ValueError,KeyError):row["unavailable"]=True
+        # An installed version is compared with the newest one of the same engine. A copy that came with another program has no version of its own.
+        for row in rows:
+            found=re.match(r"[^@]+@(?!local)(.+?)-[0-9a-f]{12}/",row.get("build") or "") if row.get("installed") else None
+            if not found:continue
+            row["version"]=found[1];newest=next((r["latest"] for r in rows if r["engine"]==row["engine"] and not r.get("installed") and r.get("latest")),"")
+            if newest:row["latest"]=newest
         return say(event="engines",builds=rows)
     def listen():
         for line in sys.stdin:
