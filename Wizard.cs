@@ -93,7 +93,7 @@ sealed partial class Calibration {
     }
 
     void SetupPages(){
-        Add("model","model",ModelPage);Add("guide","model",GuidePage);Add("online","model",OnlinePage);Add("compare","model",ComparePage);Add("compare.run","model",CompareRun);Add("compared","model",ComparedPage);
+        Add("model","model",ModelPage);Add("guide","model",GuidePage);Add("share","skills",SharePage);Add("online","model",OnlinePage);Add("compare","model",ComparePage);Add("compare.run","model",CompareRun);Add("compared","model",ComparedPage);
         Add("speed","speed",SpeedPage);Add("speed.run","speed",SpeedRun);Add("speed.results","speed",SpeedResults);Add("engines","speed",EnginesPage);Add("manual.cpu","speed",ManualPage);Add("manual.cards","speed",ManualPage);Add("manual.failed","speed",ManualFailed);
         Add("skills","skills",SkillsPage);Add("skills.choose","skills",ChooseSkills);Add("skills.run","skills",SkillsRun);Add("skills.results","skills",SkillsResults);Add("aiming.run","skills",AimingRun);
         Add("improve","improve",ImprovePage);Add("improve.run","improve",SkillsRun);Add("improve.results","improve",ChangePage);Add("profile","improve",ProfilePage);Add("profile.delete","improve",ProfileDelete);
@@ -115,7 +115,7 @@ sealed partial class Calibration {
         if(!server)Put(Notice("warn",L("say.no_server"),L("wizard.no_server")));
         Put(Group(new[]{Entry(L("guide.card"),L("guide.card_help"),"",B(L("guide.start"),delegate {Go("guide");},mine.Count==0?"Primary":"Plain","GuideStart"))}));if(mine.Count>0)Put(Under(L("guide.yours")));
         var rows=new List<FrameworkElement>();
-        foreach(var one in mine.OrderByDescending(m=>local && Value(m,"name")==model)){
+        foreach(var one in mine.OrderByDescending(m=>arrived!="" && Value(m,"name").Split(new[]{":latest"},StringSplitOptions.None)[0]==arrived).ThenByDescending(m=>local && Value(m,"name")==model)){
             var m=one;string name=Value(m,"name");bool now=local && name==model;
             // One short line a person can compare at a glance; sizes, tokens/s and counts are under Settings and details.
             var best=Part(m,"best_result");string fit=Value(m,"fit");
@@ -172,15 +172,18 @@ sealed partial class Calibration {
         using(var ask=new System.Windows.Forms.FolderBrowserDialog()){ask.Description=L("hub.folder");ask.ShowNewFolderButton=true;ask.SelectedPath=folder;if(ask.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
             Ask("models.py","--folder \""+ask.SelectedPath.TrimEnd('\\')+(ask.SelectedPath.Length<4?"/":"")+"\"",true,ReadFolder,delegate {Draw();});}
     }
+    // A model that was just downloaded stands first, chosen, with the button that uses it.
+    string arrived="";
+    void Arrived(string name){string found=note;pick=arrived=name;offers=null;offersAsked=false;Ask("models.py","--folder \"?\"",false,ReadFolder,delegate {});if(page=="guide"){Turn("model");note=found;}}
     void HubDownload(string name,string from="hf"){
-        bool ok=false;string why="",got="";Run(new Job {Kind="get",Title=L("run.download")},"models.py","--hub-get \""+name+"\" --source "+from,delegate(Data row){ReadFolder(row);if(Value(row,"event")=="get_end"){ok=Yes(row,"ok");why=Value(row,"why");got=Value(row,"model");}},delegate {note=L(ok?"wizard.got":why=="space"?"hub.space":why=="damaged"?"hub.damaged":"wizard.not_got");if(ok){library.Clear();hub.Clear();folder="";finding=false;pick=got;}Refresh();});
+        bool ok=false;string why="",got="";Run(new Job {Kind="get",Title=L("run.download")},"models.py","--hub-get \""+name+"\" --source "+from,delegate(Data row){ReadFolder(row);if(Value(row,"event")=="get_end"){ok=Yes(row,"ok");why=Value(row,"why");got=Value(row,"model");}},delegate {note=L(ok?"wizard.got":why=="space"?"hub.space":why=="damaged"?"hub.damaged":"wizard.not_got");if(ok){library.Clear();hub.Clear();finding=false;Arrived(got);}Refresh();});
     }
     void AddFile(){
         var ask=new Microsoft.Win32.OpenFileDialog {Filter=L("say.model_file")+"|*.gguf"};if(ask.ShowDialog(window)!=true)return;string added="";
         Ask("models.py","--add-file \""+ask.FileName+"\"",true,delegate(Data r){if(Value(r,"event")=="added" && Yes(r,"ok"))added=Value(r,"model");},delegate {note=added==""?L("say.file_not_added"):String.Format(L("say.file_added"),added);if(added!="")pick=added;Refresh();});
     }
     void Download(string name){
-        bool ok=false;string why="";Run(new Job {Kind="get",Title=L("run.download")},"models.py","--get \""+name+"\"",delegate(Data row){if(Value(row,"event")=="get_end"){ok=Yes(row,"ok");why=Value(row,"why");}},delegate {note=L(ok?"wizard.got":why=="old_server"?"wizard.old_server":"wizard.not_got");if(ok){library.Clear();finding=false;pick=name;}Refresh();});
+        bool ok=false;string why="";Run(new Job {Kind="get",Title=L("run.download")},"models.py","--get \""+name+"\"",delegate(Data row){if(Value(row,"event")=="get_end"){ok=Yes(row,"ok");why=Value(row,"why");}},delegate {note=L(ok?"wizard.got":why=="old_server"?"wizard.old_server":"wizard.not_got");if(ok){library.Clear();finding=false;Arrived(name);}Refresh();});
     }
     // The list of the provider is public. No key and nothing about the person is sent for it.
     void ReadCatalog(){
@@ -1533,7 +1536,7 @@ sealed partial class Calibration {
         var verdict=Value(map,"verdict");var unsafeTasks=TaskNames(Raw(map,"unsafe"));
         if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),unsafeTasks)));else Put(Notice(verdict=="fits"?"good":verdict=="unfit"?"warn":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?"":L("wizard.go_on_"+(verdict=="unfit"?"no":"yes"))));
         if(Value(map,"score")!="")Put(T(String.Format(L("wizard.score"),Value(map,"score"))+(Value(map,"smallest")==""?"":" "+L(Number(map,"smallest")<=11?"wizard.reads_small":Number(map,"smallest")<=17?"wizard.reads_normal":"wizard.reads_large"))+(Value(map,"think")==""?"":" "+String.Format(L("wizard.decides"),Math.Max(1,Math.Round(Number(map,"think"))))),15,"Soft"));
-        var gap=new Border {Height=14};Put(gap);Put(StrengthsPicture());
+        var gap=new Border {Height=14};Put(gap);SuitsCards();Put(StrengthsPicture());
         Put(Boxed(Sheet(new[]{L("col.skill"),L("models.result"),L("col.finding")},new[]{1.6,.9,2.4},Rows(map,"areas").OrderBy(a=>Number(a,"passed")/Math.Max(1,Number(a,"tasks"))).Select(a=>new Line {Cells=new[]{AreaName(Value(a,"area")),String.Format(L("say.of"),Value(a,"passed"),Value(a,"tasks")),Value(a,"passed")==Value(a,"tasks")?L("say.all_passed"):L("say.failed")+": "+TaskNames(Raw(a,"failed"))}}))));
         Put(Buttons(B(L("btn.details"),delegate {OpenNewestTest(model);}),B(L("btn.another_test"),delegate {Go("skills");}),B(L("btn.another_model"),delegate {Go("model");})));Right(B(L("btn.to_improve"),delegate {Go("improve");},"Primary"));
     }

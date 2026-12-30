@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.824|Studio, Model and Speed:\n• Help me choose: Yak looks at your PC and suggests a model, with plain words and a download button.\n• Models download from Hugging Face, Ollama or ModelScope, and each model family has its own sign.\n• The speed page asks who chooses the setup: Yak or you.\n• Skills results show what a model is good at and what it cannot do yet.\n• Downloads from Hugging Face finish correctly.\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Помощь с выбором: Як смотрит на компьютер и предлагает модель простыми словами, с кнопкой загрузки.\n• Модели скачиваются с Hugging Face, из Ollama или ModelScope, у каждого семейства свой знак.\n• На странице скорости можно выбрать, кто решает: Як или вы.\n• В результатах навыков видно, что модель умеет, а что пока нет.\n• Загрузки с Hugging Face завершаются правильно.\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
+whatsnew.825|Studio, Model and Speed:\n• The guide asks what Yak should do for you. Results from real tests count more than size.\n• See what a model suits: Windows, websites, text or pictures.\n• You can save your result as a file to share. Nothing is sent.\n• Help me choose: Yak looks at your PC and suggests a model, with plain words and a download button.\n• Models download from Hugging Face, Ollama or ModelScope, and each model family has its own sign.\n• The speed page asks who chooses the setup: Yak or you.\n• Skills results show what a model is good at and what it cannot do yet.\n• Downloads from Hugging Face finish correctly.\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Помощник спрашивает, что Як должен делать. Настоящие проверки важнее размера.\n• Видно, для чего подходит модель: Windows, сайты, тексты или картинки.\n• Результат можно сохранить в файл и поделиться. Ничего не отправляется.\n• Помощь с выбором: Як смотрит на компьютер и предлагает модель простыми словами, с кнопкой загрузки.\n• Модели скачиваются с Hugging Face, из Ollama или ModelScope, у каждого семейства свой знак.\n• На странице скорости можно выбрать, кто решает: Як или вы.\n• В результатах навыков видно, что модель умеет, а что пока нет.\n• Загрузки с Hugging Face завершаются правильно.\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4713,7 +4713,7 @@ say.ready|Yak is ready to use|Yak готов к работе
 say.ready_help|Computer skills haven't been tested yet. You can test them later.|Навыки работы с компьютером ещё не проверены. Это можно сделать позже.
 say.fastest_in_use|Fastest settings in use|Используются самые быстрые настройки
 page.guide|Find a model for me|Подобрать модель
-page.guide_help|Two short questions. You can change everything later.|Два коротких вопроса. Всё можно изменить потом.
+page.guide_help|Three short questions. You can change everything later.|Три коротких вопроса. Всё можно изменить потом.
 guide.card|Not sure which model to choose?|Не знаете, какую модель выбрать?
 guide.card_help|Yak looks at your PC and suggests one.|Як посмотрит на компьютер и предложит подходящую.
 guide.start|Help me choose|Помочь с выбором
@@ -4722,11 +4722,11 @@ guide.your_pc|Your PC|Ваш компьютер
 guide.pc|On this PC|На этом компьютере
 guide.pc_has|Graphics: {0}. Memory: {1} GB.|Видеокарты: {0}. Память: {1} ГБ.
 guide.no_card|no suitable graphics card found|подходящая видеокарта не найдена
-guide.where|1. Where should the model run?|1. Где должна работать модель?
+guide.where|2. Where should the model run?|2. Где должна работать модель?
 guide.pc_help|Private and free to use. Needs room on this PC.|Приватно и бесплатно. Нужно место на компьютере.
 guide.net|Online|В интернете
 guide.net_help|Works on any PC. What Yak sees is sent to the provider, and each task may cost money.|Работает на любом компьютере. То, что видит Як, отправляется поставщику, и задачи могут стоить денег.
-guide.matters|2. What matters most?|2. Что важнее всего?
+guide.matters|3. What matters most?|3. Что важнее всего?
 guide.quick|Quick answers|Быстрые ответы
 guide.quick_help|A smaller model. Good for simple tasks.|Модель поменьше. Для простых задач.
 guide.balanced|A good balance|Золотая середина
@@ -4746,7 +4746,7 @@ guide.moe_tag|Quick for its size (MoE)|Быстрая для своего раз
 guide.have|Already on this PC|Уже на этом компьютере
 guide.not_measured|Not tested on this PC yet|На этом компьютере ещё не проверена
 guide.get|Download · {0} GB|Скачать · {0} ГБ
-guide.no_room|Not enough room|Мало места
+guide.no_room|Not enough room for this model|Для этой модели мало места
 guide.nothing|No suggested model fits this PC|Ни одна модель из списка не подходит
 guide.nothing_help|An online model works on any PC.|Модель в интернете работает на любом компьютере.
 guide.see_online|See online models|Модели в интернете
@@ -4785,3 +4785,48 @@ from.ms|ModelScope|ModelScope
 from.ms_help|The same file from another site. Try it when Hugging Face is slow or blocked.|Тот же файл с другого сайта. Попробуйте, если Hugging Face работает медленно или недоступен.
 from.ollama_title|Models from Ollama|Модели из Ollama
 guide.get_named|Download {0} · {1} GB|Скачать {0} · {1} ГБ
+suits.title|How it does on your PC|Как она справляется на вашем компьютере
+suits.windows|Windows programs|Программы Windows
+suits.web|Web browsing|Работа с сайтами
+suits.text|Text and conversation|Тексты и разговор
+suits.pictures|Pictures and games|Картинки и игры
+suits.level_good|Good|Хорошо
+suits.level_some|Sometimes works|Получается не всегда
+suits.level_bad|Not suited yet|Пока не подходит
+suits.level_unknown|Not enough tests|Мало проверок
+near.title|People with similar PCs|Люди с похожими компьютерами
+near.count|People with similar PCs shared {0} results.|Люди с похожими компьютерами поделились результатами: {0}.
+near.none|Nobody has shared a result for this model yet.|Для этой модели ещё никто не поделился результатом.
+near.step|Usually {0} s per step on those PCs.|Обычно {0} с на шаг на таких компьютерах.
+share.title|Share your result|Поделиться результатом
+share.help|Help others choose. You see everything before it is saved.|Помогите другим с выбором. Перед сохранением вы увидите всё.
+share.open|See what I can share|Чем можно поделиться
+page.share|Share your result|Поделиться результатом
+page.share_help|Online sharing is not open yet. For now Yak saves a file that you can give to others.|Обмен через интернет ещё не открыт. Пока Як сохраняет файл, который можно передать другим.
+share.inside|What the file contains|Что будет в файле
+share.model|Model|Модель
+share.cards|Graphics cards|Видеокарты
+share.memory|Memory|Память
+share.engine|Engine|Движок
+share.step|Time per step|Время шага
+share.yak|Hey Yak version|Версия Hey Yak
+share.day|Date|Дата
+share.private|Nothing else is in the file|Больше в файле ничего нет
+share.private_help|No name, requests, pictures or folders. Nothing is sent from this page.|Ни имени, ни запросов, ни картинок, ни папок. С этой страницы ничего не отправляется.
+share.save|Save file|Сохранить файл
+share.saved|The file was saved.|Файл сохранён.
+share.failed|The file could not be saved. Choose another folder.|Не удалось сохранить файл. Выберите другую папку.
+guide.no_room_help|Choose a folder on a drive with more free space, or a smaller model.|Выберите папку на диске, где больше места, или модель поменьше.
+guide.task|1. What should Yak do for you?|1. Что Як должен делать для вас?
+guide.task_all|A bit of everything|Всего понемногу
+guide.task_all_help|Any work on the computer.|Любая работа на компьютере.
+guide.task_windows|Programs and messages|Программы и сообщения
+guide.task_windows_help|Windows, files, WhatsApp.|Windows, файлы, WhatsApp.
+guide.task_web|Websites|Сайты
+guide.task_web_help|Search, forms, shopping.|Поиск, формы, покупки.
+guide.task_text|Reading and talking|Чтение и разговор
+guide.task_text_help|Texts, questions, summaries.|Тексты, вопросы, пересказ.
+guide.task_pictures|Pictures and games|Картинки и игры
+guide.task_pictures_help|Drawing, editing, playing.|Рисование, правка, игры.
+guide.proof_here|It did {0} of {1} of these tasks on your PC.|На вашем компьютере она выполнила таких задач: {0} из {1}.
+guide.proof_near|It did {0} of {1} of these tasks on similar PCs.|На похожих компьютерах она выполнила таких задач: {0} из {1}.

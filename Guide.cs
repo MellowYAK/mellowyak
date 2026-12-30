@@ -11,13 +11,13 @@ using Data=System.Collections.Generic.Dictionary<string,object>;
 
 // Help with the first step: which model suits this computer and this person. The list comes from the server and lies beside the program for a PC without a connection.
 sealed partial class Calibration {
-    Data offers;bool offersAsked,wordsOpen,moreOffers;string wantPlace="pc",wantPace="balanced",wantFrom="hf";
+    Data offers;bool offersAsked,wordsOpen,moreOffers;string wantPlace="pc",wantPace="balanced",wantFrom="hf",wantTask="all";
     void ReadOffers(){if(offersAsked)return;offersAsked=true;Ask("models.py","--model-list",false,delegate(Data r){ReadFolder(r);if(Value(r,"event")=="model_list")offers=r;},delegate {if(offers==null)offers=new Data();});}
     static string Gb(double n){return n.ToString("0.#",CultureInfo.CurrentCulture);}
     string FitWords(Data m){return L("guide.fit_"+(Value(m,"fit")==""?"card":Value(m,"fit")));}
     FrameworkElement Tiles(string group,string[] keys,string on,Action<string> chosen){
-        var all=new Fields {Most=keys.Length,Narrowest=195,Across=10,Down=8,Margin=new Thickness(0,0,0,16)};
-        foreach(var one in keys){string k=one;var tile=Choice(group,L("guide."+k),L("guide."+k+"_help"),"",on==k,delegate {chosen(k);Draw();});tile.MinHeight=56;tile.VerticalAlignment=VerticalAlignment.Stretch;AutomationProperties.SetAutomationId(tile,"Guide_"+k);all.Children.Add(tile);}
+        var all=new Fields {Most=Math.Min(3,keys.Length),Narrowest=195,Across=10,Down=8,Margin=new Thickness(0,0,0,16)};
+        foreach(var one in keys){string k=one,words=group=="task"?"guide.task_"+k:"guide."+k;var tile=Choice(group,L(words),L(words+"_help"),"",on==k,delegate {chosen(k);Draw();});tile.MinHeight=56;tile.VerticalAlignment=VerticalAlignment.Stretch;AutomationProperties.SetAutomationId(tile,"Guide_"+k);all.Children.Add(tile);}
         return all;
     }
     // One offered model: get it, or use it when it is already here.
@@ -42,6 +42,24 @@ sealed partial class Calibration {
         var holder=row is ContentControl?((ContentControl)row).Content as DockPanel:row is Border?((Border)row).Child as DockPanel:null;if(holder==null)return row;
         var mark=ModelMark(name);DockPanel.SetDock(mark,Dock.Left);if(row is ContentControl){mark.VerticalAlignment=VerticalAlignment.Top;}holder.Children.Insert(0,mark);return row;
     }
+    static string Called(Data m){return Yes(m,"mine")?Friendly(Value(m,"name")):Value(m,"name");}
+    // How much of the wanted work a model did, here or on similar PCs. Empty while too few tasks were tried to say anything.
+    List<double> Did(Data m,out bool here){
+        foreach(var where in new[]{"own","others"}){
+            var suits=Part(Part(m,where),"suits");var n=wantTask=="all"?new List<double>{Kinds.Sum(k=>Pair(suits,k).FirstOrDefault()),Kinds.Sum(k=>Pair(suits,k).Skip(1).FirstOrDefault())}:Pair(suits,wantTask);
+            here=where=="own";if(n.Count>1 && n[1]>=(wantTask=="all"?8:2))return n;
+        }
+        here=false;return new List<double>();
+    }
+    double Rate(Data m){bool here;var n=Did(m,out here);return n.Count<2?-1:n[0]/n[1];}
+    // What a model really did counts first. Without such results its size and this computer decide, and a model that failed at this work is passed over.
+    Data BestFor(List<Data> all,out bool proven){
+        var good=all.Where(m=>Value(m,"fit")!="too_big" && Yes(m,"sees") && Rate(m)>=.8).ToList();proven=good.Count>0;
+        if(proven)return wantPace=="quick"?good.OrderBy(m=>Number(Part(m,"own"),"step")>0?Number(Part(m,"own"),"step"):999).ThenBy(m=>Number(m,"gb")).First():good.OrderByDescending(m=>Rate(m)).ThenByDescending(m=>Value(m,"have")!="").First();
+        var picks=Part(offers,"picks");foreach(var pace in new[]{wantPace,"balanced","smart","quick"}){var one=all.FirstOrDefault(m=>Value(m,"repo")==Value(picks,pace));double rate=one==null?0:Rate(one);if(one!=null && (rate<0 || rate>=.4))return one;}
+        return all.FirstOrDefault(m=>Value(m,"repo")==Value(picks,wantPace));
+    }
+    string ProofWords(Data m){bool here;var n=Did(m,out here);return String.Format(L(here?"guide.proof_here":"guide.proof_near"),n[0],n[1]);}
     void GuidePage(){
         Top(L("page.guide"),L("page.guide_help"));ReadOffers();
         Left(B(L("wizard.back"),delegate {Back("model");}));
@@ -49,23 +67,26 @@ sealed partial class Calibration {
         var here=Part(offers,"pc") ?? new Data();var cards=Rows(here,"cards");
         string has=cards.Count==0?L("guide.no_card"):String.Join(" + ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+Gb(Number(c,"gb"))+" GB"));
         Put(Notice("info",L("guide.your_pc"),String.Format(L("guide.pc_has"),has,Gb(Math.Round(Number(here,"ram_gb"))))));
+        Put(Under(L("guide.task")));Put(Tiles("task",new[]{"all","windows","web","text","pictures"},wantTask,delegate(string v){wantTask=v;}));
         Put(Under(L("guide.where")));Put(Tiles("place",new[]{"pc","net"},wantPlace,delegate(string v){wantPlace=v;}));
         if(wantPlace=="net"){Put(WordsHelp());Right(B(L("guide.see_online"),delegate {Go("online");},"Primary","GuideOnline"));return;}
         Put(Under(L("guide.matters")));Put(Tiles("pace",new[]{"quick","balanced","smart"},wantPace,delegate(string v){wantPace=v;}));
-        var all=Rows(offers,"models");var best=all.FirstOrDefault(m=>Value(m,"repo")==Value(Part(offers,"picks"),wantPace));
+        var all=Rows(offers,"models");bool proven;var best=BestFor(all,out proven);
         if(best==null){Put(Notice("warn",L("guide.nothing"),L("guide.nothing_help")));Right(B(L("guide.see_online"),delegate {Go("online");},"Primary"));}
         else{
-            var card=new StackPanel();card.Children.Add(T(L("guide.suggests"),14,"ChosenText",true,4));{var named=new DockPanel {Margin=new Thickness(0,2,0,6)};var mark=ModelMark(Value(best,"name"));DockPanel.SetDock(mark,Dock.Left);named.Children.Add(mark);var words=T(Value(best,"name"),25,"Text",true);words.VerticalAlignment=VerticalAlignment.Center;named.Children.Add(words);card.Children.Add(named);}
-            card.Children.Add(T(L("guide.why_"+wantPace)+" "+FitWords(best)+(Yes(best,"moe")?" "+L("guide.moe_short"):""),16,"Text",false,8));
+            var card=new StackPanel();card.Children.Add(T(L("guide.suggests"),14,"ChosenText",true,4));{var named=new DockPanel {Margin=new Thickness(0,2,0,6)};var mark=ModelMark(Value(best,"name"));DockPanel.SetDock(mark,Dock.Left);named.Children.Add(mark);var words=T(Called(best),25,"Text",true);words.VerticalAlignment=VerticalAlignment.Center;named.Children.Add(words);card.Children.Add(named);}
+            card.Children.Add(T((proven?ProofWords(best):L("guide.why_"+wantPace))+" "+FitWords(best)+(Yes(best,"moe")?" "+L("guide.moe_short"):""),16,"Text",false,8));
             card.Children.Add(T(Joined(" · ",String.Format(L("size.short"),Gb(Number(best,"gb"))),L(Yes(best,"sees")?"say.sees":"say.blind"),Value(best,"have")!=""?L("guide.have"):L("guide.not_measured")),14,"Soft"));
+            {var own=Part(best,"own");var near_=Part(best,"others");if(own!=null && Kinds.Any(k=>Pair(Part(own,"suits"),k).Skip(1).FirstOrDefault()>0)){card.Children.Add(T(L("suits.title"),15,"Text",true,8));((TextBlock)card.Children[card.Children.Count-1]).Margin=new Thickness(0,14,0,8);card.Children.Add(SuitsPicture(Part(own,"suits")));}
+             else if(Number(near_,"count")>0){var t=T(String.Format(L("near.count"),Number(near_,"count")),15,"Text",true,8);t.Margin=new Thickness(0,14,0,8);card.Children.Add(t);card.Children.Add(SuitsPicture(Part(near_,"suits")));}}
             Put(Frame(card,"Chosen","Accent",18));
             if(Value(best,"have")==""){
                 var places=Sources.Where(x=>Offers(best,x)).Select(x=>new KeyValuePair<string,string>(x,L("from."+x)));
                 Put(Labelled(L("from.title"),Pick(places,FromFor(best),delegate(string v){if(v!=wantFrom){wantFrom=v;Draw();}})));Put(T(L("from."+FromFor(best)+"_help"),14,"Soft",false,12));
             }
             if(Value(best,"have")=="" && folder!="" && FromFor(best)!="ollama"){
-                bool tight=Number(new Data{{"n",folderFree}},"n")<Number(best,"gb")+5;
-                Put(Group(new[]{Entry(L("hub.folder"),folder+" · "+String.Format(L("hub.free"),folderFree)+(tight?" · "+L("guide.no_room"):""),"",B(L("hub.change"),PickFolder,"Plain","GuideFolder"))}));
+                double roomy;Double.TryParse(folderFree,NumberStyles.Float,CultureInfo.InvariantCulture,out roomy);bool tight=roomy<Number(best,"gb")+5;
+                Put(Group(new[]{Entry(L("hub.folder"),folder+" · "+String.Format(L("hub.free"),folderFree),"",B(L("hub.change"),PickFolder,"Plain","GuideFolder"))}));if(tight)Put(Notice("warn",L("guide.no_room"),L("guide.no_room_help")));
             }
             Right(OfferButton(best,"Primary"));
         }
@@ -73,13 +94,55 @@ sealed partial class Calibration {
         var others=new List<FrameworkElement>();
         foreach(var one in all.Where(m=>best==null || Value(m,"repo")!=Value(best,"repo"))){
             bool big=Value(one,"fit")=="too_big";
-            others.Add(Marked(Value(one,"name"),Entry(Value(one,"name"),Joined(" · ",String.Format(L("size.short"),Gb(Number(one,"gb"))),FitWords(one),Yes(one,"moe")?L("guide.moe_tag"):""),Value(one,"have")!=""?L("guide.have"):"",big?null:OfferButton(one,"Plain"))));
+            others.Add(Marked(Value(one,"name"),Entry(Called(one),Joined(" · ",String.Format(L("size.short"),Gb(Number(one,"gb"))),FitWords(one),Yes(one,"moe")?L("guide.moe_tag"):""),Value(one,"have")!=""?L("guide.have"):"",big?null:OfferButton(one,"Plain"))));
         }
         var list=new StackPanel {Margin=new Thickness(0,10,0,0)};if(others.Count>0)list.Children.Add(Group(others));
         list.Children.Add(T(String.Format(L(Value(offers,"source")=="online"?"guide.list_online":"guide.list_bundled"),Value(offers,"updated")),13,"Soft"));
         var more=new Expander {Header=T(L("guide.others"),16,"Text",true),Content=list,IsExpanded=moreOffers,Margin=new Thickness(0,0,0,12)};AutomationProperties.SetName(more,L("guide.others"));
         more.Expanded+=delegate {moreOffers=true;};more.Collapsed+=delegate {moreOffers=false;};Put(more);
         Put(WordsHelp());
+    }
+    // Four kinds of work and how much of each was done. The words say the same as the bar.
+    static string SuitLevel(List<double> n){return n.Count<2 || n[1]<2?"unknown":n[0]/n[1]>=.8?"good":n[0]/n[1]>=.4?"some":"bad";}
+    static List<double> Pair(Data d,string k){object v;var many=d!=null && d.TryGetValue(k,out v)?v as System.Collections.IEnumerable:null;return many==null?new List<double>():many.Cast<object>().Select(x=>Convert.ToDouble(x,CultureInfo.InvariantCulture)).ToList();}
+    static readonly string[] Kinds={"windows","web","text","pictures"};
+    FrameworkElement SuitsPicture(Data suits){
+        var all=new StackPanel();
+        foreach(var kind in Kinds){
+            var n=Pair(suits,kind);string level=SuitLevel(n);double part=n.Count>1 && n[1]>0?n[0]/n[1]:0;
+            var row=new DockPanel {Margin=new Thickness(0,0,0,9),LastChildFill=true};
+            var name=T(L("suits."+kind),15,"Text",true);name.Width=190;DockPanel.SetDock(name,Dock.Left);row.Children.Add(name);
+            var says=T(L("suits.level_"+level)+(n.Count>1 && n[1]>0?" · "+String.Format(L("say.of"),n[0],n[1]):""),15,level=="good"?"goodText":level=="bad"?"badText":level=="some"?"warnText":"Soft",true);says.Width=210;says.Margin=new Thickness(14,0,0,0);DockPanel.SetDock(says,Dock.Right);row.Children.Add(says);
+            var bar=new Grid {Height=10,VerticalAlignment=VerticalAlignment.Center};bar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(Math.Max(.0001,part),GridUnitType.Star)});bar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(Math.Max(.0001,1-part),GridUnitType.Star)});
+            var back=new Border {CornerRadius=new CornerRadius(5)};back.SetResourceReference(Border.BackgroundProperty,"Line");Grid.SetColumnSpan(back,2);bar.Children.Add(back);
+            if(part>0){var fill=new Border {CornerRadius=new CornerRadius(5)};fill.SetResourceReference(Border.BackgroundProperty,level=="good"?"goodText":level=="bad"?"badText":level=="some"?"warnText":"Soft");bar.Children.Add(fill);}
+            row.Children.Add(bar);all.Children.Add(row);
+        }
+        return all;
+    }
+    Data near;string nearFor="";
+    void ReadNear(){if(nearFor==model)return;string asked=nearFor=model;near=null;Ask("models.py","--others \""+asked+"\"",false,delegate(Data r){if(Value(r,"event")=="others" && asked==model)near=r;},delegate {});}
+    void SuitsCards(){
+        var card=new StackPanel();card.Children.Add(T(L("suits.title"),18,"Text",true,10));card.Children.Add(SuitsPicture(Part(map,"suits")));Put(Frame(card,"Page","Line",18));
+        ReadNear();var other=new StackPanel();int count=(int)Number(near,"count");
+        if(count>0){other.Children.Add(T(String.Format(L("near.count"),count),15,"Text",false,8));other.Children.Add(SuitsPicture(Part(near,"suits")));if(Number(near,"step")>0)other.Children.Add(T(String.Format(L("near.step"),Number(near,"step").ToString("0.0",CultureInfo.CurrentCulture)),15,"Soft"));Put(Under(L("near.title")));Put(Frame(other,"Page","Line",18));}
+        Put(Group(new[]{Entry(count>0?L("share.title"):L("near.title"),count>0?L("share.help"):near==null?L("wizard.looking"):L("near.none"),"",B(L("share.open"),delegate {shareView=null;Go("share");},"Plain","ShareOpen"))}));
+    }
+    // Sharing is a choice, and everything that would be shared is shown first.
+    Data shareView;bool shareAsked;
+    void SharePage(){
+        Top(L("page.share"),L("page.share_help"));Left(B(L("wizard.back"),delegate {Back("skills.results");}));
+        if(shareView==null){if(!shareAsked){shareAsked=true;Ask("models.py","--share-result \""+model+"\"",false,delegate(Data r){if(Value(r,"event")=="share_result")shareView=Part(r,"result");},delegate {shareAsked=false;if(shareView==null)shareView=new Data();});}Put(T(L("wizard.looking"),16,"Soft"));return;}
+        var inside=new StackPanel();inside.Children.Add(T(L("share.inside"),18,"Text",true,8));
+        Action<string,string> line=delegate(string head,string text){if(text=="")return;var row=new DockPanel {Margin=new Thickness(0,0,0,6)};var h=T(head,15,"Soft");h.Width=190;DockPanel.SetDock(h,Dock.Left);row.Children.Add(h);row.Children.Add(T(text,15,"Text",true));inside.Children.Add(row);};
+        line(L("share.model"),Value(shareView,"model"));line(L("share.cards"),String.Join(" + ",Strings(shareView,"cards").Select(PlainCard)));line(L("share.memory"),Value(shareView,"ram_gb")+" GB");
+        line(L("share.engine"),Value(shareView,"engine")==""?"":Engine(Value(shareView,"engine")));line(L("share.step"),Number(shareView,"step")>0?String.Format(L("report.seconds"),Number(shareView,"step").ToString("0.0",CultureInfo.CurrentCulture)):"");
+        line(L("share.yak"),Value(shareView,"yak"));line(L("share.day"),Value(shareView,"day"));inside.Children.Add(new Border {Height=8});inside.Children.Add(SuitsPicture(Part(shareView,"suits")));Put(Frame(inside,"Page","Line",18));
+        Put(Notice("info",L("share.private"),L("share.private_help")));
+        Right(B(L("share.save"),delegate {
+            var ask=new Microsoft.Win32.SaveFileDialog {FileName="HeyYak-"+System.Text.RegularExpressions.Regex.Replace(Value(shareView,"model"),@"[^\w.-]","-"),DefaultExt=".json",Filter="JSON|*.json",AddExtension=true,OverwritePrompt=true};if(ask.ShowDialog(window)!=true)return;string told=L("share.failed");
+            Ask("models.py","--share-result \""+model+"\" --file \""+ask.FileName+"\"",true,delegate(Data r){if(Value(r,"event")=="share_result" && Yes(r,"saved"))told=L("share.saved");},delegate {note=told;});
+        },"Primary","ShareSave"));
     }
     // The words of this field in one plain sentence each.
     FrameworkElement WordsHelp(){

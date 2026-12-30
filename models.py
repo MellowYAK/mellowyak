@@ -226,13 +226,14 @@ def offered():
         out=[]
         for r in d["models"]:
             if re.fullmatch(r"[A-Za-z0-9][\w.-]{0,95}/[\w.-]{1,95}",str(r["repo"])) and 0<float(r["gb"])<2000:out.append(dict(name=str(r["name"])[:80],repo=r["repo"],gb=float(r["gb"]),sees=bool(r.get("sees")),moe=bool(r.get("moe")),modelscope=bool(r.get("modelscope")),ollama=r["ollama"] if re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,90}:[A-Za-z0-9._-]{1,60}",str(r.get("ollama",""))) else "",ollama_gb=float(r.get("ollama_gb") or 0)))
-        return dict(updated=str(d.get("updated",""))[:10],models=out) if out else None
+        return dict(version=int(d.get("version") or 0),updated=str(d.get("updated",""))[:10],models=out) if out else None
     keep=HOME/"model-list.json";own=None
     try:own=good(json.loads(Path(__file__).with_name("model-list.json").read_text(encoding="utf-8")))
     except (OSError,ValueError,KeyError,TypeError):pass
     net=None
     try:
         if keep.exists() and time.time()-keep.stat().st_mtime<86400:net=good(json.loads(keep.read_text(encoding="utf-8")))
+        if net and own and net["version"]<own["version"]:net=None
     except (OSError,ValueError,KeyError,TypeError):pass
     if not net:
         try:
@@ -240,18 +241,65 @@ def offered():
             net=good(json.loads(raw))
             if net:keep.write_bytes(raw)
         except (OSError,ValueError,KeyError,TypeError):pass
-    if net and own and net["updated"]<own["updated"]:net=None
+    # A list kept from before an update of the program is older than the one that came with it.
+    if net and own and (net["version"],net["updated"])<(own["version"],own["updated"]):net=None
     return dict(net or own or dict(updated="",models=[]),source="online" if net else "bundled")
+COMMUNITY=os.environ.get("HEYYAK_COMMUNITY") or "https://raw.githubusercontent.com/MellowYAK/mellowyak/main/community.json"
+def family(name):
+    """The same model under every name it is known by: without the publisher, the packing and small words."""
+    n=name.split("/")[-1].lower();n=re.sub(r"[.:-](ud-)?i?q\d\w*(\.gguf)?$|\.gguf$","",n);return re.sub(r"[^a-z0-9]","",re.sub(r"[-:](gguf|instruct|it|latest)\b","",n))
+def shared_results():
+    """What people chose to share. Only read; nothing is sent."""
+    keep=HOME/"community.json"
+    try:
+        if keep.exists() and time.time()-keep.stat().st_mtime<86400:return json.loads(keep.read_text(encoding="utf-8"))["results"]
+    except (OSError,ValueError,KeyError,TypeError):pass
+    try:
+        with urllib.request.urlopen(urllib.request.Request(COMMUNITY,headers={"User-Agent":"HeyYak"}),timeout=8) as reply:raw=reply.read(8000000)
+        rows=json.loads(raw)["results"];keep.write_bytes(raw);return rows
+    except (OSError,ValueError,KeyError,TypeError):return []
+def alike(row,pc):
+    """A computer that is near this one: its largest card has about the same memory, or both have none."""
+    theirs=float(row.get("card_gb") or 0);return not theirs and not pc["card_gb"] or bool(theirs and pc["card_gb"]) and abs(theirs-pc["card_gb"])<=.25*pc["card_gb"]
+def others(name,pc,rows):
+    near=[]
+    for r in rows:
+        try:
+            if family(str(r["model"]))==family(name) and alike(r,pc):near.append(dict(step=float(r.get("step") or 0),suits={k:[int(x) for x in r["suits"][k]] for k in studio.SUITS if k in r.get("suits",{})}))
+        except (KeyError,ValueError,TypeError,AttributeError):continue
+    steps=[r["step"] for r in near if r["step"]>0]
+    return dict(count=len(near),step=round(statistics.median(steps),1) if steps else 0,suits={k:[sum(r["suits"].get(k,[0,0])[i] for r in near) for i in (0,1)] for k in studio.SUITS})
+def own_result(model):
+    """Exactly what would be shared: the model, the parts of the computer and the results. No names, requests, pictures or folders."""
+    pc=hardware();seen=studio.map_of(model);tries=[r for r in engine.tries(model) if r.get("ok")];best=next((r for r in tries if r.get("star")),tries[0] if tries else {})
+    return dict(version=1,model=model.split("/")[-1],card=pc["card"],card_gb=pc["card_gb"],cards=[c["name"] for c in pc["cards"]],ram_gb=round(pc["ram_gb"]),engine=(best.get("layout") or {}).get("engine",""),step=round(best.get("step") or 0,1),score=seen["score"],suits=seen["suits"],yak=version(),day=time.strftime("%Y-%m-%d"))
+def share_result(model,file):
+    row=own_result(model);done=False
+    if file:
+        try:Path(file).write_text(json.dumps(row,ensure_ascii=False,indent=1),encoding="utf-8");done=True
+        except OSError:pass
+    say(event="share_result",saved=done,result=row)
 def model_list():
     pc=hardware();got=offered();rows=got["models"];room=pc["card_gb"] or pc["ram_gb"]*.6
     plain=lambda n:re.sub(r"[^a-z0-9]","",re.sub(r"-(gguf|instruct|it)\b","",n.lower()))
-    mine={Path(r.get("file","")).parent.name.lower():n for n,r in engine.read(engine.OWN).items() if r.get("file")};names=[m["name"] for m in installed()[1]]
+    here=installed()[1];mine={Path(r.get("file","")).parent.name.lower():n for n,r in engine.read(engine.OWN).items() if r.get("file")};names=[m["name"] for m in here]
     for r in rows:
         tail=r["repo"].split("/")[1];key=plain(tail)
         r["have"]=mine.get(tail.lower(),"") if mine.get(tail.lower(),"") in names else next((n for n in names if r["ollama"] and n==r["ollama"] or plain(n.split("/")[-1]).startswith(key)),"")
         r["fit"]=fit(r["gb"],pc);r["alone"]=r["gb"]*1.1+1.2<=room
+    shared=shared_results()
+    for r in rows:
+        r["others"]=others(r["repo"],pc,shared)
+        if r["have"]:mark=studio.map_of(r["have"]);r["own"]=dict(suits=mark["suits"],step=own_result(r["have"])["step"])
+    # Models that are here already and were tested are offered too: what a model really did says more than its size.
+    known={r["have"] for r in rows}
+    for m in here:
+        if m["name"] in known:continue
+        mark=studio.map_of(m["name"])
+        if not mark["tasks"]:continue
+        rows.append(dict(name=m["name"],repo=m["name"],gb=m["gb"],sees=m["sees"],moe=False,modelscope=False,ollama="",ollama_gb=0,have=m["name"],fit=m["fit"],alone=m["fit"]=="card",mine=True,others=others(m["name"],pc,shared),own=dict(suits=mark["suits"],step=own_result(m["name"])["step"])))
     # A larger model usually understands more and a smaller one usually answers sooner. A mixture of experts works with a part of itself, so it is quick for its size.
-    usable=[r for r in rows if r["sees"] and r["fit"]!="too_big"];alone=[r for r in usable if r["alone"]] or sorted(usable,key=lambda r:r["gb"])[:1]
+    usable=[r for r in rows if not r.get("mine") and r["sees"] and r["fit"]!="too_big"];alone=[r for r in usable if r["alone"]] or sorted(usable,key=lambda r:r["gb"])[:1]
     small=[r for r in alone if r["gb"]<=room*.4] or alone
     picks=dict(quick=max(small,key=lambda r:r["gb"])["repo"],balanced=max(alone,key=lambda r:(r["moe"],r["gb"]))["repo"],smart=max(usable,key=lambda r:r["gb"])["repo"]) if usable else {}
     rows.sort(key=lambda r:(r["fit"]=="too_big",r["gb"]));models_folder();say(event="model_list",pc=pc,picks=picks,**got)
@@ -1431,6 +1479,8 @@ def main():
     ap.add_argument("--improve",default="")
     ap.add_argument("--net-list",action="store_true")
     ap.add_argument("--model-list",action="store_true")
+    ap.add_argument("--others",default="")
+    ap.add_argument("--share-result",default="")
     ap.add_argument("--source",choices=("hf","ms"),default="hf")
     ap.add_argument("--unit",choices=("way","engine","total"),default="way")
     ap.add_argument("--order",choices=("engine","way"),default="engine")
@@ -1484,6 +1534,8 @@ def main():
         total=planner.schedule(arms,a.unit,a.budget or a.per_way or PER_WAY)
         return say(event="arms",arms=arms,builds=builds,total=total)
     if a.model_list:return model_list()
+    if a.others:return say(event="others",model=a.others,**others(a.others,hardware(),shared_results()))
+    if a.share_result:return share_result(a.share_result,a.file)
     if a.net_list:return say(event="net_list",models=net_list())
     if a.engines and not a.speed:
         info=devices.probe()
