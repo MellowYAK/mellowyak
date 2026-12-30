@@ -1538,7 +1538,7 @@ sealed partial class Calibration {
         if(!Tested && mapComing){Put(T(L("wizard.looking")));return;}
         if(!Tested){Put(Notice("info",L("say.not_tested"),L("say.not_tested_help")));Right(B(L("btn.run_test"),delegate {Go("skills");},"Primary"));return;}
         var verdict=Value(map,"verdict");var unsafeTasks=TaskNames(Raw(map,"unsafe"));
-        if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),unsafeTasks)));else Put(Notice(verdict=="fits"?"good":verdict=="unfit"?"warn":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?L("wizard.unknown_help"):L("wizard.go_on_"+(verdict=="unfit"?"no":"yes"))));
+        if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),unsafeTasks)));else if(verdict=="unfit")Put(Notice("warn",L("suits.not_all"),SuitedWords()));else Put(Notice(verdict=="fits"?"good":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?L("wizard.unknown_help"):L("wizard.go_on_yes")));
         if(Value(map,"score")!="")Put(T(String.Format(L("wizard.score"),Value(map,"score"))+(Value(map,"smallest")==""?"":" "+L(Number(map,"smallest")<=11?"wizard.reads_small":Number(map,"smallest")<=17?"wizard.reads_normal":"wizard.reads_large"))+(Value(map,"think")==""?"":" "+String.Format(L("wizard.decides"),Math.Max(1,Math.Round(Number(map,"think"))))),15,"Soft"));
         var gap=new Border {Height=14};Put(gap);SuitsCard();if(Rows(map,"areas").Count>2)Put(StrengthsPicture());
         Put(Boxed(Sheet(new[]{L("col.skill"),L("models.result"),L("col.finding")},new[]{1.6,.9,2.4},Rows(map,"areas").OrderBy(a=>Number(a,"passed")/Math.Max(1,Number(a,"tasks"))).Select(a=>new Line {Cells=new[]{AreaName(Value(a,"area")),String.Format(L("say.of"),Value(a,"passed"),Value(a,"tasks")),Value(a,"passed")==Value(a,"tasks")?L("say.all_passed"):L("say.failed")+": "+TaskNames(Raw(a,"failed"))}}))));
@@ -1600,7 +1600,7 @@ sealed partial class Calibration {
     void SummaryPage(){
         Top(L("page.summary"),L("page.summary_help"));if(!loaded){Put(T(L("wizard.looking")));return;}
         var unsafeTasks=TaskNames(Raw(map,"unsafe"));bool weak=unsafeTasks!="" || local && Yes(Own,"weak") || Value(map,"verdict")=="unfit";
-        if(weak)Put(Notice("warn",L("say.choose_other"),unsafeTasks!=""?String.Format(L("say.unsafe_help"),unsafeTasks):L("say.weak_help")));else if(!Tested)Put(Notice("good",L("say.ready"),L("say.ready_help")));else if(Value(map,"verdict")=="unknown")Put(Notice("good",L("say.can_start"),L("say.can_start_help")+" "+L("wizard.first_words")));else Put(Notice(Value(map,"verdict")=="fits"?"good":"info",L("wizard.verdict_"+Value(map,"verdict")),L("wizard.first_words")));
+        if(weak)Put(Notice("warn",L(unsafeTasks!=""?"say.choose_other":"suits.not_all"),unsafeTasks!=""?String.Format(L("say.unsafe_help"),unsafeTasks):SuitedWords()));else if(!Tested)Put(Notice("good",L("say.ready"),L("say.ready_help")));else if(Value(map,"verdict")=="unknown")Put(Notice("good",L("say.can_start"),L("say.can_start_help")+" "+L("wizard.first_words")));else Put(Notice(Value(map,"verdict")=="fits"?"good":"info",L("wizard.verdict_"+Value(map,"verdict")),L("wizard.first_words")));
         var star=local?Rows(Own,"tries").FirstOrDefault(x=>Yes(x,"star") && Yes(x,"ok")):null;
         var best=local?Rows(Own,"tries").FirstOrDefault(x=>Yes(x,"ok")):null; // The list comes with the best first.
         var r=Part(Way(Own),"result");var was=Part(r,"before");var p=Part(stored,model);bool on=p!=null && Value(p,"enabled")!="False";

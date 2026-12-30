@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.829 A weak model still says what it suits
+2026-12-30. From alpha.828. The verdict of an unreliable model names the work it does well and offers staying nearby, improving or another model, instead of only sending the person away. Verified on screen in 828 with Qwen4 (11 of 19 tasks): four bars, the goal marked, strengths, summary; then GUI-Owl restored.
+
 ### Alpha.828 Agreed changes of the guided journey
 2026-12-30. From alpha.827. After a review of ten screens: the suggestion opens with the person's goal and says whether it was tested on this PC, reported from similar PCs or only estimated from the hardware. The goal is kept in studio-goal.txt and marked in the skills results and the summary. Missing tests are grey and named Not tested yet or Too early to tell, not failure. Kinds of work have line drawings, model families fixed signs. Download options are folded, a drive with room is offered with one press, and a download says how long it still takes. Engines are called fastest only when measured. Helper files that only guess ahead (MTP only) are no longer offered as models. Sharing is called Save results to share. The summary says that one can start.
 

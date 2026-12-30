@@ -142,6 +142,8 @@ sealed partial class Calibration {
     void SuitsCard(){
         var card=new StackPanel();card.Children.Add(T(L("suits.title"),18,"Text",true,10));card.Children.Add(SuitsPicture(Part(map,"suits")));if(Goal()!="all")card.Children.Add(T("★ "+L("goal.yours"),13,"Soft"));Put(Frame(card,"Page","Line",18));
     }
+    // A model that is weak in general can still be right for some work, and improving may help the rest.
+    string SuitedWords(){var good=Kinds.Where(k=>SuitLevel(Pair(Part(map,"suits"),k))=="good").Select(k=>L("goal."+k)).ToList();return good.Count>0?String.Format(L("suits.good_for"),String.Join(", ",good)):L("suits.good_for_none");}
     string GoalWords(){if(Goal()=="all")return "";var n=Pair(Part(map,"suits"),Goal());return L("suits."+Goal())+": "+L("suits.level_"+SuitLevel(n))+(n.Count>1 && n[1]>0?" ("+String.Format(L("say.of"),n[0],n[1])+")":"");}
     void NearCard(){
         ReadNear();var other=new StackPanel();int count=(int)Number(near,"count");
