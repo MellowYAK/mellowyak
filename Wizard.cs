@@ -221,7 +221,8 @@ sealed partial class Calibration {
         var fields=new Fields {Margin=new Thickness(0,0,0,10)};fields.Children.Add(Labelled(L("net.search"),words));fields.Children.Add(Labelled(L("say.provider"),Edit("OpenRouter",true)));Put(fields);
         var count=T("",14,"Soft",false,0);var list=new StackPanel();
         Button use=B(L("btn.use_online"),delegate {if(netPick=="")return;if(!local && netPick==model)Go("skills");else Use(netPick,false,"skills");},"Primary","UseOnline");
-        Action pickChanged=delegate {use.IsEnabled=netPick!="";use.Content=L(!local && netPick==model && netPick!=""?"btn.to_skills":"btn.use_online");};
+        Action pickChanged=delegate {use.IsEnabled=netPick!="";var chosen=netModels==null?null:netModels.FirstOrDefault(m=>Value(m,"id")==netPick);
+            use.Content=!local && netPick==model && netPick!=""?L("btn.to_skills"):netPick==""?L("btn.use_online"):String.Format(L("net.use_named"),chosen==null?Short(netPick):NetName(chosen));};
         Action fill=null;
         var chips=new WrapPanel {Margin=new Thickness(0,0,0,6)};
         Func<string,bool,Action<bool>,Tick> chip=delegate(string key,bool on,Action<bool> set){var c=Mark(L(key),on,delegate(bool v){set(v);netAll=false;fill();});c.Margin=new Thickness(0,0,18,6);return c;};
@@ -256,7 +257,7 @@ sealed partial class Calibration {
             if(netSort=="cheap")shown=shown.OrderBy(costOf).ToList();
             else if(netSort=="new")shown=shown.OrderByDescending(m=>Number(m,"created")).ToList();
             else if(netSort=="name")shown=shown.OrderBy(m=>NetName(m),StringComparer.OrdinalIgnoreCase).ToList();
-            else shown=shown.OrderByDescending(m=>!local && Value(m,"id")==model).ThenByDescending(tested).ThenByDescending(m=>sees(m)).ThenByDescending(m=>Number(m,"created")).ToList();
+            else shown=shown.OrderByDescending(m=>!local && Value(m,"id")==model).ThenByDescending(tested).ThenBy(m=>tested(m)?costOf(m):0).ThenByDescending(m=>sees(m)).ThenByDescending(m=>Number(m,"created")).ToList();
             count.Text=String.Format(L("net.count"),shown.Count,netModels.Count);
             if(shown.Count==0){list.Children.Add(T(L("net.none"),15,"Soft",false,8));if(netPick!="" && !all.Any(m=>Value(m,"id")==netPick)){netPick="";}pickChanged();return;}
             var rows=new List<FrameworkElement>();
@@ -265,7 +266,7 @@ sealed partial class Calibration {
                 var t=Tried.FirstOrDefault(x=>x[0]==id);
                 var inside=new DockPanel();inside.Children.Add(MakerMark(id,Value(m,"name")));DockPanel.SetDock(inside.Children[0],Dock.Left);
                 var price=new StackPanel {VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0),MinWidth=130};
-                string big=cost<0?L("net.unknown"):cost==0?L("net.free_price"):String.Format(L("net.per100"),(measured?"":"~")+"$"+cost.ToString(cost<1?"0.00":"0.0",CultureInfo.InvariantCulture));
+                string big=cost<0?L("net.unknown"):cost==0?L("net.free_price"):String.Format(L("net.per100"),(measured?"":"~")+"$"+cost.ToString(cost<10?"0.00":"0",CultureInfo.InvariantCulture));
                 var bigT=T(big,15,"Text",true,0);bigT.HorizontalAlignment=HorizontalAlignment.Right;price.Children.Add(bigT);
                 if(cost>0){var small=T(L(measured?"net.measured":"net.estimated"),13,"Soft",false,0);small.HorizontalAlignment=HorizontalAlignment.Right;price.Children.Add(small);}
                 DockPanel.SetDock(price,Dock.Right);inside.Children.Add(price);
@@ -506,7 +507,7 @@ sealed partial class Calibration {
         var inside=new StackPanel {Margin=new Thickness(0,8,0,0)};
         var modePanel=new StackPanel();
         // Step 1: how to test. Two plain choices.
-        modePanel.Children.Add(Under(L("mode.title")));var modes=new StackPanel {Margin=new Thickness(0,0,0,12)};
+        var modes=new StackPanel {Margin=new Thickness(0,0,0,12)};
         foreach(var one in new[]{"even","fastest"}){string m=one;var tile=Choice("mode",L("mode."+m),L("mode."+m+"_help"),m=="even"?L("advice.recommended"):"",testMode==m,delegate {testMode=m;Draw();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);modes.Children.Add(tile);}
         modePanel.Children.Add(modes);if(testMode!="fastest")testMode="even";
         // Four groups: how Yak tests, while it tests, help from the internet, engines and manual settings; then this computer.
@@ -610,7 +611,7 @@ sealed partial class Calibration {
     bool OpenBudget {get{return testMode!="fastest" && (budgetUnit=="forever" || budgetUnit=="until");}}
     bool ValidTime(){DateTime at;return DateTime.TryParseExact(untilTime,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out at);}
     int Had(string way){return (int)Number(Rows(Own,"budget_ways").FirstOrDefault(x=>Value(x,"way")==way),"tries");}
-    string HadText(string way){int n=Had(way);var w=Rows(Own,"budget_ways").FirstOrDefault(x=>Value(x,"way")==way);return n==0?L("results.not_measured"):Joined(" · ",String.Format(L(n==1?"mode.had_one":"mode.had"),n),Value(w,"best_step")==""?"":String.Format(L("way.best"),Rates(w)));}
+    string HadText(string way){int n=Had(way);var w=Rows(Own,"budget_ways").FirstOrDefault(x=>Value(x,"way")==way);return n==0?L("results.not_measured"):Joined(" · ",String.Format(L(n==1?"mode.had_one":"mode.had"),n),Value(w,"best_step")==""?"":String.Format(L("way.best_step"),Number(w,"best_step").ToString("0.0",CultureInfo.InvariantCulture)));}
     // Every way that can be measured here: the advised ones, those with cards and memory, the processor, and those measured before.
     List<string> AllWays(){
         var list=Rows(advice,"ways").Select(w=>Value(w,"way")).Concat(ScopeWays("cards_ram")).Concat(new[]{"cpu"}).Concat(Rows(Own,"ways").Select(w=>Value(w,"way")).Where(w=>w!="ollama")).Distinct().ToList();
@@ -793,7 +794,7 @@ sealed partial class Calibration {
         Top(L("page.speed_run"),String.Format(L("say.on_pc"),Friendly(model)));
         if(job==null){Left(B(L("wizard.back"),delegate {Turn("speed");}));return;}
         // One sentence on top that answers the questions a person has: was something faster found, by how much, and did the last try help.
-        var headline=T(L("run.head_wait"),19,"Text",true,10);headline.TextWrapping=TextWrapping.Wrap;AutomationProperties.SetLiveSetting(headline,AutomationLiveSetting.Polite);Put(headline);
+        var headline=T(L(climb!=null?"run.head_wait_improve":"run.head_wait"),19,"Text",true,10);headline.TextWrapping=TextWrapping.Wrap;AutomationProperties.SetLiveSetting(headline,AutomationLiveSetting.Polite);Put(headline);
         var justNow=T("",15,"Soft",true,10);justNow.TextWrapping=TextWrapping.Wrap;justNow.Visibility=Visibility.Collapsed;AutomationProperties.SetLiveSetting(justNow,AutomationLiveSetting.Polite);Put(justNow);
         var box=new StackPanel();var title=T(L("run.now_testing"),16,"Soft",true);var device=T("",18,"Text",true);
         var counts=T("");var phase=T("");var change=T("",15,"Soft");var eta=T("",15,"Soft");
@@ -823,7 +824,7 @@ sealed partial class Calibration {
         var numbers=new StackPanel();inside.Children.Add(numbers);inside.Children.Add(T(L("explain.numbers"),13,"Soft",false,8));   // what reading, writing and the step time mean
         inside.Children.Add(reason);inside.Children.Add(change);
         var chart=new Canvas {Height=145,ClipToBounds=true,Focusable=true};inside.Children.Add(chart);
-        inside.Children.Add(T(L("run.legend"),14,"Soft",false,12));
+        var legend=T(L("run.legend"),14,"Soft",false,12);inside.Children.Add(legend);chart.Tag=legend;
         var tables=new StackPanel();inside.Children.Add(tables);
         var details=new Expander {Header=T(L("run.details"),16,"Text",true),Content=inside,IsExpanded=runDetailsOpen,Margin=new Thickness(0,12,0,0)};
         details.Expanded+=delegate {runDetailsOpen=true;SpeedChart(chart);};details.Collapsed+=delegate {runDetailsOpen=false;};
@@ -888,7 +889,7 @@ sealed partial class Calibration {
              var lines=new List<Line>();
              Action<string,Data> add=(label,r)=>{if(r==null)return;bool ok=Number(r,"step")>0 && (Value(r,"ok")=="" || Yes(r,"ok"));
                  lines.Add(new Line {Cells=new[]{label,ok?StepOf(r):L("run.failed_short"),place(r),ok?Rate(r,"reading"):"–",ok?Rate(r,"writing"):"–",ok?fw(r):"–"}});};
-             add(L("run.first_plain"),z0);add(L("run.before_search"),liveStart);add(L("run.best_found"),liveBest);add(L("run.this_try"),l0);
+             add(L("run.first_plain"),z0);add(L("run.before_search"),liveStart);add(L("run.best_this_search"),liveBest);add(L("run.this_try"),l0);
              numbers.Children.Clear();
              if(lines.Count>0)numbers.Children.Add(LiveTable(new[]{"",L("col.step_time"),L("col.way"),L("col.reading"),L("col.writing"),L("col.first_word")},new[]{1.8,1.0,2.2,1.1,1.1,1.0},lines));}
             best.Child=StepBox(L("run.best_found"),score,Joined("\n",ratio>1.01?String.Format(L("run.times_before"),ratio.ToString("0.##")):"",bestWay==""?"":WayName(bestWay),Rates(liveBest)),true);
@@ -909,7 +910,7 @@ sealed partial class Calibration {
              var ranked=ways.Select(x=>Value(x,"arm")).Where(a=>bestStep(a)>0).OrderBy(a=>bestStep(a)).ToList();
              string lead=ranked.FirstOrDefault()??"";
              string top;
-             if(lead==""){top=L("run.head_wait");}
+             if(lead==""){top=L(climb!=null?"run.head_wait_improve":"run.head_wait");}
              else{double bs=bestStep(lead),fs=firstStep(lead);
                  top=String.Format(L("run.head_fastest"),secs(bs),setupName(lead))+(fs>0 && bs<fs*.99?"\n"+String.Format(L("run.head_vs_first"),less(bs,fs),secs(fs)):fs>0?"\n"+L("run.head_not_yet"):"");}
              var lastTry=all.LastOrDefault(r=>Value(r,"event")=="speed_result");
@@ -944,7 +945,8 @@ sealed partial class Calibration {
         chart.Children.Clear();
         var samples=job.Rows.Where(r=>Value(r,"event")=="speed_result").ToList();
         var rows=samples.Where(r=>Yes(r,"ok")).ToList();
-        if(rows.Count==0 || chart.ActualWidth<20)return;
+        var key=chart.Tag as FrameworkElement;var show=rows.Count>=2?Visibility.Visible:Visibility.Collapsed;chart.Visibility=show;if(key!=null)key.Visibility=show;
+        if(rows.Count<2 || chart.ActualWidth<20)return;
         var arms=rows.Select(r=>Value(r,"arm")).Distinct().ToList();
         var colours=new[]{System.Windows.Media.Brushes.DeepPink,System.Windows.Media.Brushes.DarkCyan,System.Windows.Media.Brushes.DodgerBlue,System.Windows.Media.Brushes.DarkOrange,System.Windows.Media.Brushes.MediumPurple};
         foreach(string metric in new[]{"reading","writing"}){
@@ -1005,7 +1007,7 @@ sealed partial class Calibration {
         if(lines.Count>0)tables.Children.Add(LiveTable(new[]{L("col.engine"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.answers"),L("col.tries")},new[]{1.6,1.3,1.3,1.2,2.3,.8},lines));
         if(speedPlan!=null && Rows(speedPlan,"ways").Count>0){
             tables.Children.Add(Under(L("way.title")));
-            tables.Children.Add(LiveTable(new[]{L("col.way"),L("col.state"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.tries")},new[]{2.6,1.8,1.3,1.3,1.2,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"arm"),out now);return new Line {Cells=new[]{PlainBuild(Value(w,"build"))+" · "+WayName(Value(w,"requested")),WayState(now),Rate(now,"reading"),Rate(now,"writing"),FirstWord(now),now==null?"0":Value(now,"tries")}};})));
+            tables.Children.Add(LiveTable(new[]{L("col.way"),L("col.state"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.tries")},new[]{2.6,1.8,1.3,1.3,1.2,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"arm"),out now);return new Line {Cells=new[]{PlainBuild(Value(w,"build"))+" · "+WayName(Value(w,"requested")),Value(livePhase,"arm")==Value(w,"arm") && Value(livePhase,"arm")!=""?L("way.testing"):WayState(now),Rate(now,"reading"),Rate(now,"writing"),FirstWord(now),now==null?"0":Value(now,"tries")}};})));
             var left=Texts(speedPlan,"skipped");if(left.Count>0)tables.Children.Add(T(String.Format(L("way.skipped"),String.Join(" · ",left.Select(WayName))),15,"Soft"));
         }
     }
@@ -1080,7 +1082,7 @@ sealed partial class Calibration {
         var setups=allTries.GroupBy(SetupOf).Where(g=>g.Key!="own" || g.Any(r=>!Yes(Part(r,"layout"),"stock"))).OrderBy(g=>g.Key.StartsWith("card:")?0:g.Key=="cards"?1:g.Key.Contains("_ram")?2:g.Key=="cpu"?3:4).ThenBy(g=>g.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"step")).DefaultIfEmpty(9999).First()).Select(g=>g.Key).ToList();
         if(resultKind!="all" && !setups.Contains(resultKind))resultKind="all";
         bool every=resultKind=="all";
-        {var best=allTries.FirstOrDefault(r=>Yes(r,"ok"));if(best!=null)Answer(best,allTries);}
+        winnerInUse=false;{var best=allTries.FirstOrDefault(r=>Yes(r,"ok"));if(best!=null)Answer(best,allTries);}
         // Every place side by side: its first run with nothing set and the best reached there.
         {var placesAll=allTries.Where(r=>Yes(r,"ok")).GroupBy(r=>Value(r,"way")).Select(g=>g.First()).ToList();
          if(placesAll.Count>1){
@@ -1130,13 +1132,14 @@ sealed partial class Calibration {
         body=outerBody;filling=outerFilling;
         if(detailBody.Children.Count>0){var all=new Expander {Header=T(String.Format(L("res.details"),allTries.Count),16,"Text",true),Content=detailBody,IsExpanded=resultsOpen,Margin=new Thickness(0,12,0,0)};
             all.Expanded+=delegate {resultsOpen=true;};all.Collapsed+=delegate {resultsOpen=false;};AutomationProperties.SetName(all,String.Format(L("res.details"),allTries.Count));Put(all);}
-        Left(B(L("wizard.back"),delegate {Back("model");}));Left(B(L("btn.to_skills"),delegate {Go("skills");}));
+        Left(B(L("wizard.back"),delegate {Back("model");}));if(winnerInUse)Right(B(L("btn.to_skills"),delegate {Go("skills");},"Primary"));else Left(B(L("btn.to_skills"),delegate {Go("skills");}));
     }
     bool resultsOpen;
     static string LessTime(double v,double b){return b<=0 || v<=0?"":Math.Abs(100*(1-v/b))<1?L("run.same_as_first"):v<b?String.Format(L("run.less_time"),(100*(1-v/b)).ToString("0",CultureInfo.CurrentCulture)):String.Format(L("run.times_as_long"),(v/b).ToString("0.0",CultureInfo.CurrentCulture));}
     // The answer a person came for: the fastest setup, how much it saves, and what to do with it.
+    bool winnerInUse;
     void Answer(Data winner,List<Data> all){
-        var box=new StackPanel();bool used=Yes(winner,"star");
+        var box=new StackPanel();bool used=Yes(winner,"star");winnerInUse=used;
         box.Children.Add(T(L("res.fastest"),15,"Soft",true));
         box.Children.Add(T(String.Format(L("res.per_step"),Number(winner,"step").ToString("0.0",CultureInfo.CurrentCulture)),28,"Text",true));
         var strip=SetupStrip(Part(winner,"layout"),winner);strip.Margin=new Thickness(0,6,0,6);box.Children.Add(strip);
