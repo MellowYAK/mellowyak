@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.837 One name in Russian and honest test lengths
+2026-12-30. From alpha.836. Russian writes Yak and Yak Studio the same way everywhere. The skills test says how long it really takes: 10 to 20 minutes for the short one, 30 or more for the full one, depending on the model.
+
 ### Alpha.836 Practice windows and pages from right to left
 2026-12-30. From alpha.835. The practice programs, their questions and the practice web pages are turned for Hebrew and Arabic. Number keys keep their usual order, 7 8 9 from the left.
 

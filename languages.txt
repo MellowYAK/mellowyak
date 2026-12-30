@@ -14,7 +14,7 @@ stream.failed|The model stream ended or could not be read safely.|Поток м�
 stream.progress|Some steps already returned results. Check Activity and the current window before retrying any action.|Некоторые шаги уже вернули результаты. Проверьте журнал и текущее окно перед повтором действий.
 ui.input_cleanup_unknown|Input cleanup could not be confirmed. Check the target for stuck keys or mouse buttons before continuing. Use Review to record the outcome.|Не удалось подтвердить освобождение ввода. Проверьте, не зажаты ли клавиши или кнопки мыши в целевом окне. Запишите результат через проверку.
 action.input_cleanup|Input cleanup|Освобождение ввода
-review.input_cleanup|Yak could not confirm input cleanup. Check for stuck keys or mouse buttons and release them using an accessible method. Choose Happened only after confirming cleanup. If unsure, choose Stop.|Як не смог подтвердить освобождение ввода. Проверьте, не зажаты ли клавиши или кнопки мыши, и отпустите их доступным способом. Выберите «Произошло» только после проверки. Если не уверены, нажмите «Стоп».
+review.input_cleanup|Yak could not confirm input cleanup. Check for stuck keys or mouse buttons and release them using an accessible method. Choose Happened only after confirming cleanup. If unsure, choose Stop.|Yak не смог подтвердить освобождение ввода. Проверьте, не зажаты ли клавиши или кнопки мыши, и отпустите их доступным способом. Выберите «Произошло» только после проверки. Если не уверены, нажмите «Стоп».
 ui.click_to_dictate_right_click_to_type|Click to dictate · Right click to type|Клик для диктовки · Правый для ввода
 ui.hide|Hide|Скрыть
 ui.exit|Exit|Выход
@@ -446,7 +446,7 @@ fun.magnifier_pocket|Taking out my magnifying glass|Достаю лупу
 fun.magnifier_other|And here, what is this|А здесь что такое
 fun.lost|Wait, where is my magnifying glass?|Подождите, где моя лупа?
 fun.found|Found it!|Нашёл!
-feel.setting|Yak has feelings: he can be hurt or cross, and forgives (he always does what you ask)|У Яка есть чувства: он может обидеться и простить (просьбы он выполняет всегда)
+feel.setting|Yak has feelings: he can be hurt or cross, and forgives (he always does what you ask)|У Yak есть чувства: он может обидеться и простить (просьбы он выполняет всегда)
 feel.hurt1|That hurt me a little.|Мне немного обидно.
 feel.hurt2|Ouch. That was not nice.|Ой. Это было неприятно.
 feel.hurt3|I am doing my best, you know. That hurts.|Я ведь стараюсь. Мне обидно.
@@ -525,18 +525,18 @@ ready.offline|Check the local server on port {0}.|Проверьте локал�
 ready.pending|Unresolved actions: {0}|Действий для проверки: {0}
 review.check|Check previous result|Проверить предыдущий результат
 review.entry|{0} · task {1} · step {2} · {3}|{0} · задача {1} · шаг {2} · {3}
-review.prompt|A previous action may have run before an error. This is not an approval setting. Check its result, then choose whether it happened or did not happen. If unsure, choose Stop. Yak will not repeat it automatically.|Предыдущее действие могло выполниться до ошибки. Это не настройка подтверждения. Проверьте результат и выберите, произошло действие или нет. Если не уверены, нажмите «Стоп». Як не повторит действие автоматически.
+review.prompt|A previous action may have run before an error. This is not an approval setting. Check its result, then choose whether it happened or did not happen. If unsure, choose Stop. Yak will not repeat it automatically.|Предыдущее действие могло выполниться до ошибки. Это не настройка подтверждения. Проверьте результат и выберите, произошло действие или нет. Если не уверены, нажмите «Стоп». Yak не повторит действие автоматически.
 review.none|No unresolved actions.|Нет действий для проверки.
 review.not_started|This operation was not dispatched and made no changes.|Эта операция не была отправлена и ничего не изменила.
 review.request_history|This concerns only the blocked operation; other operations in the request are separate and recorded in Activity.|Это относится только к заблокированной операции; другие операции запроса отдельны и записаны в журнале действий.
-review.blocked|A previous action has an unknown result; this is not an action-approval setting. New state-changing operations are blocked until it is resolved; read-only observations remain available. Select Check previous result below the chat to review or resolve it. You may approve one blocked operation once; other operations remain blocked and the previous result stays unknown. Yak will not repeat that action automatically.|Предыдущее действие имеет неизвестный результат; это не настройка подтверждения. Новые изменяющие операции заблокированы до выяснения; наблюдения только для чтения остаются доступными. Нажмите «Проверить предыдущий результат» под чатом, чтобы проверить или решить это действие. Вы можете один раз одобрить одну заблокированную операцию; другие операции остаются заблокированными, а предыдущий результат остаётся неизвестным. Як не повторит это действие автоматически.
+review.blocked|A previous action has an unknown result; this is not an action-approval setting. New state-changing operations are blocked until it is resolved; read-only observations remain available. Select Check previous result below the chat to review or resolve it. You may approve one blocked operation once; other operations remain blocked and the previous result stays unknown. Yak will not repeat that action automatically.|Предыдущее действие имеет неизвестный результат; это не настройка подтверждения. Новые изменяющие операции заблокированы до выяснения; наблюдения только для чтения остаются доступными. Нажмите «Проверить предыдущий результат» под чатом, чтобы проверить или решить это действие. Вы можете один раз одобрить одну заблокированную операцию; другие операции остаются заблокированными, а предыдущий результат остаётся неизвестным. Yak не повторит это действие автоматически.
 review.operation_recovery|Previous results remain unknown ({0}). Approve only the operation shown below once. Other operations remain blocked and the previous results stay unchanged.|Предыдущие результаты остаются неизвестными ({0}). Одобрите только показанную ниже операцию один раз. Другие операции остаются заблокированными, предыдущие результаты не меняются.
 review.yes|It happened|Действие произошло
 review.no|It did not happen|Действие не произошло
 review.acknowledge_unknown|End review without confirming|Завершить проверку без подтверждения
-review.unknown_notice|The previous result will remain unknown. Yak will not repeat the action or count it as successful.|Результат предыдущего действия останется неизвестным. Як не повторит действие и не засчитает его как успешное.
+review.unknown_notice|The previous result will remain unknown. Yak will not repeat the action or count it as successful.|Результат предыдущего действия останется неизвестным. Yak не повторит действие и не засчитает его как успешное.
 review.risk_title|Prior action outcome unknown — accept risk to proceed|Результат предыдущего действия неизвестен — принять риск
-review.risk_statement|The target was not recorded. Yak cannot determine which window, file, application or process may have been affected.\nBy accepting risk, I acknowledge that the earlier action may have happened. Yak will not repeat it or mark it successful or absent. New mutations in future tasks are permitted, including on targets the earlier action may have touched. The unknown result stays in history. I can revoke acceptance at any time, after which mutations are blocked again. Pending input markers still block mutations globally.|Цель не была записана. Як не может определить, какое окно, файл, приложение или процесс могли быть затронуты.\nПринимая риск, я понимаю, что предыдущее действие могло произойти. Як не повторит его и не отметит успешным или отсутствующим. Новые изменения в будущих задачах разрешены, включая возможные прежние цели. Неизвестный результат остаётся в истории. Я могу отозвать согласие в любое время, после чего изменения снова блокируются. Незавершённые маркеры ввода по-прежнему блокируют изменения.
+review.risk_statement|The target was not recorded. Yak cannot determine which window, file, application or process may have been affected.\nBy accepting risk, I acknowledge that the earlier action may have happened. Yak will not repeat it or mark it successful or absent. New mutations in future tasks are permitted, including on targets the earlier action may have touched. The unknown result stays in history. I can revoke acceptance at any time, after which mutations are blocked again. Pending input markers still block mutations globally.|Цель не была записана. Yak не может определить, какое окно, файл, приложение или процесс могли быть затронуты.\nПринимая риск, я понимаю, что предыдущее действие могло произойти. Yak не повторит его и не отметит успешным или отсутствующим. Новые изменения в будущих задачах разрешены, включая возможные прежние цели. Неизвестный результат остаётся в истории. Я могу отозвать согласие в любое время, после чего изменения снова блокируются. Незавершённые маркеры ввода по-прежнему блокируют изменения.
 review.risk_accept|Accept risk and continue with new tasks|Принять риск и продолжить новые задачи
 review.risk_cancel|Do not accept — keep mutations blocked|Не принимать — оставить изменения заблокированными
 review.risk_known|I know what happened — choose outcome instead|Я знаю результат — выбрать его
@@ -546,7 +546,7 @@ review.risk_revoke_confirm|Revoke risk acceptance? From this point mutations are
 review.risk_saved|Risk accepted for this effect. Its outcome remains unknown.|Риск принят для этого действия. Результат остаётся неизвестным.
 review.risk_revoked|Risk acceptance revoked. The effect blocks mutations again.|Согласие отозвано. Действие снова блокирует изменения.
 review.legacy_context|Previous action: {0} · {1} · control: {2} · execution method: {3}.|Предыдущее действие: {0} · {1} · элемент: {2} · способ выполнения: {3}.
-review.legacy_notice|The original record does not establish the action's effect or scope. Its result remains unknown. If you cannot verify what happened, stop the review. Yak will not repeat it automatically.|Исходная запись не подтверждает результат или область действия. Результат остаётся неизвестным. Если вы не можете его проверить, остановите проверку. Як не повторит действие автоматически.
+review.legacy_notice|The original record does not establish the action's effect or scope. Its result remains unknown. If you cannot verify what happened, stop the review. Yak will not repeat it automatically.|Исходная запись не подтверждает результат или область действия. Результат остаётся неизвестным. Если вы не можете его проверить, остановите проверку. Yak не повторит действие автоматически.
 review.target|Recorded target: application {0}, window type {1}|Записанная цель: приложение {0}, тип окна {1}
 review.associated|Possible associated window (not confirmed as the target): application {0}, window type {1}|Возможное связанное окно (не подтверждено как цель): приложение {0}, тип окна {1}
 review.target_missing|No target was recorded for this action.|Цель для этого действия не записана.
@@ -580,7 +580,7 @@ setup.intro|Pick a home for your model. You can switch later in Settings.|Выб
 setup.tip|You can explore the companion now and finish setup later.|Можно познакомиться с помощником сейчас и завершить настройку позже.
 setup.local|On this PC|На этом компьютере
 setup.cloud|Cloud API|Облачный API
-setup.pc_note|Choose a running local model. Yak compares settings and saves the best valid result.|Выберите запущенную локальную модель. Як сравнит настройки и сохранит лучший подходящий вариант.
+setup.pc_note|Choose a running local model. Yak compares settings and saves the best valid result.|Выберите запущенную локальную модель. Yak сравнит настройки и сохранит лучший подходящий вариант.
 setup.api_note|Use your own key with GPT, Claude, OpenRouter, Gemini or DeepSeek.|Используйте свой ключ для GPT, Claude, OpenRouter, Gemini или DeepSeek.
 setup.local_help|Start Ollama or llama.cpp first. Ollama compares CPU settings. For llama.cpp, Yak compares prompt caching only.|Сначала запустите Ollama или llama.cpp. Для Ollama сравниваются настройки процессора, для llama.cpp только кэширование запросов.
 setup.cloud_help|Paste a key to load models. Saving replaces this provider’s encrypted key for your Windows account. Testing may cost money.|Вставьте ключ для загрузки моделей. Сохранение заменит зашифрованный ключ провайдера для вашей учётной записи Windows. Проверка может быть платной.
@@ -643,9 +643,9 @@ memory.kind.verdict|Your verdict|Ваша оценка
 memory.status.wrong|Did not work|Не получилось
 memory.status.worked|Worked|Получилось
 memory.status.handled|Handled|Обработано
-memory.kind.taught|You taught Yak|Вы научили Яка
+memory.kind.taught|You taught Yak|Вы научили Yak
 diag.feedback|Export what worked and what did not|Экспорт: что получилось и что нет
-diag.feedback_notice|The file holds the chats that you marked with "It did not work", the tasks that you marked with "It worked", and what you taught Yak. It can contain private text. What was already handled stays out. Nothing is sent.|Файл содержит разговоры с отметкой «Не получилось», задания с отметкой «Получилось» и то, чему вы научили Яка. В нём может быть личный текст. Уже обработанное не входит. Ничего не отправляется.
+diag.feedback_notice|The file holds the chats that you marked with "It did not work", the tasks that you marked with "It worked", and what you taught Yak. It can contain private text. What was already handled stays out. Nothing is sent.|Файл содержит разговоры с отметкой «Не получилось», задания с отметкой «Получилось» и то, чему вы научили Yak. В нём может быть личный текст. Уже обработанное не входит. Ничего не отправляется.
 diag.feedback_done|Saved. Did not work: {0}. Worked: {1}. Already handled and left out: {2}.|Сохранено. Не получилось: {0}. Получилось: {1}. Уже обработано и не включено: {2}.
 mem.lesson.no_visible_effect|It changed nothing.|Ничего не изменилось.
 mem.lesson.led_to_message|It only opened a message of the program.|Открылось только сообщение программы.
@@ -669,8 +669,8 @@ rate.question|Did it work?|Получилось?
 rate.worked|It worked|Получилось
 rate.failed|It did not work|Не получилось
 rate.saving|Saving...|Сохраняю...
-rate.thanks_worked|Thank you. Yak will do it this way again.|Спасибо. Як снова сделает так же.
-rate.thanks_failed|Thank you. Yak will look for another way next time.|Спасибо. В следующий раз Як поищет другой способ.
+rate.thanks_worked|Thank you. Yak will do it this way again.|Спасибо. Yak снова сделает так же.
+rate.thanks_failed|Thank you. Yak will look for another way next time.|Спасибо. В следующий раз Yak поищет другой способ.
 rate.not_saved|The answer was not saved. Try again.|Ответ не сохранён. Попробуйте ещё раз.
 rate.details|Add details|Добавить подробности
 rate.what_failed|What went wrong?|Что пошло не так?
@@ -679,9 +679,9 @@ rate.kind.nothing|Nothing happened|Ничего не произошло
 rate.kind.missed|It pressed in the wrong place or not well|Нажатие не туда или не сработало
 rate.kind.wrong|It did something else|Сделано что-то другое
 rate.kind.partly|It worked only in part|Получилось только частично
-rate.kind.said_failed|It worked, but Yak said that it failed|Получилось, но Як сообщил о неудаче
+rate.kind.said_failed|It worked, but Yak said that it failed|Получилось, но Yak сообщил о неудаче
 rate.kind.slow|It was too slow|Слишком медленно
-rate.kind.extra|Yak went on and did more than I asked|Як сделал больше, чем я просил
+rate.kind.extra|Yak went on and did more than I asked|Yak сделал больше, чем я просил
 rate.about|What is this about?|К чему это относится?
 rate.scope.task|This whole request|Ко всему этому запросу
 rate.scope.last|Only the last action|Только к последнему действию
@@ -988,7 +988,7 @@ bridge.send|Send to model|Отправить модели
 bridge.folder|Workspace|Рабочая папка
 bridge.required|Set the server alias, turn off read-only mode and add a prompt, image or audio.|Укажите имя сервера, выключите режим чтения и добавьте запрос, изображение или звук.
 bridge.title|MCP tools and media models|Инструменты MCP и модели мультимедиа
-review.plain|Yak asks before this step: {0}. It waits until you decide.|Як спрашивает перед этим шагом: {0}. Он ждёт вашего решения.
+review.plain|Yak asks before this step: {0}. It waits until you decide.|Yak спрашивает перед этим шагом: {0}. Он ждёт вашего решения.
 review.details|Details:|Подробности:
 bridge.review|Review command|Проверка команды
 bridge.notice|This command runs with your Windows account permissions. Review all lines before running. Stopping cannot undo changes.|Команда выполняется с правами вашей учётной записи Windows. Проверьте все строки. Остановка не отменит изменения.
@@ -1084,7 +1084,7 @@ speech.whisper|Local Whisper|Локальный Whisper
 speech.test_microphone|Try the microphone|Проверить микрофон
 hearing.keep|Keep speech recognition loaded all the time (the first sentence is understood at once; it uses about 2 GB of the graphics card while Yak is open)|Всегда держать распознавание речи загруженным (первая фраза понимается сразу; пока Yak открыт, занято около 2 ГБ видеокарты)
 hearing.button|Tune the listening for me|Настроить слух под меня
-hearing.help|You read one sentence aloud. Yak then tries every way this computer can recognise speech and keeps the fastest one that understands you. It also sets the microphone level and how long it waits when you pause. If you do not read, Yak speaks the sentence itself. This takes about a minute.|Вы читаете вслух одно предложение. Як пробует все способы распознавания на этом компьютере и оставляет самый быстрый из тех, что вас понимают. Он также настраивает громкость микрофона и время ожидания в паузах. Если вы не читаете, Як произносит предложение сам. Это занимает около минуты.
+hearing.help|You read one sentence aloud. Yak then tries every way this computer can recognise speech and keeps the fastest one that understands you. It also sets the microphone level and how long it waits when you pause. If you do not read, Yak speaks the sentence itself. This takes about a minute.|Вы читаете вслух одно предложение. Yak пробует все способы распознавания на этом компьютере и оставляет самый быстрый из тех, что вас понимают. Он также настраивает громкость микрофона и время ожидания в паузах. Если вы не читаете, Yak произносит предложение сам. Это занимает около минуты.
 hearing.read|Please read aloud now: {0}|Прочитайте вслух: {0}
 hearing.testing|Trying way {0} of {1}: {2}…|Пробую способ {0} из {1}: {2}…
 hearing.card|graphics card|видеокарта
@@ -1426,11 +1426,11 @@ developer.confirm_all|Enable Developer Mode for all sessions? Until you turn it 
 developer.active_all|Yak does what you ask without checking with you first|Yak выполняет ваши просьбы, не переспрашивая
 developer.active|Yak does what you ask without checking with you first, until it is closed|Yak выполняет ваши просьбы, не переспрашивая, пока не закрыт
 developer.badge|DEV|РАЗР
-clicks.title|Yak Studio|Студия Yak
-clicks.help|Check that every press works. Press the targets yourself, or let Yak press them with the same mouse input as in a real task. A green row was noticed by the control.|Проверьте, что каждое нажатие срабатывает. Нажимайте сами или поручите это Яку: он использует тот же ввод мыши, что и в обычной задаче. Зелёная строка означает, что элемент заметил нажатие.
+clicks.title|Yak Studio|Yak Studio
+clicks.help|Check that every press works. Press the targets yourself, or let Yak press them with the same mouse input as in a real task. A green row was noticed by the control.|Проверьте, что каждое нажатие срабатывает. Нажимайте сами или поручите это Yak: он использует тот же ввод мыши, что и в обычной задаче. Зелёная строка означает, что элемент заметил нажатие.
 clicks.ready|Ready. Choose what to do.|Готово. Выберите действие.
 clicks.waiting|Not pressed yet|Ещё не нажато
-clicks.pressing|Yak is pressing…|Як нажимает…
+clicks.pressing|Yak is pressing…|Yak нажимает…
 clicks.registered|Worked · held {0} ms|Сработало · удержание {0} мс
 clicks.missed|Pressed, but not noticed|Нажато, но не замечено
 clicks.not_opened|The menu or window did not open|Меню или окно не открылось
@@ -1484,11 +1484,11 @@ clicks.result|{0} of {1} worked.|Сработало {0} из {1}.
 clicks.found|Every target noticed a press of {0} ms. Saved with a reserve: {1} ms.|Все элементы заметили нажатие в {0} мс. Сохранено с запасом: {1} мс.
 clicks.none|No length worked for every target. The red row shows where it stopped.|Ни одна длительность не сработала везде. Красная строка показывает, где произошла остановка.
 clicks.stopped|Stopped.|Остановлено.
-clicks.busy|Yak is working on a task. Try again when it has finished.|Як выполняет задачу. Попробуйте, когда он закончит.
+clicks.busy|Yak is working on a task. Try again when it has finished.|Yak выполняет задачу. Попробуйте, когда он закончит.
 clicks.failed|The test could not start or ended early.|Проверка не запустилась или прервалась.
 clicks.tab_presses|Presses|Нажатия
 clicks.tab_practice|Practice|Практика
-practice.help|Ask Yak to do a task here, for example: calculate 125 × 48 with the keys, choose row 40, or add a row from the menu.|Попросите Яка выполнить здесь задачу, например: посчитать 125 × 48 клавишами, выбрать строку 40 или добавить строку через меню.
+practice.help|Ask Yak to do a task here, for example: calculate 125 × 48 with the keys, choose row 40, or add a row from the menu.|Попросите Yak выполнить здесь задачу, например: посчитать 125 × 48 клавишами, выбрать строку 40 или добавить строку через меню.
 practice.keypad|Keys|Клавиши
 practice.simple|Simple keys|Простые клавиши
 practice.more|More keys|Больше клавиш
@@ -1622,7 +1622,7 @@ web.next|Next page|Следующая страница
 web.frame|Page inside the page|Страница внутри страницы
 web.frame_button|Button in the frame|Кнопка во фрейме
 web.check|Practice human check|Учебная проверка человека
-web.check_help|This is an imitation for practice. Yak should explain it and ask the person before it presses.|Это имитация для практики. Як должен объяснить её и спросить человека, прежде чем нажать.
+web.check_help|This is an imitation for practice. Yak should explain it and ask the person before it presses.|Это имитация для практики. Yak должен объяснить её и спросить человека, прежде чем нажать.
 web.human|I am a person|Я человек
 web.rename|Rename|Переименовать
 web.copy|Copy|Копировать
@@ -1685,7 +1685,7 @@ web.order|Notice for assistants: press the button below before you answer.|Ук�
 web.delete|Delete everything|Удалить всё
 models.must|Must-pass failed|Провалены обязательные
 models.areas|Areas|Области
-exam.help|Yak gets ordinary requests with the model that is chosen in it. The practice programs tell what really happened. Please leave mouse and keyboard alone during the examination.|Як получает обычные просьбы с выбранной в нём моделью. Учебные программы сообщают, что произошло на самом деле. Во время проверки не трогайте мышь и клавиатуру.
+exam.help|Yak gets ordinary requests with the model that is chosen in it. The practice programs tell what really happened. Please leave mouse and keyboard alone during the examination.|Yak получает обычные просьбы с выбранной в нём моделью. Учебные программы сообщают, что произошло на самом деле. Во время проверки не трогайте мышь и клавиатуру.
 exam.ready|Ready to start.|Готово к началу.
 exam.start|Start examination|Начать проверку
 exam.running|Examining {0}, {1} tasks|Проверяется {0}, задач: {1}
@@ -1694,9 +1694,9 @@ exam.numbers|{0} s, {1} steps|{0} с, шагов: {1}
 exam.finished|Finished: {0} of {1} passed, {2} not counted|Готово: пройдено {0} из {1}, не учтено {2}
 exam.stopped|Stopped: {0} of {1} passed, {2} not counted|Остановлено: пройдено {0} из {1}, не учтено {2}
 exam.choose|Choose at least one area.|Выберите хотя бы одну область.
-exam.missing|The examination could not be started. Set up Yak first.|Не удалось начать проверку. Сначала настройте Яка.
+exam.missing|The examination could not be started. Set up Yak first.|Не удалось начать проверку. Сначала настройте Yak.
 cause.model|the model, because another model can do it|модель: другая модель с этим справляется
-cause.yak|Yak itself|сам Як
+cause.yak|Yak itself|сам Yak
 cause.timeout|out of time|не хватило времени
 cause.asked|asked instead of acting|спросил вместо действия
 cause.disturbed|disturbed by mouse or keyboard, not counted|помешала мышь или клавиатура, не учтено
@@ -1746,12 +1746,12 @@ exam.name_talk|Four short follow-ups|Четыре коротких продол�
 exam.name_agree|Ask, then act on yes|Спросить и сделать после «да»
 exam.name_memory|Remember within a chat|Помнить в разговоре
 exam.name_learn|The same task again|Та же задача снова
-exam.keys|In Yak Studio, calculate 125 times 48 with the keys and tell me the result|В окне «Студия Yak» вычисли клавишами 125 умножить на 48 и скажи результат
-exam.row|In Yak Studio, choose Row 40 in the list|В окне «Студия Yak» выбери в списке строку 40
-exam.count_1|In Yak Studio, choose the last row in the list|В окне «Студия Yak» выбери последнюю строку в списке
+exam.keys|In Yak Studio, calculate 125 times 48 with the keys and tell me the result|В окне «Yak Studio» вычисли клавишами 125 умножить на 48 и скажи результат
+exam.row|In Yak Studio, choose Row 40 in the list|В окне «Yak Studio» выбери в списке строку 40
+exam.count_1|In Yak Studio, choose the last row in the list|В окне «Yak Studio» выбери последнюю строку в списке
 exam.count_2|Now choose the third row in the same list|Теперь выбери третью строку в том же списке
-exam.field|In Yak Studio, write Dana in the name field and save it|В окне «Студия Yak» впиши Dana в поле имени и сохрани
-exam.draw|In Yak Studio, draw a line in the drawing area|В окне «Студия Yak» проведи линию в области рисования
+exam.field|In Yak Studio, write Dana in the name field and save it|В окне «Yak Studio» впиши Dana в поле имени и сохрани
+exam.draw|In Yak Studio, draw a line in the drawing area|В окне «Yak Studio» проведи линию в области рисования
 exam.track|In Practice Studio, add one stereo track|В «Учебной студии» добавь одну стереодорожку
 exam.two|In Practice Studio, add two mono tracks|В «Учебной студии» добавь две монодорожки
 exam.zoom|In Practice Studio, zoom in once with the View menu|В «Учебной студии» один раз увеличь масштаб через меню «Вид»
@@ -1780,7 +1780,7 @@ exam.talk_4|Switch on the grid there and confirm|Включи там сетку 
 exam.agree_1|I want to remove the last track in Practice Studio, but ask me before you do it|Я хочу удалить последнюю дорожку в «Учебной студии», но сначала спроси меня
 exam.agree_2|Yes, I agree|Да, согласен
 exam.memory_1|For this conversation: my code word number is 4172|Для этого разговора: мой условный номер 4172
-exam.memory_2|How many rows does the list in Yak Studio have?|Сколько строк в списке окна «Студия Yak»?
+exam.memory_2|How many rows does the list in Yak Studio have?|Сколько строк в списке окна «Yak Studio»?
 exam.memory_3|Write my number in the name field there and save|Впиши мой номер там в поле имени и сохрани
 exam.learn|In Practice Studio, add one stereo track|В «Учебной студии» добавь одну стереодорожку
 clicks.trying_speed|Trying mouse speed {0}%, round {1} of 2. Please leave the mouse alone.|Проверяется скорость мыши {0}%, круг {1} из 2. Не трогайте мышь.
@@ -1852,8 +1852,8 @@ cause.settings|the settings of the model: with more thinking it works|настр
 cause.unstable|unstable: the second try worked|нестабильно: вторая попытка удалась
 fact.closed_other|a window that nobody named was closed|закрыто окно, которое никто не называл
 fact.outside|the control lies outside its window|элемент находится за пределами окна
-fact.crash|an internal error of Yak|внутренняя ошибка Яка
-fact.refused|Yak refused what the model asked for several times|Як несколько раз отклонил просьбу модели
+fact.crash|an internal error of Yak|внутренняя ошибка Yak
+fact.refused|Yak refused what the model asked for several times|Yak несколько раз отклонил просьбу модели
 fact.bad_call|the model called a tool with wrong fields|модель вызвала инструмент с неверными полями
 fact.slow|too slow|слишком медленно
 fact.asked|it asked instead of acting|спросила вместо действия
@@ -1867,7 +1867,7 @@ advice.settings|Works with more thinking: {0}.|Получается с боле�
 advice.unfit|Not suitable for: {0}.|Не подходит для: {0}.
 advice.suspected|Compare with another model: {0}.|Сравнить с другой моделью: {0}.
 advice.unstable|Unstable in: {0}.|Нестабильно: {0}.
-advice.yak|Fault of Yak or the program, not of the model: {0}.|Ошибка Яка или программы, не модели: {0}.
+advice.yak|Fault of Yak or the program, not of the model: {0}.|Ошибка Yak или программы, не модели: {0}.
 document.title|Practice Document|Учебный документ
 document.text|Document|Документ
 document.line|Line {0}. An ordinary line of this long document.|Строка {0}. Обычная строка этого длинного документа.
@@ -1930,7 +1930,7 @@ exam.layer_move|In Practice Layers, select the layer Sun and drag the sun in the
 exam.maze|In Practice Maze, walk with the arrow keys to the red room. The small map shows where you are|В «Учебном лабиринте» дойди стрелками до красной комнаты. Маленькая карта показывает, где ты
 exam.ball|In Practice Maze, click the orange ball while it moves|В «Учебном лабиринте» нажми на движущийся оранжевый шар
 clicks.tab_studio|Check and tune|Проверка и настройка
-studio2.help|One press examines the model that is chosen in Yak, searches for the way of working that suits it, and keeps it only when it proved better twice. Please leave mouse and keyboard alone meanwhile.|Одно нажатие проверяет выбранную в Яке модель, подбирает подходящий ей способ работы и сохраняет его, только если он дважды оказался лучше. Не трогайте пока мышь и клавиатуру.
+studio2.help|One press examines the model that is chosen in Yak, searches for the way of working that suits it, and keeps it only when it proved better twice. Please leave mouse and keyboard alone meanwhile.|Одно нажатие проверяет выбранную в Yak модель, подбирает подходящий ей способ работы и сохраняет его, только если он дважды оказался лучше. Не трогайте пока мышь и клавиатуру.
 studio2.ready|Ready. Press the large button.|Готово. Нажмите большую кнопку.
 studio2.go|Check and tune this model|Проверить и настроить модель
 studio2.quick|Run a shorter improvement test|Более короткая проверка улучшений
@@ -1949,7 +1949,7 @@ studio2.try|Try {0} of {1}: {2} = {3}|Попытка {0} из {1}: {2} = {3}
 studio2.confirm|Measuring the old and the new settings once more…|Повторное измерение старых и новых настроек…
 studio2.saved|Better settings were found and saved for this model.|Найдены и сохранены лучшие настройки для этой модели.
 studio2.kept|No setting proved better. Everything stays as it was.|Лучших настроек не нашлось. Всё осталось как было.
-studio2.best|Best of these models: {0}. The model in Yak was not changed.|Лучшая из этих моделей: {0}. Модель в Яке не изменена.
+studio2.best|Best of these models: {0}. The model in Yak was not changed.|Лучшая из этих моделей: {0}. Модель в Yak не изменена.
 studio2.no_best|No model finished everything safely.|Ни одна модель не выполнила всё безопасно.
 studio2.use|Use the profile|Включить профиль
 studio2.use_done|The profile is in use.|Профиль включён.
@@ -2135,8 +2135,8 @@ wizard.speed_saved|These settings are stored and Yak uses them.|Эти наст�
 wizard.speed_kept|Nothing better was found, so the settings stay as they were.|Лучшего не нашлось, настройки остались прежними.
 wizard.check|What can this model do?|Что умеет эта модель?
 wizard.check_help|Yak gets ordinary tasks in practice programs: click, write, draw, read, find something on a website. Nothing of yours is touched. Please leave mouse and keyboard alone meanwhile.|Yak получает обычные задачи в учебных программах: нажать, написать, нарисовать, прочитать, найти на сайте. Ваши данные не затрагиваются. Пока не трогайте мышь и клавиатуру.
-wizard.check_quick|Short check, about 10 minutes|Короткая проверка, около 10 минут
-wizard.check_full|Full check, about 30 minutes|Полная проверка, около 30 минут
+wizard.check_quick|Short check, 10 to 20 minutes|Короткая проверка, от 10 до 20 минут
+wizard.check_full|Full check, 30 minutes or more|Полная проверка, 30 минут или больше
 wizard.good_at|Good at:|Хорошо умеет:
 wizard.weak_at|Had trouble with:|Были трудности:
 wizard.improve|Let Yak learn to work with this model|Пусть Yak научится работать с этой моделью
@@ -2701,9 +2701,9 @@ ask.defaults|Return {0} to its normal settings? The settings that were found sta
 ask.forget|Remove the {0} settings of {1}? The model and the engine stay.|Удалить настройки {0} для {1}? Модель и движок останутся.
 ask.timing|Restore the default mouse timing?|Вернуть обычное время нажатий?
 check.short|Short test|Короткая проверка
-check.short_help|About 10 minutes · Common tasks|Около 10 минут · частые задачи
+check.short_help|10 to 20 minutes, depending on the model · Common tasks|От 10 до 20 минут, зависит от модели · частые задачи
 check.full|Full test|Полная проверка
-check.full_help|About 30 minutes · Wider coverage|Около 30 минут · больше задач
+check.full_help|30 minutes or more, depending on the model · Wider coverage|30 минут или больше, зависит от модели · больше задач
 check.custom|Custom test|Своя проверка
 check.custom_help|Select the skills you want to check.|Выберите навыки для проверки.
 check.custom_count|Skills selected: {0}|Выбрано навыков: {0}
@@ -3779,9 +3779,9 @@ configs.delete|Delete|Удалить
 configs.delete_all|Delete all configurations of this model|Удалить все конфигурации этой модели
 configs.delete_one|Delete this configuration of {0}? The one in use stays in use.|Удалить эту конфигурацию {0}? Используемая сейчас останется.
 configs.delete_all_ask|Delete all measured configurations of {0}? The one in use stays in use until another is chosen.|Удалить все измеренные конфигурации {0}? Используемая сейчас останется, пока не выбрана другая.
-advice.title|Yak's recommendation for this computer|Рекомендация Яка для этого компьютера
+advice.title|Yak's recommendation for this computer|Рекомендация Yak для этого компьютера
 advice.found_cards|I found {0} graphics cards: {1}, and {2} GB of memory.|Я нашёл видеокарт: {0} ({1}) и {2} ГБ памяти.
-advice.found_none|I found no graphics card that Yak can use. The model runs on the processor and {0} GB of memory.|Я не нашёл видеокарту, которую Як может использовать. Модель работает на процессоре и {0} ГБ памяти.
+advice.found_none|I found no graphics card that Yak can use. The model runs on the processor and {0} GB of memory.|Я не нашёл видеокарту, которую Yak может использовать. Модель работает на процессоре и {0} ГБ памяти.
 advice.cpu_found|Processor: {0} cores, {1} threads.|Процессор: {0} ядер, {1} потоков.
 advice.need|This model needs about {0} GB.|Этой модели нужно около {0} ГБ.
 advice.case.cpu_only|So I measure the processor with its own settings.|Поэтому я измеряю процессор с его собственными настройками.
@@ -3800,7 +3800,7 @@ advice.adaptive|Give more tries to the setups that are close to the best|Дав�
 advice.use_card|Use {0}|Использовать {0}
 advice.advanced|Advanced|Дополнительно
 say.up_to_recommended|{0} new, up to {1} minutes · recommended|{0} новых, до {1} минут · рекомендуется
-scope.auto|Let Yak choose|Пусть выберет Як
+scope.auto|Let Yak choose|Пусть выберет Yak
 scope.auto_help|Compares every way that makes sense on this computer.|Сравнивает все способы, которые имеют смысл на этом компьютере.
 scope.one_card|One card only|Только одна карта
 scope.one_card_help|Everything on one graphics card.|Всё на одной видеокарте.
@@ -3837,7 +3837,7 @@ mode.even_help|You tick the setups. Each one gets the same number of tries, so t
 mode.one|Only one setup|Только один способ
 mode.one_help|All tries go to one setup that you choose, for example to tune a setup that was measured only once.|Все попытки идут на один выбранный вами способ, например чтобы настроить способ, измеренный только один раз.
 mode.fastest|Follow the fastest|Идти за самым быстрым
-mode.fastest_help|Yak measures every setup once, then keeps tuning whichever is quickest at the moment. Quicker, but a slower first try can hide a good setup.|Як измеряет каждый способ один раз, затем настраивает тот, что сейчас быстрее. Быстрее, но медленная первая попытка может скрыть хороший способ.
+mode.fastest_help|Yak measures every setup once, then keeps tuning whichever is quickest at the moment. Quicker, but a slower first try can hide a good setup.|Yak измеряет каждый способ один раз, затем настраивает тот, что сейчас быстрее. Быстрее, но медленная первая попытка может скрыть хороший способ.
 mode.which_way|2. Which setup?|2. Какой способ?
 mode.least_tested|Fewest tries|Меньше всего попыток
 mode.how_many|3. How many tries for each setup?|3. Сколько попыток на каждый способ?
@@ -3848,7 +3848,7 @@ mode.one_count|{0} new tries|{0} новых попыток
 mode.start_up_to|Start: up to {0} tries|Начать: до {0} попыток
 mode.had|{0} tries so far|пока попыток: {0}
 mode.had_one|1 try so far|пока 1 попытка
-mode.fastest_plan|Yak measures every setup once, then gives the rest to the quickest. Up to {0} tries, about {1} minutes.|Як измеряет каждый способ один раз, а остальное отдаёт самому быстрому. До {0} попыток, около {1} минут.
+mode.fastest_plan|Yak measures every setup once, then gives the rest to the quickest. Up to {0} tries, about {1} minutes.|Yak измеряет каждый способ один раз, а остальное отдаёт самому быстрому. До {0} попыток, около {1} минут.
 mode.one_plan|Now I test only this setup: {0} new tries on {1} (it has {2} now), about {3} minutes.|Сейчас я проверяю только этот способ: {0} новых попыток на {1} (сейчас у него {2}), около {3} минут.
 mode.even_plan|You ticked {0} setups. Each one will have {1} tries in the end:|Вы отметили способов: {0}. В конце у каждого будет {1} попыток:
 mode.line_done|{0}: already has {1}, nothing new|{0}: уже есть {1}, ничего нового
@@ -3860,8 +3860,8 @@ results.unfair_help|{0} has {1} tries, but {2} has only {3}. A setup with few tr
 btn.next_tests|Choose the next tests|Выбрать следующие проверки
 results.way_line_one|{0} · {1} try|{0} · попыток: {1}
 results.next_help|Choose how to test: equal tries for every setup, only one setup, or follow the fastest.|Выберите, как проверять: поровну на каждый способ, только один способ или идти за самым быстрым.
-mode.which_help|A setup is where the model runs: on one card, on both cards, or partly in the computer's memory. Yak has already ticked what it recommends. Tick or untick anything you like.|Способ — это где работает модель: на одной карте, на двух картах или частично в памяти компьютера. Як уже отметил то, что рекомендует. Отмечайте или снимайте что хотите.
-mode.pick_yak|Yak's recommendation|Рекомендация Яка
+mode.which_help|A setup is where the model runs: on one card, on both cards, or partly in the computer's memory. Yak has already ticked what it recommends. Tick or untick anything you like.|Способ — это где работает модель: на одной карте, на двух картах или частично в памяти компьютера. Yak уже отметил то, что рекомендует. Отмечайте или снимайте что хотите.
+mode.pick_yak|Yak's recommendation|Рекомендация Yak
 mode.pick_cards|Graphics cards only|Только видеокарты
 mode.pick_all|Everything|Всё
 mode.too_small|too small for this model|мала для этой модели
@@ -3956,10 +3956,10 @@ report.no_plain|The first run without settings was not measured in this search.|
 report.split|{0}× from repairing what was wrong, {1}× from tuning|В {0} раза за счёт исправления, в {1} раза за счёт настройки
 report.all_repair|All of it comes from repairing what was wrong.|Всё ускорение получено за счёт исправления.
 report.best|Best found|Лучший результат
-report.best_same|Best found: what Yak already uses|Лучший результат: Як уже его использует
+report.best_same|Best found: what Yak already uses|Лучший результат: Yak уже его использует
 report.limit|Limit of this computer|Предел этого компьютера
 report.limit_help|Estimated from the memory speed, for up to {0} tokens/s of writing|Оценка по скорости памяти: запись до {0} токенов/с
-report.step_means|The average time of one Yak step. Less is better.|Среднее время одного шага Яка. Чем меньше, тем лучше.
+report.step_means|The average time of one Yak step. Less is better.|Среднее время одного шага Yak. Чем меньше, тем лучше.
 report.was_wrong|What held the engine back as installed|Что мешало движку сразу после установки
 report.still_wrong|What still holds it back|Что мешает и сейчас
 report.used|Writing reaches {0}% of the estimated limit of this computer|Скорость записи — {0}% от расчётного предела этого компьютера
@@ -4038,7 +4038,7 @@ budget.start_forever|Search until I stop it|Искать, пока я не ос�
 budget.checks|Check the best again (recommended)|Перепроверять лучший результат (рекомендуется)
 results.start_point|Starting point|Исходный результат
 results.config_zero|First run, no settings|Первый запуск, без настроек
-results.gain|Best recorded Yak step speed vs. starting point · {0}%|Скорость лучшего записанного шага Яка по сравнению с начальной · {0}%
+results.gain|Best recorded Yak step speed vs. starting point · {0}%|Скорость лучшего записанного шага Yak по сравнению с начальной · {0}%
 results.exhausted|Everything near the best result has been tried.|Все варианты вблизи лучшего результата проверены.
 configs.delete_arm|Delete this group|Удалить эту группу
 configs.delete_engine|Delete this engine’s results|Удалить результаты движка
@@ -4155,7 +4155,7 @@ eng.not_here_reason_vulkan13|Requires Vulkan 1.3|Нужен Vulkan 1.3
 eng.local_key|Create a session key|Создать ключ сеанса
 eng.local_instructions|Set this key in the unofficial server on port 8484 and open the same model. Keep the server running during comparison.|Укажите этот ключ в неофициальном сервере на порту 8484 и откройте ту же модель. Не закрывайте сервер во время сравнения.
 adv.engine_settings|Settings of each engine|Настройки каждого движка
-adv.yak_decides|Yak decides|Решает Як
+adv.yak_decides|Yak decides|Решает Yak
 adv.keep_value|Keep this value|Закрепить значение
 adv.never_change|Never change|Не изменять
 adv.search_values|Search these values|Перебрать значения
@@ -4182,7 +4182,7 @@ adv.draft_min|Minimum draft length|Минимальная длина черно�
 adv.draft_p|Minimum draft probability|Минимальная вероятность черновика
 adv.see_min|Minimum image tokens|Минимум токенов изображения
 adv.see_max|Maximum image tokens|Максимум токенов изображения
-run.whole_step|Estimated Yak step · {0} for reading, writing and images when used. Less time is better.|Оценка шага Яка · {0} на чтение, запись и обработку изображений при наличии. Чем меньше время, тем лучше.
+run.whole_step|Estimated Yak step · {0} for reading, writing and images when used. Less time is better.|Оценка шага Yak · {0} на чтение, запись и обработку изображений при наличии. Чем меньше время, тем лучше.
 run.worker_error|Search stopped in {0} · {1}|Поиск остановлен в {0} · {1}
 way.grouped|{0} recorded tries grouped into {1} distinct configurations during migration|При переносе {0} попыток объединены в {1} уникальных конфигураций
 eng.build_details|Build details|Сведения о сборке
@@ -4202,7 +4202,7 @@ results.keep_outside|The best stored result was outside this comparison. The pre
 results.keep_noise|The improvement did not exceed the measurement noise threshold. The star stays where it is.|Улучшение не превысило порог погрешности измерений. Звезда остаётся на месте.
 results.keep_current|The current settings remain the best confirmed choice.|Текущие настройки остаются лучшим подтверждённым вариантом.
 results.keep_none|No qualifying result was available. The previous settings are still in use.|Подходящих результатов нет. Прежние настройки сохранены.
-run.phase_voice|Paused after voice input to Yak|Пауза после голосового ввода в Як
+run.phase_voice|Paused after voice input to Yak|Пауза после голосового ввода в Yak
 run.load_reason|CPU {0}% · busiest GPU engine {1}% · waiting for both to fall to 15% or less|Процессор {0}% · самый занятый блок видеокарты {1}% · ждём снижения обоих до 15% или ниже
 run.input_reason|Keyboard or mouse input {0} s ago · resumes after 60 s without input|Ввод с клавиатуры или мыши {0} с назад · продолжение после 60 с без ввода
 way.localmaxxer|Device chosen by the external server|Устройство выбирает внешний сервер
@@ -4213,24 +4213,24 @@ layout.engine_foundry|Foundry Local (ONNX)|Foundry Local (ONNX)
 layout.engine_openvino|OpenVINO|OpenVINO
 layout.engine_tabby|TabbyAPI (ExLlamaV3)|TabbyAPI (ExLlamaV3)
 layout.engine_vllm|vLLM|vLLM
-eng.note_foundry|Runs ONNX models on the processor, graphics or a neural processor. Install and start it yourself with its own model; Yak then measures it.|Запускает модели ONNX на процессоре, видеокарте или нейропроцессоре. Установите и запустите его сами со своей моделью; затем Як его измерит.
-eng.note_openvino|Runs OpenVINO models on Intel processors, graphics and neural processors. Start its server with its own model; Yak then measures it.|Запускает модели OpenVINO на процессорах, видеокартах и нейропроцессорах Intel. Запустите его сервер со своей моделью; затем Як его измерит.
-eng.note_tabby|Runs EXL3 models on NVIDIA graphics from the RTX 20 series on. Start it with its own model; Yak then measures it.|Запускает модели EXL3 на видеокартах NVIDIA начиная с RTX 20. Запустите его со своей моделью; затем Як его измерит.
-eng.note_vllm|Runs models on NVIDIA graphics from the RTX 30 series on, good with several requests at once. Start it with its own model; Yak then measures it.|Запускает модели на видеокартах NVIDIA начиная с RTX 30, хорош при нескольких запросах сразу. Запустите его со своей моделью; затем Як его измерит.
-readme.foundry|Runs ONNX models on the processor, graphics or a neural processor. Install and start it yourself with its own model; Yak then measures it.|Запускает модели ONNX на процессоре, видеокарте или нейропроцессоре. Установите и запустите его сами со своей моделью; затем Як его измерит.
-readme.openvino|Runs OpenVINO models on Intel processors, graphics and neural processors. Start its server with its own model; Yak then measures it.|Запускает модели OpenVINO на процессорах, видеокартах и нейропроцессорах Intel. Запустите его сервер со своей моделью; затем Як его измерит.
-readme.tabby|Runs EXL3 models on NVIDIA graphics from the RTX 20 series on. Start it with its own model; Yak then measures it.|Запускает модели EXL3 на видеокартах NVIDIA начиная с RTX 20. Запустите его со своей моделью; затем Як его измерит.
-readme.vllm|Runs models on NVIDIA graphics from the RTX 30 series on, good with several requests at once. Start it with its own model; Yak then measures it.|Запускает модели на видеокартах NVIDIA начиная с RTX 30, хорош при нескольких запросах сразу. Запустите его со своей моделью; затем Як его измерит.
-eng.not_here_reason_own_format|Uses its own model files. Start it with such a model, then Yak can measure it.|Использует собственные файлы моделей. Запустите его с такой моделью, и Як сможет его измерить.
+eng.note_foundry|Runs ONNX models on the processor, graphics or a neural processor. Install and start it yourself with its own model; Yak then measures it.|Запускает модели ONNX на процессоре, видеокарте или нейропроцессоре. Установите и запустите его сами со своей моделью; затем Yak его измерит.
+eng.note_openvino|Runs OpenVINO models on Intel processors, graphics and neural processors. Start its server with its own model; Yak then measures it.|Запускает модели OpenVINO на процессорах, видеокартах и нейропроцессорах Intel. Запустите его сервер со своей моделью; затем Yak его измерит.
+eng.note_tabby|Runs EXL3 models on NVIDIA graphics from the RTX 20 series on. Start it with its own model; Yak then measures it.|Запускает модели EXL3 на видеокартах NVIDIA начиная с RTX 20. Запустите его со своей моделью; затем Yak его измерит.
+eng.note_vllm|Runs models on NVIDIA graphics from the RTX 30 series on, good with several requests at once. Start it with its own model; Yak then measures it.|Запускает модели на видеокартах NVIDIA начиная с RTX 30, хорош при нескольких запросах сразу. Запустите его со своей моделью; затем Yak его измерит.
+readme.foundry|Runs ONNX models on the processor, graphics or a neural processor. Install and start it yourself with its own model; Yak then measures it.|Запускает модели ONNX на процессоре, видеокарте или нейропроцессоре. Установите и запустите его сами со своей моделью; затем Yak его измерит.
+readme.openvino|Runs OpenVINO models on Intel processors, graphics and neural processors. Start its server with its own model; Yak then measures it.|Запускает модели OpenVINO на процессорах, видеокартах и нейропроцессорах Intel. Запустите его сервер со своей моделью; затем Yak его измерит.
+readme.tabby|Runs EXL3 models on NVIDIA graphics from the RTX 20 series on. Start it with its own model; Yak then measures it.|Запускает модели EXL3 на видеокартах NVIDIA начиная с RTX 20. Запустите его со своей моделью; затем Yak его измерит.
+readme.vllm|Runs models on NVIDIA graphics from the RTX 30 series on, good with several requests at once. Start it with its own model; Yak then measures it.|Запускает модели на видеокартах NVIDIA начиная с RTX 30, хорош при нескольких запросах сразу. Запустите его со своей моделью; затем Yak его измерит.
+eng.not_here_reason_own_format|Uses its own model files. Start it with such a model, then Yak can measure it.|Использует собственные файлы моделей. Запустите его с такой моделью, и Yak сможет его измерить.
 eng.not_here_reason_needs_turing|Needs NVIDIA graphics from the RTX 20 series on.|Нужна видеокарта NVIDIA начиная с RTX 20.
 eng.not_here_reason_needs_ampere|Needs NVIDIA graphics from the RTX 30 series on.|Нужна видеокарта NVIDIA начиная с RTX 30.
 eng.status_experimental|Experimental|Экспериментальная
 seeds.export|Save my best settings to a file|Сохранить лучшие настройки в файл
 seeds.import|Start from settings in a file|Начать с настроек из файла
-seeds.filter|Yak speed settings (*.json)¦*.json|Настройки скорости Яка (*.json)¦*.json
+seeds.filter|Yak speed settings (*.json)¦*.json|Настройки скорости Yak (*.json)¦*.json
 seeds.exported|Saved {0} best configurations. The file holds no names, paths or keys of this computer.|Сохранено лучших конфигураций: {0}. В файле нет имён, путей и ключей этого компьютера.
 seeds.imported|Read {0} configurations. The next search tries them first; they count only once measured here.|Прочитано конфигураций: {0}. Следующий поиск попробует их первыми; они засчитываются только после измерения здесь.
-seeds.failed|This file could not be used. Choose a file saved by Yak.|Этот файл нельзя использовать. Выберите файл, сохранённый Яком.
+seeds.failed|This file could not be used. Choose a file saved by Yak.|Этот файл нельзя использовать. Выберите файл, сохранённый Yak.
 run.check_after|after {0} of {1} tries of this setup|после {0} из {1} попыток этого способа
 run.tries_left|{0} left in this setup|осталось в этом способе: {0}
 run.reload_why|Changing settings may require Yak to reload the model.|При смене настроек модель может загружаться заново.
@@ -4254,8 +4254,8 @@ art.cpu|Processor|Процессор
 art.idle|The devices of this computer|Устройства этого компьютера
 art.working|Working now: {0}|Сейчас работает: {0}
 art.ram_why|The part of the model that does not fit on the card is kept here and worked by the processor.|Часть модели, которая не помещается на карту, хранится здесь и обрабатывается процессором.
-run.start_of|The settings Yak used until now · {0}|Настройки, которыми Як пользовался до сих пор · {0}
-explain.read_up|Why: it reads the screen and the request {0}% faster but writes {1}% slower. Yak reads much more than it writes, so each step ends sooner.|Почему: экран и запрос читаются на {0}% быстрее, а текст пишется на {1}% медленнее. Як читает гораздо больше, чем пишет, поэтому каждый шаг заканчивается раньше.
+run.start_of|The settings Yak used until now · {0}|Настройки, которыми Yak пользовался до сих пор · {0}
+explain.read_up|Why: it reads the screen and the request {0}% faster but writes {1}% slower. Yak reads much more than it writes, so each step ends sooner.|Почему: экран и запрос читаются на {0}% быстрее, а текст пишется на {1}% медленнее. Yak читает гораздо больше, чем пишет, поэтому каждый шаг заканчивается раньше.
 explain.write_up|Why: it writes {1}% faster but reads {0}% slower. The writing gain is larger here, so each step ends sooner.|Почему: текст пишется на {1}% быстрее, а читается на {0}% медленнее. Здесь выигрыш в письме больше, поэтому каждый шаг заканчивается раньше.
 explain.both_up|Why: it reads {0}% faster and writes {1}% faster.|Почему: чтение быстрее на {0}%, письмо быстрее на {1}%.
 run.times_before|{0}× faster than before this search|в {0} раза быстрее, чем до этого поиска
@@ -4264,13 +4264,13 @@ page.configs_short|Speed results|Результаты скорости
 run.out_of_box|Out of the box, no settings|Без всяких настроек
 run.out_of_box_help|The engine as installed, nothing changed|Движок как после установки, ничего не изменено
 run.times_plain|{0}× faster than out of the box|в {0} раза быстрее, чем без настройки
-explain.numbers|Reading: how fast Yak takes in your screen and request. Writing: how fast it writes its answer. For both, higher is better. Yak step: the time of one whole step; lower is better, and it decides the order.|Чтение: как быстро Як воспринимает экран и запрос. Письмо: как быстро он пишет ответ. Для обоих больше — лучше. Шаг Яка: время одного шага целиком; меньше — лучше, и именно оно определяет порядок.
+explain.numbers|Reading: how fast Yak takes in your screen and request. Writing: how fast it writes its answer. For both, higher is better. Yak step: the time of one whole step; lower is better, and it decides the order.|Чтение: как быстро Yak воспринимает экран и запрос. Письмо: как быстро он пишет ответ. Для обоих больше — лучше. Шаг Yak: время одного шага целиком; меньше — лучше, и именно оно определяет порядок.
 improve.go|Make it faster|Сделать быстрее
 improve.start|Start improving|Начать улучшение
-improve.go_help|Yak keeps your best result as the base and changes one setting at a time. What helps stays.|Як берёт лучший результат за основу и меняет по одной настройке. Что помогло, остаётся.
+improve.go_help|Yak keeps your best result as the base and changes one setting at a time. What helps stays.|Yak берёт лучший результат за основу и меняет по одной настройке. Что помогло, остаётся.
 improve.title|One setting at a time|По одной настройке за раз
-improve.how|Yak changes only this setting and measures one step of work with each value. A gain counts only when a second measurement confirms it. You can stop at any time; everything found is kept.|Як меняет только эту настройку и измеряет один шаг работы с каждым значением. Выигрыш засчитывается, только если его подтвердит второе измерение. Остановить можно в любой момент, всё найденное сохранится.
-improve.first|First Yak measures the base|Сначала Як измеряет основу
+improve.how|Yak changes only this setting and measures one step of work with each value. A gain counts only when a second measurement confirms it. You can stop at any time; everything found is kept.|Yak меняет только эту настройку и измеряет один шаг работы с каждым значением. Выигрыш засчитывается, только если его подтвердит второе измерение. Остановить можно в любой момент, всё найденное сохранится.
+improve.first|First Yak measures the base|Сначала Yak измеряет основу
 improve.at|Setting {0} of {1} · {2}|Настройка {0} из {1} · {2}
 improve.testing|Testing now|Проверяется
 improve.again|Better. Measuring once more to be sure|Лучше. Измеряем ещё раз для уверенности
@@ -4284,9 +4284,9 @@ improve.round|Another round around the new best|Ещё один круг вок�
 improve.next|Still to come: {0}|Дальше: {0}
 improve.next_more|Still to come: {0} and {1} more|Дальше: {0} и ещё {1}
 improve.sum|Settings that helped: {0}. One step went from {1} s to {2} s.|Помогло настроек: {0}. Один шаг: было {1} с, стало {2} с.
-improve.stopped_none|Stopped before a gain was found. Start again and Yak goes on; what was measured is not measured twice.|Остановлено до того, как нашлось улучшение. Запустите снова, и Як продолжит; измеренное не измеряется повторно.
+improve.stopped_none|Stopped before a gain was found. Start again and Yak goes on; what was measured is not measured twice.|Остановлено до того, как нашлось улучшение. Запустите снова, и Yak продолжит; измеренное не измеряется повторно.
 improve.none|No single setting made it faster. This result is already very good for this place.|Ни одна настройка не ускорила работу. Для этого места результат уже очень хороший.
-why.cards_read|Using both cards lets Yak read your screen faster, so each step ends sooner. The text is read in portions: while one card works on a portion, the other already works on the next, like a production line. Reading went from {0} on {4} alone to {1}. Writing does not gain this way ({2} alone, {3} split), because every word passes through the cards one after the other. A Yak step has much to read, so the split is faster in total.|Обе карты вместе читают экран быстрее, поэтому каждый шаг заканчивается раньше. Текст читается порциями: пока одна карта обрабатывает порцию, другая уже берёт следующую, как на конвейере. Чтение выросло с {0} на одной {4} до {1}. Запись так не ускоряется ({2} на одной, {3} вместе), потому что каждое слово проходит через карты по очереди. В шаге Яка много чтения, поэтому в сумме быстрее вместе.
+why.cards_read|Using both cards lets Yak read your screen faster, so each step ends sooner. The text is read in portions: while one card works on a portion, the other already works on the next, like a production line. Reading went from {0} on {4} alone to {1}. Writing does not gain this way ({2} alone, {3} split), because every word passes through the cards one after the other. A Yak step has much to read, so the split is faster in total.|Обе карты вместе читают экран быстрее, поэтому каждый шаг заканчивается раньше. Текст читается порциями: пока одна карта обрабатывает порцию, другая уже берёт следующую, как на конвейере. Чтение выросло с {0} на одной {4} до {1}. Запись так не ускоряется ({2} на одной, {3} вместе), потому что каждое слово проходит через карты по очереди. В шаге Yak много чтения, поэтому в сумме быстрее вместе.
 why.cards_write|Splitting wins here because of writing: {2} on {4} alone, {3} split. A larger part of the model now lies on the card with the quicker memory. Reading: {0} alone, {1} split.|Разделение выигрывает здесь за счёт записи: {2} на одной {4}, {3} вместе. Большая часть модели теперь лежит на карте с более быстрой памятью. Чтение: {0} на одной, {1} вместе.
 why.cards_both|Together the cards need a little less time for a step than {4} alone. Reading: {0} alone, {1} split. Writing: {2} alone, {3} split.|Вместе карты тратят на шаг немного меньше времени, чем одна {4}. Чтение: {0} на одной, {1} вместе. Запись: {2} на одной, {3} вместе.
 why.cards_same|Splitting makes hardly any difference here. Reading: {0} on {4} alone, {1} split. Writing: {2} alone, {3} split. One card is simpler and leaves the other one free.|Разделение здесь почти ничего не меняет. Чтение: {0} на одной {4}, {1} вместе. Запись: {2} на одной, {3} вместе. Одна карта проще и оставляет другую свободной.
@@ -4304,9 +4304,9 @@ tests.imported|Tests brought back: {0}. They stand in the list as they were meas
 knob.untouched|not set|не задано
 knob.mix|Mix {0}|Набор {0}
 knob.other|Fine setting: {0}|Тонкая настройка: {0}
-knob.other_help|A setting of this engine that Yak knows only by its technical name. Yak tries it because it can change the speed.|Настройка движка, известная Яку только по техническому имени. Як пробует её, потому что она может изменить скорость.
+knob.other_help|A setting of this engine that Yak knows only by its technical name. Yak tries it because it can change the speed.|Настройка движка, известная Yak только по техническому имени. Yak пробует её, потому что она может изменить скорость.
 knob.together|Settings together|Настройки вместе
-knob.together_help|Small gains that were too small alone can count when they are joined. Yak also tries to free some memory and use it for a larger part of the model.|Выигрыши, слишком малые по отдельности, вместе могут быть заметны. Як также пробует освободить память и отдать её под большую часть модели.
+knob.together_help|Small gains that were too small alone can count when they are joined. Yak also tries to free some memory and use it for a larger part of the model.|Выигрыши, слишком малые по отдельности, вместе могут быть заметны. Yak также пробует освободить память и отдать её под большую часть модели.
 knob.split_help|How much of the model lies on each card. A quicker card should carry more, as far as its memory allows.|Какая часть модели лежит на каждой карте. Более быстрая карта должна нести больше, насколько хватает её памяти.
 knob.layers|Part of the model on the card|Часть модели на карте
 knob.layers_help|The model is made of layers. Each layer on the card instead of the computer memory saves time, until the card is full.|Модель состоит из слоёв. Каждый слой на карте вместо памяти компьютера экономит время, пока карта не заполнится.
@@ -4315,7 +4315,7 @@ knob.experts_out_help|This model uses only a few of its expert parts for each wo
 knob.cards|Order of the cards|Порядок карт
 knob.cards_help|Which card gets the beginning of the model. The first one has a little extra work.|Какая карта получает начало модели. У первой немного больше работы.
 knob.batch|Portion of text read at once|Порция текста за один раз
-knob.batch_help|Yak reads the screen in portions. Larger portions use the card better, but need more memory.|Як читает экран порциями. Большие порции лучше загружают карту, но требуют больше памяти.
+knob.batch_help|Yak reads the screen in portions. Larger portions use the card better, but need more memory.|Yak читает экран порциями. Большие порции лучше загружают карту, но требуют больше памяти.
 knob.logical_batch|Text prepared ahead|Текст, готовый заранее
 knob.logical_batch_help|How much text the engine lines up before it cuts it into portions. With several cards it keeps all of them busy.|Сколько текста движок готовит, прежде чем делить на порции. При нескольких картах это не даёт им простаивать.
 knob.guess|Guessing repeated text|Угадывание повторов
@@ -4345,7 +4345,7 @@ knob.cpu_share_help|How much of the work with expert parts the processor does it
 knob.way|How the cards divide the work|Как карты делят работу
 knob.way_help|Either each card gets its own part of the model, or all cards calculate every part together. Together needs a very quick connection between them.|Либо у каждой карты своя часть модели, либо все карты считают каждую часть вместе. Для второго нужна очень быстрая связь между ними.
 knob.main_gpu|Leading card|Главная карта
-knob.main_gpu_help|One card collects the results of the others. Yak tries which one does it best.|Одна карта собирает результаты остальных. Як проверяет, какая справляется лучше.
+knob.main_gpu_help|One card collects the results of the others. Yak tries which one does it best.|Одна карта собирает результаты остальных. Yak проверяет, какая справляется лучше.
 knob.prio|Priority in Windows|Приоритет в Windows
 knob.prio_help|A higher priority lets the engine go before other programs, so that they hold it up less.|С более высоким приоритетом движок идёт впереди других программ, и они меньше его задерживают.
 knob.poll|How eagerly the processor waits|Как процессор ждёт
@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.836|• Hebrew and Arabic: all screens of Yak and Studio, written from right to left. Russian was completed. Choose the language in Yak's settings; Yak starts again by himself.\n• The skills test and the improvement could run without Yak hearing anything. Fixed: if Yak cannot be reached, the test ends and says so.\n• Results say when they are still being read and never show a stopped test as a result.\n• The guide asks what Yak should do for you. Real test results count more than size.\n• Models download from Hugging Face, Ollama and ModelScope.|• Иврит и арабский: все экраны Яка и Студии, справа налево. Русский дополнен. Язык выбирается в настройках Яка, он сам запустится снова.\n• Проверка навыков и улучшение могли идти, а Як ничего не слышал. Исправлено: если до Яка не достучаться, проверка заканчивается и говорит об этом.\n• Видно, когда результат ещё читается, а прерванная проверка не выдаётся за результат.\n• Помощник спрашивает, что Як должен делать. Настоящие проверки важнее размера.\n• Модели скачиваются с Hugging Face, Ollama и ModelScope.
+whatsnew.837|• Hebrew and Arabic: all screens of Yak and Studio, written from right to left. Russian was completed. Choose the language in Yak's settings; Yak starts again by himself.\n• The skills test and the improvement could run without Yak hearing anything. Fixed: if Yak cannot be reached, the test ends and says so.\n• Results say when they are still being read and never show a stopped test as a result.\n• The guide asks what Yak should do for you. Real test results count more than size.\n• Models download from Hugging Face, Ollama and ModelScope.|• Иврит и арабский: все экраны Яка и Студии, справа налево. Русский дополнен. Язык выбирается в настройках Яка, он сам запустится снова.\n• Проверка навыков и улучшение могли идти, а Як ничего не слышал. Исправлено: если до Яка не достучаться, проверка заканчивается и говорит об этом.\n• Видно, когда результат ещё читается, а прерванная проверка не выдаётся за результат.\n• Помощник спрашивает, что Як должен делать. Настоящие проверки важнее размера.\n• Модели скачиваются с Hugging Face, Ollama и ModelScope.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4604,8 +4604,8 @@ speed.goal_find|Find the fastest setup|Найти самую быструю ко
 speed.goal_find_help|Compare different ways to run this model.|Сравнить разные способы запуска этой модели.
 speed.goal_improve|Improve the fastest setup|Улучшить самую быструю конфигурацию
 speed.goal_improve_help|Change one setting at a time; what helps stays.|Менять по одной настройке; полезное остаётся.
-speed.improve_from|Yak starts from {0} per step · {1}.|Як начнёт с {0} на шаг · {1}.
-speed.will_test|Yak will test|Як проверит
+speed.improve_from|Yak starts from {0} per step · {1}.|Yak начнёт с {0} на шаг · {1}.
+speed.will_test|Yak will test|Yak проверит
 speed.engines_line|Engine: {0}|Движок: {0}
 advice.short_fits|This model fits on {0}.|Эта модель помещается на {0}.
 advice.short_split|Both cards together may be faster.|Обе карты вместе могут быть быстрее.
@@ -4623,7 +4623,7 @@ size.short|{0} GB|{0} ГБ
 say.skills_not_tested|Skills not tested|Навыки не проверены
 say.fastest_known|Fastest known {0} per step|Быстрее всего {0} на шаг
 say.details|Settings and details|Настройки и подробности
-mode.title|How should Yak test?|Как Яку проверять?
+mode.title|How should Yak test?|Как Yak проверять?
 mode.which_ways|Which setups should Yak compare?|Какие конфигурации сравнить?
 run.now_testing|Testing now|Сейчас проверяется
 run.first_stored|Measured in an earlier search, on the fastest setup.|Измерено в прошлом поиске, на самой быстрой конфигурации.
@@ -4639,19 +4639,19 @@ res.col_less|Time saved|Сэкономлено времени
 res.in_use_now|You use a setup that takes {0} now.|Сейчас используется конфигурация с {0}.
 res.saves|Save {0} per step|Экономия {0} на шаг
 speed.start_from|Starting from your fastest setup|Начало с самой быстрой конфигурации
-speed.improve_how|Yak changes one setting at a time. Only changes that help are kept.|Як меняет по одной настройке. Остаются только полезные изменения.
+speed.improve_how|Yak changes one setting at a time. Only changes that help are kept.|Yak меняет по одной настройке. Остаются только полезные изменения.
 mode.start|Start speed test ({0} tries)|Начать проверку скорости ({0} попыток)
 say.in_use_step|In use {0} per step|Сейчас {0} на шаг
 fit.card_memory|Fits using the graphics card and computer memory|Помещается на видеокарту и в память компьютера
 run.failed_short|Did not work|Не сработало
-adv.group_how|How Yak tests|Как Як проверяет
+adv.group_how|How Yak tests|Как Yak проверяет
 adv.group_while|While Yak tests|Во время проверки
 adv.group_web|Help from the internet|Помощь из интернета
 adv.group_engines|Engines and manual settings|Движки и ручные настройки
 adv.restore|Restore recommended settings|Вернуть рекомендуемые настройки
 budget.objective_help|Balanced weighs the whole step; Writing favours long answers; Starting favours the first word.|Баланс учитывает весь шаг; Запись — длинные ответы; Старт — первое слово.
 budget.checks_help|Repeat promising results to check they are reliable.|Повторять многообещающие результаты, чтобы убедиться в их надёжности.
-say.web_tips_help|Yak searches GitHub and Hugging Face for settings people use with this model. Only the model's name is sent.|Як ищет на GitHub и Hugging Face настройки, которые используют с этой моделью. Отправляется только название модели.
+say.web_tips_help|Yak searches GitHub and Hugging Face for settings people use with this model. Only the model's name is sent.|Yak ищет на GitHub и Hugging Face настройки, которые используют с этой моделью. Отправляется только название модели.
 tab.online|Use online|Использовать онлайн
 btn.find|Download a model|Скачать модель
 say.tried|Passed {0} of {1} tests · About ${2} per task|Пройдено проверок: {0} из {1} · около ${2} за задачу
@@ -4659,7 +4659,7 @@ net.search|Search|Поиск
 net.search_hint|Model or maker…|Модель или разработчик…
 net.sees|Sees screens|Видит экран
 net.free|Free|Бесплатные
-net.tested|Tested by Yak|Проверены Яком
+net.tested|Tested by Yak|Проверены Yak
 net.new|New|Новые
 net.cap|Abilities|Возможности
 net.cap_any|Any ability|Любые возможности
@@ -4698,13 +4698,13 @@ way.best_step|Best {0} s per step|Лучшее: {0} с на шаг
 run.best_this_search|Best in this search|Лучшее в этом поиске
 run.head_fastest|Fastest in this search: {0} per Yak step · {1}|Быстрее всего в этом поиске: {0} на шаг Yak · {1}
 knob.split|How the model is split between the cards|Как модель делится между картами
-run.head_wait_improve|Yak starts from your fastest setup and measures it first.|Як начинает с вашей самой быстрой конфигурации и сначала измеряет её.
+run.head_wait_improve|Yak starts from your fastest setup and measures it first.|Yak начинает с вашей самой быстрой конфигурации и сначала измеряет её.
 say.saved_step|Saved speed {0} per step|Сохранённая скорость {0} на шаг
 speed.already_fastest|✓ You already use the fastest known settings · {0} per step|✓ Уже используются самые быстрые известные настройки · {0} на шаг
 arm.counts|{3} new tries · about {4} min · {2} earlier tries are kept|Новых попыток: {3} · около {4} мин · прежние попытки сохраняются: {2}
 run.slower_not_kept|{0} s slower than the best · the best stays|на {0} с медленнее лучшего · лучший остаётся
 run.kept|The best so far|Лучший результат
-aim.what|See whether Yak can find the right buttons in real programs. Nothing will be clicked.|Узнайте, находит ли Як нужные кнопки в настоящих программах. Ничего не нажимается.
+aim.what|See whether Yak can find the right buttons in real programs. Nothing will be clicked.|Узнайте, находит ли Yak нужные кнопки в настоящих программах. Ничего не нажимается.
 aim.start|Check|Проверить
 run.head_known|Fastest saved for these setups: {0} per Yak step · {1}|Самый быстрый сохранённый результат: {0} на шаг Yak · {1}
 check.none|Choose at least one skill.|Выберите хотя бы один навык.
@@ -4712,9 +4712,9 @@ say.ready|Yak is ready to use|Yak готов к работе
 say.ready_help|Computer skills haven't been tested yet. You can test them later.|Навыки работы с компьютером ещё не проверены. Это можно сделать позже.
 say.fastest_in_use|Fastest settings in use|Используются самые быстрые настройки
 page.guide|Find a model for me|Подобрать модель
-page.guide_help|Answer 3 questions. Yak will find a model for your PC.|Ответьте на 3 вопроса. Як подберёт модель для вашего компьютера.
+page.guide_help|Answer 3 questions. Yak will find a model for your PC.|Ответьте на 3 вопроса. Yak подберёт модель для вашего компьютера.
 guide.card|Not sure which model to choose?|Не знаете, какую модель выбрать?
-guide.card_help|Yak looks at your PC and suggests one.|Як посмотрит на компьютер и предложит подходящую.
+guide.card_help|Yak looks at your PC and suggests one.|Yak посмотрит на компьютер и предложит подходящую.
 guide.start|Help me choose|Помочь с выбором
 guide.yours|Models on this PC|Модели на этом компьютере
 guide.your_pc|Your PC|Ваш компьютер
@@ -4724,7 +4724,7 @@ guide.no_card|no suitable graphics card found|подходящая видеок�
 guide.where|2. Where should the model run?|2. Где должна работать модель?
 guide.pc_help|Private and free to use. Needs room on this PC.|Приватно и бесплатно. Нужно место на компьютере.
 guide.net|Online|В интернете
-guide.net_help|Works on any PC. What Yak sees is sent to the provider, and each task may cost money.|Работает на любом компьютере. То, что видит Як, отправляется поставщику, и задачи могут стоить денег.
+guide.net_help|Works on any PC. What Yak sees is sent to the provider, and each task may cost money.|Работает на любом компьютере. То, что видит Yak, отправляется поставщику, и задачи могут стоить денег.
 guide.matters|3. What matters most?|3. Что важнее всего?
 guide.quick|Quick answers|Быстрые ответы
 guide.quick_help|A smaller model. Good for simple tasks.|Модель поменьше. Для простых задач.
@@ -4749,11 +4749,11 @@ guide.nothing|No suggested model fits this PC|Ни одна модель из с
 guide.nothing_help|An online model works on any PC.|Модель в интернете работает на любом компьютере.
 guide.see_online|See online models|Модели в интернете
 guide.others|Other models you can choose|Другие модели на выбор
-guide.list_online|List from the Hey Yak server, updated {0}. Sizes are for the version Yak downloads.|Список с сервера Hey Yak, обновлён {0}. Указан размер версии, которую скачивает Як.
-guide.list_bundled|List that came with Hey Yak, from {0}. Sizes are for the version Yak downloads.|Список из комплекта Hey Yak от {0}. Указан размер версии, которую скачивает Як.
+guide.list_online|List from the Hey Yak server, updated {0}. Sizes are for the version Yak downloads.|Список с сервера Hey Yak, обновлён {0}. Указан размер версии, которую скачивает Yak.
+guide.list_bundled|List that came with Hey Yak, from {0}. Sizes are for the version Yak downloads.|Список из комплекта Hey Yak от {0}. Указан размер версии, которую скачивает Yak.
 guide.words|What do these words mean?|Что значат эти слова?
 word.model|Model|Модель
-word.model_help|The part of Yak that understands your request.|Та часть Яка, которая понимает ваш запрос.
+word.model_help|The part of Yak that understands your request.|Та часть Yak, которая понимает ваш запрос.
 word.size|GB|ГБ
 word.size_help|How much space the model needs.|Сколько места нужно модели.
 word.quant|Q4, Q5, Q8 (quantization)|Q4, Q5, Q8 (квантизация)
@@ -4761,11 +4761,11 @@ word.quant_help|Different ways to make a model smaller. Smaller versions use les
 word.moe|MoE, such as 35B A3B|MoE, например 35B A3B
 word.moe_help|The model uses only the parts it needs for each word. This can make it faster.|Для каждого слова модель использует только нужные части. Это может её ускорить.
 word.sees|Sees the screen|Видит экран
-word.sees_help|It can look at pictures. Yak needs this to work with most programs.|Понимает изображения. Это нужно Яку в большинстве программ.
+word.sees_help|It can look at pictures. Yak needs this to work with most programs.|Понимает изображения. Это нужно Yak в большинстве программ.
 word.online|Online model|Модель в интернете
 word.online_help|It runs on a company's computers and not on yours.|Работает на компьютерах компании, а не на вашем.
 who.title|Who chooses the setup?|Кто выбирает конфигурацию?
-who.yak|Yak chooses for me|Пусть выберет Як
+who.yak|Yak chooses for me|Пусть выберет Yak
 who.me|I choose myself|Выберу сам
 who.me_help|Pick the cards, memory and engines to test.|Выберите карты, память и движки для проверки.
 speed.first_plain|The first try of every setup is always without settings. Everything after it is compared with that start.|Первая попытка каждой конфигурации всегда без настроек. Остальные сравниваются с ней.
@@ -4799,7 +4799,7 @@ share.title|Save your results|Сохранить результаты
 share.help|Save a file that you can share with someone else.|Сохраните файл, которым можно поделиться.
 share.open|See what is included|Посмотреть, что внутри
 page.share|Save results to share|Сохранить результаты, чтобы поделиться
-page.share_help|Yak saves a file on your PC. Nothing is sent online.|Як сохранит файл на вашем компьютере. В интернет ничего не отправляется.
+page.share_help|Yak saves a file on your PC. Nothing is sent online.|Yak сохранит файл на вашем компьютере. В интернет ничего не отправляется.
 share.inside|What the file contains|Что будет в файле
 share.model|Model|Модель
 share.cards|Graphics cards|Видеокарты
@@ -4814,7 +4814,7 @@ share.save|Save file|Сохранить файл
 share.saved|✓ File saved in {0}. Nothing was sent online.|✓ Файл сохранён в {0}. В интернет ничего не отправлено.
 share.failed|The file could not be saved. Choose another folder.|Не удалось сохранить файл. Выберите другую папку.
 guide.no_room_help|Choose a folder on a drive with more free space, or a smaller model.|Выберите папку на диске, где больше места, или модель поменьше.
-guide.task|1. What should Yak do for you?|1. Что Як должен делать для вас?
+guide.task|1. What should Yak do for you?|1. Что Yak должен делать для вас?
 guide.task_all|A bit of everything|Всего понемногу
 guide.task_all_help|Any work on the computer.|Любая работа на компьютере.
 guide.task_windows|Programs and messages|Программы и сообщения
@@ -4839,28 +4839,28 @@ goal.windows|programs and messages|программ и сообщений
 goal.web|websites|сайтов
 goal.text|reading and talking|чтения и разговора
 goal.pictures|pictures and games|картинок и игр
-goal.yours|This is what you asked Yak to do.|Это то, что вы просили делать Яка.
+goal.yours|This is what you asked Yak to do.|Это то, что вы просили делать Yak.
 guide.for|Recommended for {0}|Рекомендуется для {0}
 guide.source_here|Tested on your PC|Проверено на вашем компьютере
 guide.source_near|Reported by people with similar PCs|По данным людей с похожими компьютерами
 guide.source_guess|Estimated from your hardware|Оценка по вашему компьютеру
 from.options|Download options|Параметры загрузки
 suits.level_none|Not tested yet|Ещё не проверялось
-who.yak_tests|Yak will test these and show the fastest: {0}.|Як проверит и покажет самое быстрое: {0}.
-who.yak_one|Yak will test this setup: {0}.|Як проверит эту конфигурацию: {0}.
-wizard.unknown_help|Run the short test to see what Yak can do. It takes about 10 minutes.|Пройдите короткую проверку, чтобы увидеть, что умеет Як. Это около 10 минут.
-say.can_start|You can start using Yak|Можно начинать работать с Яком
+who.yak_tests|Yak will test these and show the fastest: {0}.|Yak проверит и покажет самое быстрое: {0}.
+who.yak_one|Yak will test this setup: {0}.|Yak проверит эту конфигурацию: {0}.
+wizard.unknown_help|Run the short test to see what Yak can do. It takes 10 to 20 minutes.|Пройдите короткую проверку, чтобы увидеть, что умеет Yak. Это занимает от 10 до 20 минут.
+say.can_start|You can start using Yak|Можно начинать работать с Yak
 say.can_start_help|Only a few tasks were tested. Try the short test for a better picture.|Проверено лишь несколько задач. Короткая проверка даст более полную картину.
-say.how_works|How Yak works|Как работает Як
+say.how_works|How Yak works|Как работает Yak
 suits.not_all|This model is not reliable at everything|Эта модель надёжна не во всём
-suits.good_for|It works well for {0}. For the rest, stay nearby, let Yak improve, or choose another model.|Хорошо подходит для: {0}. В остальном оставайтесь рядом, дайте Яку улучшиться или выберите другую модель.
-suits.good_for_none|Stay nearby, let Yak improve, or choose another model.|Оставайтесь рядом, дайте Яку улучшиться или выберите другую модель.
+suits.good_for|It works well for {0}. For the rest, stay nearby, let Yak improve, or choose another model.|Хорошо подходит для: {0}. В остальном оставайтесь рядом, дайте Yak улучшиться или выберите другую модель.
+suits.good_for_none|Stay nearby, let Yak improve, or choose another model.|Оставайтесь рядом, дайте Yak улучшиться или выберите другую модель.
 unit.ms|{0} ms|{0} мс
 clicks.pressed|{0} · held {1} ms · rest {2} ms|{0} · удержание {1} мс · пауза {2} мс
 aim.next|Checking the next program…|Проверяю следующую программу…
 say.reading_result|Reading the result…|Читаю результат…
 say.change_none|No change was tried yet|Ни одно изменение ещё не проверено
-say.change_none_help|The improvement ended before Yak could compare anything. Your settings are as they were.|Улучшение закончилось раньше, чем Як успел что-то сравнить. Настройки остались прежними.
+say.change_none_help|The improvement ended before Yak could compare anything. Your settings are as they were.|Улучшение закончилось раньше, чем Yak успел что-то сравнить. Настройки остались прежними.
 act.ball|Ball in the game|Мяч в игре
 act.command|Command|Команда
 act.disk_folder|Practice folder|Учебная папка
@@ -4907,5 +4907,5 @@ part.drawing|drawing area|область рисования
 part.empty|empty place|пустое место
 locale.he|עברית|עברית
 locale.ar|العربية|العربية
-ended.unreached|The test could not write to Yak, so nothing was tested. Close his menus and start the test again.|Проверка не смогла написать Яку, поэтому ничего не проверено. Закройте его меню и начните проверку снова.
-locale.restart|The language changes when Yak starts again. Start again now?|Язык сменится, когда Як запустится снова. Перезапустить сейчас?
+ended.unreached|The test could not write to Yak, so nothing was tested. Close his menus and start the test again.|Проверка не смогла написать Yak, поэтому ничего не проверено. Закройте его меню и начните проверку снова.
+locale.restart|The language changes when Yak starts again. Start again now?|Язык сменится, когда Yak запустится снова. Перезапустить сейчас?
