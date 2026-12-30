@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.805 One setting at a time says what it tries and whether it helped
+2026-12-30. From alpha.804. Owner: in One setting at a time it was not clear what happens, whether a value helped, or what 'Share of each card 64/36' means. Each share now carries its card's name (Tesla P40 64% · RTX 3050 36%), each value says how much faster or slower it was than the base, and the open setting says in one sentence what is tried now and the base to beat. Built only.
+
 ### Alpha.804 The live speed page says where the search stands
 2026-12-30. From alpha.803. Owner's design review of the live speed page: the engine sign now stands beside the name after Now testing; a setup or engine that did not work (Strata ended fast) is said in red with its reason instead of passing on as if it had worked; four boxes say where the search stands - first run without settings, best before this search, best of all searches, and the try that just ended (with its numbers, or why it failed); the graph has a key of the setups' colours and a plain legend. Built only; the owner installs when he says.
 

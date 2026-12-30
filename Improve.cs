@@ -30,7 +30,10 @@ sealed partial class Calibration {
         if(many!=null && !(value is string)){
             var parts=many.Cast<object>().Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture)).ToList();
             if(key!="split")return String.Join(", ",parts.Select(x=>CardName(advice ?? pc,x)));
-            double all=parts.Sum(x=>Double.Parse(x,CultureInfo.InvariantCulture));return String.Join(" / ",parts.Select(x=>Math.Round(100*Double.Parse(x,CultureInfo.InvariantCulture)/Math.Max(.001,all))+"%"));
+            double all=parts.Sum(x=>Double.Parse(x,CultureInfo.InvariantCulture));
+            // Each share with the name of its card, so "53 / 47" says which card carries what.
+            var cards=Texts(Part(liveBest ?? liveStart,"layout"),"cards");
+            return String.Join(" · ",parts.Select((x,i)=>(i<cards.Count?CardName(advice ?? pc,cards[i])+" ":"")+Math.Round(100*Double.Parse(x,CultureInfo.InvariantCulture)/Math.Max(.001,all))+"%"));
         }
         string plain=Convert.ToString(value,CultureInfo.InvariantCulture);if(key=="together")return String.Format(L("knob.mix"),plain);
         string text=L("knob.value_"+plain.Replace('-','_').Replace('+','_'));return text.StartsWith("[")?plain:text;
@@ -42,9 +45,13 @@ sealed partial class Calibration {
         return L("improve."+state);
     }
     // One value of a setting: the value, the time of a step with it, and in words what came of it.
+    double climbBase; // The step time of the base while one setting is shown.
     FrameworkElement ClimbValue(string key,Data v){
         string state=Value(v,"state"),name=KnobValue(key,Raw(v,"value")),time=Number(v,"step")>0?String.Format(L("report.seconds"),Number(v,"step").ToString("0.00",CultureInfo.CurrentCulture)):state=="now"?L("improve.now"):Why(state);
         string word=state=="base"?L("improve.base"):state=="best"?L("improve.best"):"";
+        // Against the base: faster or slower, in plain words, so each value says whether it helped.
+        double baseStep=Number(v,"base_step")>0?Number(v,"base_step"):climbBase;
+        if(word=="" && Number(v,"step")>0 && baseStep>0){double change=100*(baseStep/Number(v,"step")-1);word=Math.Abs(change)<1?L("improve.same"):String.Format(L(change>0?"improve.faster":"improve.slower"),Math.Abs(change).ToString("0",CultureInfo.CurrentCulture));}
         var st=new StackPanel();foreach(var t in new[]{T(name,14,"Text",true),T(time,14,state=="best"?"Accent":"Soft",state=="best"),T(word==""?" ":word,12,state=="best"?"Accent":"Soft")}){t.TextAlignment=TextAlignment.Center;st.Children.Add(t);}
         var b=new Border {Child=st,CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(state=="best" || state=="now"?2:1),Padding=new Thickness(10,6,10,5),Margin=new Thickness(0,0,8,8),MinWidth=92,MaxWidth=190};
         b.SetResourceReference(Border.BorderBrushProperty,state=="best" || state=="now"?"Accent":"Line");if(state=="best")b.SetResourceReference(Border.BackgroundProperty,"Chosen");return b;
@@ -59,6 +66,8 @@ sealed partial class Calibration {
             var head=new DockPanel {LastChildFill=true};var sign=T(state=="helped"?"✓":active?"●":"–",16,state=="helped" || active?"Accent":"Soft",true);sign.Width=24;head.Children.Add(sign);
             var words=new StackPanel();words.Children.Add(T(KnobName(key),15,"Text",true));words.Children.Add(T(ClimbState(r),14,state=="helped"?"Accent":"Soft"));head.Children.Add(words);
             var body=new StackPanel {Margin=new Thickness(24,6,0,4)};body.Children.Add(T(KnobHelp(key),14,"Soft",false,8));
+            climbBase=Number(Rows(r,"values").FirstOrDefault(v=>Value(v,"state")=="base"),"step");
+            if(active){var trying=Rows(r,"values").LastOrDefault(v=>Value(v,"state")=="now");body.Children.Add(T(String.Format(L("improve.now_says"),trying==null?"":KnobValue(key,Raw(trying,"value")),climbBase>0?climbBase.ToString("0.00",CultureInfo.CurrentCulture):"–"),15,"Text",true,6));}
             var chips=new WrapPanel();foreach(var v in Rows(r,"values"))chips.Children.Add(ClimbValue(key,v));body.Children.Add(chips);
             var open=new Expander {Header=head,Content=body,IsExpanded=active || climbOpen.Contains(id),Margin=new Thickness(0,0,0,6)};AutomationProperties.SetName(open,KnobName(key)+", "+ClimbState(r));
             open.Expanded+=delegate {climbOpen.Add(id);};open.Collapsed+=delegate {climbOpen.Remove(id);};into.Children.Add(open);
