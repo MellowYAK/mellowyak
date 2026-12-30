@@ -119,7 +119,6 @@ sealed partial class Calibration {
         if(chosen!=null && Yes(chosen,"weak"))Put(Notice("warn",L("say.stay_near"),String.Format(L("say.stay_near_help"),Value(chosen,"done"),Value(chosen,"tasks"))));
         else if(chosen!=null && !Yes(chosen,"sees"))Put(Notice("info",L("say.text_only"),L("say.text_only_help")));
         if(!local && model!="")Put(Notice("info",String.Format(L("say.online_now"),Short(model)),L("say.online_now_help")));
-        if(chosen!=null)Put(Group(new[]{Entry(L("configs.title"),Starred(chosen),"",B(L("configs.open"),delegate {if(local && pick==model)Go(Tuned?"speed.results":"speed");else Use(pick,true,"speed.results");},"Plain","OpenConfigs"))}));
         Put(Buttons(mine.Count>0?B(L("btn.compare"),delegate {Go("compare");}):null,B(L("btn.find"),delegate {finding=!finding;Draw();if(finding)FocusOn("TextBox|"+L("say.find_field"));}),B(L("btn.add_file"),AddFile)));
         if(finding)FindModels();
         if(chosen!=null)Right(B(L(local && pick==model?"btn.to_speed":"btn.use_to_speed"),delegate {if(local && pick==model)Go("speed");else Use(pick,true,"speed");},"Primary"));
@@ -310,14 +309,16 @@ sealed partial class Calibration {
         Top(L("page.speed"),local?String.Format(L("say.on_pc"),Short(model)):Short(model));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
         var known=local?Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"ok") && Value(r,"way")!="ollama" && Value(r,"way")!="stock"):null;
         {var inUse=Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"star") && Yes(r,"ok"));var fastest=Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"ok"));
-         if(fastest!=null)Put(T(Joined("   ·   ",inUse==null?"":String.Format(L("speed.in_use"),StepOf(inUse)),String.Format(L("speed.fastest_known"),StepOf(fastest))),16,"Text",true,10));}
+         if(fastest!=null)Put(T(Joined("   ·   ",inUse==null?"":String.Format(L("speed.in_use"),StepOf(inUse)),String.Format(L("speed.fastest_known"),StepOf(fastest))),16,"Text",true,6));
+         if(fastest!=null && !Yes(fastest,"star") && !Yes(fastest,"session_only") && (inUse==null || Number(inUse,"step")>Number(fastest,"step")*1.01)){string fid=Value(fastest,"id");var use=B(L("res.use"),delegate {starring=fid;Star();},"Primary","UseFastestNow");use.HorizontalAlignment=HorizontalAlignment.Left;use.Margin=new Thickness(0,0,0,12);use.IsEnabled=job==null;Put(use);}}
         if(known==null)speedGoal="find";
         if(known!=null){
             Put(Under(L("speed.what")));var goals=new StackPanel {Margin=new Thickness(0,0,0,12)};
             foreach(var one in new[]{"find","improve"}){string g=one;var tile=Choice("goal",L("speed.goal_"+g),L("speed.goal_"+g+"_help"),g=="find"?L("advice.recommended"):"",speedGoal==g,delegate {speedGoal=g;Draw();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);goals.Children.Add(tile);}
             Put(goals);
             if(speedGoal=="improve"){
-                string id=Value(known,"id");Put(T(String.Format(L("speed.improve_from"),StepOf(known),Joined(" · ",WayName(Value(known,"way")),Engine(Value(Part(known,"layout"),"engine")))),15,"Text",false,8));
+                string id=Value(known,"id");var card=new StackPanel();card.Children.Add(T(L("speed.start_from"),15,"Soft",true));card.Children.Add(T(String.Format(L("res.per_step"),Number(known,"step").ToString("0.0",CultureInfo.CurrentCulture)),22,"Text",true));
+                card.Children.Add(T(Joined(" · ",WayName(Value(known,"way")),Engine(Value(Part(known,"layout"),"engine"))),15,"Text"));card.Children.Add(T(L("speed.improve_how"),14,"Soft",false,0));Put(Frame(card,"Page","Line",16));
                 Left(B(L("wizard.back"),delegate {Back("model");}));var go=B(L("improve.start"),delegate {StartImprove(id);},"Primary","ImproveBest");go.IsEnabled=job==null;Right(go);
                 Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));return;
             }
@@ -380,7 +381,7 @@ sealed partial class Calibration {
         body=outerBody;filling=outerFilling;
         {var arms=SelectedArms();var lines=new StackPanel {Margin=new Thickness(0,0,0,6)};lines.Children.Add(T(L("speed.will_test"),16,"Text",true,4));
          foreach(var w in arms.Select(a=>Value(a,"requested")).Distinct())lines.Children.Add(T("✓ "+WayName(w),15));
-         var engines=arms.Select(a=>Value(a,"build")).Distinct().Select(PlainBuild).ToList();if(engines.Count>0)lines.Children.Add(T(String.Format(L("speed.engines_line"),String.Join(", ",engines)),15,"Soft"));
+         var engines=arms.Select(a=>Engine(Value(a,"engine"))).Distinct().ToList();if(engines.Count>0)lines.Children.Add(T(String.Format(L("speed.engines_line"),String.Join(", ",engines)),15,"Soft"));
          Put(lines);
          var change=new Expander {Header=T(L("speed.change_picks"),15,"Text",true),Content=picks,IsExpanded=picksOpen,Margin=new Thickness(0,0,0,12)};AutomationProperties.SetName(change,L("speed.change_picks"));
          change.Expanded+=delegate {picksOpen=true;};change.Collapsed+=delegate {picksOpen=false;};Put(change);
@@ -690,7 +691,7 @@ sealed partial class Calibration {
         Top(L("page.speed_run"),String.Format(L("say.on_pc"),Short(model)));
         if(job==null){Left(B(L("wizard.back"),delegate {Turn("speed");}));return;}
         // One sentence on top that answers the questions a person has: was something faster found, by how much, and did the last try help.
-        var headline=T(L("run.head_wait"),17,"Text",true,10);headline.TextWrapping=TextWrapping.Wrap;AutomationProperties.SetLiveSetting(headline,AutomationLiveSetting.Polite);Put(headline);
+        var headline=T(L("run.head_wait"),19,"Text",true,10);headline.TextWrapping=TextWrapping.Wrap;AutomationProperties.SetLiveSetting(headline,AutomationLiveSetting.Polite);Put(headline);
         var justNow=T("",15,"Soft",true,10);justNow.TextWrapping=TextWrapping.Wrap;justNow.Visibility=Visibility.Collapsed;AutomationProperties.SetLiveSetting(justNow,AutomationLiveSetting.Polite);Put(justNow);
         var box=new StackPanel();var title=T(L("run.now_testing"),16,"Soft",true);var device=T("",18,"Text",true);
         var counts=T("");var phase=T("");var change=T("",15,"Soft");var eta=T("",15,"Soft");
@@ -808,14 +809,14 @@ sealed partial class Calibration {
              if(ways.Count>0){
                  compare.Children.Add(Under(L("run.compare_title")));
                  var grid=new Grid {Margin=new Thickness(0,4,0,4)};
-                 foreach(double share in new[]{2.8,1.2,1.2,1.5,.7,1.4})grid.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(share,GridUnitType.Star)});
-                 var heads=new[]{L("col.way"),L("run.col_first"),L("run.col_best"),L("run.col_gain"),L("col.tries"),L("col.state")};
+                 foreach(double share in new[]{2.8,1.2,1.2,1.5,1.4})grid.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(share,GridUnitType.Star)});
+                 var heads=new[]{L("col.way"),L("run.col_first"),L("run.col_best"),L("run.col_gain"),L("col.state")};
                  grid.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
-                 for(int c=0;c<heads.Length;c++){var h=T(heads[c],14,"Accent",true);h.Margin=new Thickness(6,6,6,6);h.TextWrapping=TextWrapping.Wrap;Grid.SetColumn(h,c);grid.Children.Add(h);}
+                 for(int c=0;c<heads.Length;c++){var h=T(heads[c],14,"Text",true);h.Margin=new Thickness(6,6,6,6);h.TextWrapping=TextWrapping.Wrap;Grid.SetColumn(h,c);grid.Children.Add(h);}
                  foreach(var wy in ways){string a=Value(wy,"arm");var st=wayOf(a);double fs=firstStep(a),bs=bestStep(a);int place=ranked.IndexOf(a)+1;
                      int row=grid.RowDefinitions.Count;grid.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
                      bool testing=Value(livePhase,"arm")==a && !new[]{"done","finished"}.Contains(Value(st,"state"));
-                     var cells=new[]{Joined(" · ",WayName(Value(wy,"requested")),Engine(Value(wy,"engine"))),fs>0?secs(fs):"–",bs>0?secs(bs):"–",fs>0 && bs>0?less(bs,fs):"–",st!=null?Value(st,"tries"):all.Count(r=>Value(r,"event")=="speed_result" && Value(r,"arm")==a).ToString(),testing?L("way.testing"):st==null?L("way.waiting"):WayState(st)};
+                     var cells=new[]{Joined(" · ",WayName(Value(wy,"requested")),Engine(Value(wy,"engine"))),fs>0?secs(fs):"–",bs>0?secs(bs):"–",fs>0 && bs>0?less(bs,fs):"–",testing?L("way.testing"):st==null?L("way.waiting"):WayState(st)};
                      for(int c=0;c<cells.Length;c++){var t=T(cells[c],14,"Text",place==1 && c==2);t.Margin=new Thickness(6,6,6,6);t.TextWrapping=TextWrapping.Wrap;
                          if(c==0 && place==1){var cell=new StackPanel();cell.Children.Add(t);var tag=T(L("run.fastest_tag"),13,"Success",true);tag.Margin=new Thickness(6,-4,6,6);cell.Children.Add(tag);Grid.SetRow(cell,row);Grid.SetColumn(cell,c);grid.Children.Add(cell);continue;}
                          Grid.SetRow(t,row);Grid.SetColumn(t,c);grid.Children.Add(t);}
@@ -971,7 +972,7 @@ sealed partial class Calibration {
         {var placesAll=allTries.Where(r=>Yes(r,"ok")).GroupBy(r=>Value(r,"way")).Select(g=>g.First()).ToList();
          if(placesAll.Count>1){
             Put(Under(L("res.compare")));
-            var firsts=Sheet(new[]{L("setup.title"),L("setup.no_settings"),L("setup.best_there"),L("res.col_less")},new[]{3.6,1.5,1.3,2.2},placesAll.Select((r,i)=>{var f0=FirstRun(allTries,r);return new Line {Tag=r,Cells=new[]{WayName(Value(r,"way"))+(i==0?" · "+L("run.fastest_tag"):""),f0==null?"–":StepOf(f0),StepOf(r),f0==null || f0==r?"–":LessTime(Number(r,"step"),Number(f0,"step"))}};}).ToList(),delegate {},delegate {});
+            var firsts=Sheet(new[]{L("col.way"),L("run.col_first"),L("res.best_time"),L("res.col_less")},new[]{3.6,1.5,1.3,2.2},placesAll.Select((r,i)=>{var f0=FirstRun(allTries,r);return new Line {Tag=r,Cells=new[]{WayName(Value(r,"way"))+(i==0?" · "+L("run.fastest_tag"):""),f0==null?"–":StepOf(f0),StepOf(r),f0==null || f0==r?"–":LessTime(Number(r,"step"),Number(f0,"step"))}};}).ToList(),delegate {},delegate {});
             AutomationProperties.SetName(firsts,L("res.compare"));Put(Boxed(firsts));
          }}
         // Every number and every test, for whoever wants them.
@@ -1030,14 +1031,15 @@ sealed partial class Calibration {
         if(bare!=null && bare!=winner && Number(bare,"step")>Number(winner,"step")*1.01)box.Children.Add(T(String.Format(L("res.vs_first"),LessTime(Number(winner,"step"),Number(bare,"step")),StepOf(bare)),15,"Text"));
         var now=all.FirstOrDefault(r=>Yes(r,"star"));
         if(!used && now!=null && Yes(now,"ok") && Number(now,"step")>Number(winner,"step"))
-            box.Children.Add(T(String.Format(L("res.switch_saves"),StepOf(now),String.Format(L("report.seconds"),(Number(now,"step")-Number(winner,"step")).ToString("0.0",CultureInfo.CurrentCulture))),15,"Text",true,4));
+        {box.Children.Add(T(String.Format(L("res.in_use_now"),StepOf(now)),15,"Text",false,0));
+            box.Children.Add(T(String.Format(L("res.saves"),String.Format(L("report.seconds"),(Number(now,"step")-Number(winner,"step")).ToString("0.0",CultureInfo.CurrentCulture))),16,"Success",true,4));}
         var buttons=new WrapPanel {Margin=new Thickness(0,10,0,0)};
         if(used){var done=T(L("res.in_use"),15,"Success",true);done.Margin=new Thickness(0,0,16,0);done.VerticalAlignment=VerticalAlignment.Center;buttons.Children.Add(done);}
         else if(!Yes(winner,"session_only")){string id=Value(winner,"id");var take=B(L("res.use"),delegate {starring=id;Star();},"Primary","UseWinner");take.Margin=new Thickness(0,0,10,0);take.IsEnabled=job==null;buttons.Children.Add(take);}
         if(local && Value(winner,"way")!="ollama" && Value(winner,"way")!="stock"){string id=Value(winner,"id");var more=B(L("res.improve"),delegate {StartImprove(id);},"Plain","ImproveWinner");more.IsEnabled=job==null;buttons.Children.Add(more);}
         box.Children.Add(buttons);
         var card=Frame(box,"Page","Accent",18);card.BorderThickness=new Thickness(2);Put(card);
-        string reason=WhyPlace(winner,true);
+        string reason=WhyPlace(winner,true);{int dot=reason.IndexOf(". ");if(dot>0)reason=reason.Substring(0,dot+1);}
         if(reason!=""){Put(T(L("why.title"),15,"Text",true,2));var r=T(reason,14,"Soft",false,10);r.TextWrapping=TextWrapping.Wrap;Put(r);}
     }
     // What is needed only now and then, folded away.

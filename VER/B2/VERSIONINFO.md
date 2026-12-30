@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.810 Second design round on Model and Speed
+2026-12-30. From alpha.809. Second round after consulting on the design. Engines are named plainly (llama.cpp), and the engine's own placement is called Automatic placement. Results say what is in use now and, in green on its own line, how much switching saves per step; the comparison columns are Setup, First run, Best time and Time saved; the reason the setup won is one sentence. The model page drops the separate configurations box. The speed page offers Use fastest settings at once when a faster setup is known than the one in use, names engines without version numbers, and the start button says Start speed test. Improve shows a small card of where it starts and that only changes that help are kept. The live page shows the answer larger, drops the tries column that clashed with the try count, uses dark table headings and plain stage names (Reading the screen, Testing individual settings).
+
 ### Alpha.809 Live page says Testing at once
 2026-12-30. From alpha.808. The live page showed Waiting on the setup under test until the next result arrived; the table is now drawn again as soon as another setup starts, so it says Testing at once. The details box of the first run without settings showed None when this search had not measured it; it now shows the stored first run of the fastest setup. Boxes without a number show a dash instead of the word None. The model list now shows the fastest known step time of each model.
 
