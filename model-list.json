@@ -1,91 +1,126 @@
 {
  "version": 1,
  "updated": "2026-12-30",
- "source": "https://huggingface.co/",
  "models": [
   {
    "name": "Qwen3.5 2B",
    "repo": "unsloth/Qwen3.5-2B-GGUF",
    "gb": 1.9,
    "sees": true,
-   "moe": false
+   "moe": false,
+   "ollama": "qwen3.5:2b",
+   "ollama_gb": 2.5,
+   "modelscope": true
   },
   {
    "name": "Gemma 4 E2B",
    "repo": "unsloth/gemma-4-E2B-it-GGUF",
    "gb": 4.0,
    "sees": true,
-   "moe": false
+   "moe": false,
+   "ollama": "gemma4:e2b",
+   "ollama_gb": 4.3,
+   "modelscope": true
   },
   {
    "name": "Qwen3.5 4B",
    "repo": "unsloth/Qwen3.5-4B-GGUF",
    "gb": 3.3,
    "sees": true,
-   "moe": false
+   "moe": false,
+   "ollama": "qwen3.5:4b",
+   "ollama_gb": 3.1,
+   "modelscope": true
   },
   {
    "name": "Gemma 4 E4B",
    "repo": "unsloth/gemma-4-E4B-it-GGUF",
    "gb": 5.8,
    "sees": true,
-   "moe": false
+   "moe": false,
+   "ollama": "gemma4:e4b",
+   "ollama_gb": 6.1,
+   "modelscope": true
   },
   {
    "name": "Qwen3-VL 8B",
    "repo": "unsloth/Qwen3-VL-8B-Instruct-GGUF",
    "gb": 5.9,
    "sees": true,
-   "moe": false
+   "moe": false,
+   "ollama": "qwen3-vl:8b",
+   "ollama_gb": 5.8,
+   "modelscope": true
   },
   {
    "name": "Qwen3.5 9B",
    "repo": "unsloth/Qwen3.5-9B-GGUF",
    "gb": 6.4,
    "sees": true,
-   "moe": false
+   "moe": false,
+   "ollama": "qwen3.5:9b",
+   "ollama_gb": 6.1,
+   "modelscope": true
   },
   {
    "name": "Gemma 4 12B",
    "repo": "unsloth/gemma-4-12b-it-GGUF",
    "gb": 7.5,
    "sees": true,
-   "moe": false
+   "moe": false,
+   "ollama": "gemma4:12b",
+   "ollama_gb": 7.5,
+   "modelscope": true
   },
   {
    "name": "Gemma 4 26B A4B",
    "repo": "unsloth/gemma-4-26B-A4B-it-GGUF",
    "gb": 17.4,
    "sees": true,
-   "moe": true
+   "moe": true,
+   "ollama": "gemma4:26b",
+   "ollama_gb": 17.4,
+   "modelscope": true
   },
   {
    "name": "Qwen3.8 27B",
    "repo": "unsloth/Qwen3.8-27B-GGUF",
    "gb": 18.6,
    "sees": true,
-   "moe": false
+   "moe": false,
+   "ollama": "qwen3.8:27b",
+   "ollama_gb": 16.5,
+   "modelscope": true
   },
   {
    "name": "Gemma 4 31B",
    "repo": "unsloth/gemma-4-31B-it-GGUF",
    "gb": 19.1,
    "sees": true,
-   "moe": false
+   "moe": false,
+   "ollama": "gemma4:31b",
+   "ollama_gb": 19.0,
+   "modelscope": true
   },
   {
    "name": "Qwen3.6 35B A3B",
    "repo": "unsloth/Qwen3.6-35B-A3B-GGUF",
    "gb": 21.7,
    "sees": true,
-   "moe": true
+   "moe": true,
+   "ollama": "qwen3.6:35b-a3b",
+   "ollama_gb": 21.1,
+   "modelscope": true
   },
   {
    "name": "Qwen4 35B A3B",
    "repo": "unsloth/Qwen4-35B-A3B-GGUF",
    "gb": 35.2,
    "sees": true,
-   "moe": true
+   "moe": true,
+   "ollama": "qwen4:35b-a3b",
+   "ollama_gb": 34.4,
+   "modelscope": true
   }
  ]
 }

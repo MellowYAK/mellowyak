@@ -11,20 +11,36 @@ using Data=System.Collections.Generic.Dictionary<string,object>;
 
 // Help with the first step: which model suits this computer and this person. The list comes from the server and lies beside the program for a PC without a connection.
 sealed partial class Calibration {
-    Data offers;bool offersAsked,wordsOpen,moreOffers;string wantPlace="pc",wantPace="balanced";
+    Data offers;bool offersAsked,wordsOpen,moreOffers;string wantPlace="pc",wantPace="balanced",wantFrom="hf";
     void ReadOffers(){if(offersAsked)return;offersAsked=true;Ask("models.py","--model-list",false,delegate(Data r){ReadFolder(r);if(Value(r,"event")=="model_list")offers=r;},delegate {if(offers==null)offers=new Data();});}
     static string Gb(double n){return n.ToString("0.#",CultureInfo.CurrentCulture);}
     string FitWords(Data m){return L("guide.fit_"+(Value(m,"fit")==""?"card":Value(m,"fit")));}
     FrameworkElement Tiles(string group,string[] keys,string on,Action<string> chosen){
-        var all=new StackPanel {Margin=new Thickness(0,0,0,14)};
-        foreach(var one in keys){string k=one;var tile=Choice(group,L("guide."+k),L("guide."+k+"_help"),"",on==k,delegate {chosen(k);Draw();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);AutomationProperties.SetAutomationId(tile,"Guide_"+k);all.Children.Add(tile);}
+        var all=new Fields {Most=keys.Length,Narrowest=195,Across=10,Down=8,Margin=new Thickness(0,0,0,16)};
+        foreach(var one in keys){string k=one;var tile=Choice(group,L("guide."+k),L("guide."+k+"_help"),"",on==k,delegate {chosen(k);Draw();});tile.MinHeight=56;tile.VerticalAlignment=VerticalAlignment.Stretch;AutomationProperties.SetAutomationId(tile,"Guide_"+k);all.Children.Add(tile);}
         return all;
     }
     // One offered model: get it, or use it when it is already here.
     Button OfferButton(Data m,string look){
         string have=Value(m,"have"),repo=Value(m,"repo");
         if(have!="")return B(L("btn.use_to_speed"),delegate {pick=have;if(local && model==have)Go("speed");else Use(have,true,"speed");},look,null,L("btn.use_to_speed")+" "+Value(m,"name"));
-        var get=B(String.Format(L("guide.get"),Gb(Number(m,"gb"))),delegate {HubDownload(repo);},look,null,L("wizard.download")+" "+Value(m,"name"));get.IsEnabled=job==null;return get;
+        string from=FromFor(m);double size=from=="ollama"?Number(m,"ollama_gb"):Number(m,"gb");
+        var get=B(look=="Primary"?String.Format(L("guide.get_named"),Value(m,"name"),Gb(size)):String.Format(L("guide.get"),Gb(size)),delegate {if(from=="ollama")Download(Value(m,"ollama"));else HubDownload(repo,from);},look,null,L("wizard.download")+" "+Value(m,"name"));get.IsEnabled=job==null;return get;
+    }
+    static readonly string[] Sources={"hf","ollama","ms"};
+    static bool Offers(Data m,string from){return from=="hf" || (from=="ollama"?Value(m,"ollama")!="":Yes(m,"modelscope"));}
+    string FromFor(Data m){return Offers(m,wantFrom)?wantFrom:"hf";}
+    // A sign for each family of models, so that rows are told apart before they are read. These are Yak's own signs, not the makers' logos.
+    static readonly string[][] Families={new[]{"gui-?owl","Ow","#7048E8"},new[]{"qwen","Q","#5B3FD6"},new[]{"gemma","Ge","#1971C2"},new[]{"gpt-?oss","GP","#0B7285"},new[]{"mistral|ministral","Mi","#D9480F"},new[]{"llama","Ll","#1864AB"},new[]{"deepseek","DS","#364FC7"},new[]{"glm","GL","#2B8A3E"},new[]{"phi","Ph","#087F5B"},new[]{"nemo","Ne","#5C940D"},new[]{"muse","Mu","#C2255C"}};
+    static FrameworkElement ModelMark(string name){
+        string n=(name.Contains("/")?name.Substring(name.LastIndexOf('/')+1):name).ToLowerInvariant();var f=Families.FirstOrDefault(x=>System.Text.RegularExpressions.Regex.IsMatch(n,x[0]));
+        if(f==null)return MakerMark(n,n);
+        var t=new TextBlock {Text=f[1],FontSize=15,FontWeight=FontWeights.Bold,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        return new Border {Width=38,Height=38,CornerRadius=new CornerRadius(10),Background=new SolidColorBrush((Color)ColorConverter.ConvertFromString(f[2])),Child=t,Margin=new Thickness(0,0,14,0),VerticalAlignment=VerticalAlignment.Center};
+    }
+    static FrameworkElement Marked(string name,FrameworkElement row){
+        var holder=row is ContentControl?((ContentControl)row).Content as DockPanel:row is Border?((Border)row).Child as DockPanel:null;if(holder==null)return row;
+        var mark=ModelMark(name);DockPanel.SetDock(mark,Dock.Left);if(row is ContentControl){mark.VerticalAlignment=VerticalAlignment.Top;}holder.Children.Insert(0,mark);return row;
     }
     void GuidePage(){
         Top(L("page.guide"),L("page.guide_help"));ReadOffers();
@@ -39,11 +55,15 @@ sealed partial class Calibration {
         var all=Rows(offers,"models");var best=all.FirstOrDefault(m=>Value(m,"repo")==Value(Part(offers,"picks"),wantPace));
         if(best==null){Put(Notice("warn",L("guide.nothing"),L("guide.nothing_help")));Right(B(L("guide.see_online"),delegate {Go("online");},"Primary"));}
         else{
-            var card=new StackPanel();card.Children.Add(T(L("guide.suggests"),14,"ChosenText",true,4));card.Children.Add(T(Value(best,"name"),25,"Text",true,4));
+            var card=new StackPanel();card.Children.Add(T(L("guide.suggests"),14,"ChosenText",true,4));{var named=new DockPanel {Margin=new Thickness(0,2,0,6)};var mark=ModelMark(Value(best,"name"));DockPanel.SetDock(mark,Dock.Left);named.Children.Add(mark);var words=T(Value(best,"name"),25,"Text",true);words.VerticalAlignment=VerticalAlignment.Center;named.Children.Add(words);card.Children.Add(named);}
             card.Children.Add(T(L("guide.why_"+wantPace)+" "+FitWords(best)+(Yes(best,"moe")?" "+L("guide.moe_short"):""),16,"Text",false,8));
             card.Children.Add(T(Joined(" · ",String.Format(L("size.short"),Gb(Number(best,"gb"))),L(Yes(best,"sees")?"say.sees":"say.blind"),Value(best,"have")!=""?L("guide.have"):L("guide.not_measured")),14,"Soft"));
             Put(Frame(card,"Chosen","Accent",18));
-            if(Value(best,"have")=="" && folder!=""){
+            if(Value(best,"have")==""){
+                var places=Sources.Where(x=>Offers(best,x)).Select(x=>new KeyValuePair<string,string>(x,L("from."+x)));
+                Put(Labelled(L("from.title"),Pick(places,FromFor(best),delegate(string v){if(v!=wantFrom){wantFrom=v;Draw();}})));Put(T(L("from."+FromFor(best)+"_help"),14,"Soft",false,12));
+            }
+            if(Value(best,"have")=="" && folder!="" && FromFor(best)!="ollama"){
                 bool tight=Number(new Data{{"n",folderFree}},"n")<Number(best,"gb")+5;
                 Put(Group(new[]{Entry(L("hub.folder"),folder+" · "+String.Format(L("hub.free"),folderFree)+(tight?" · "+L("guide.no_room"):""),"",B(L("hub.change"),PickFolder,"Plain","GuideFolder"))}));
             }
@@ -53,7 +73,7 @@ sealed partial class Calibration {
         var others=new List<FrameworkElement>();
         foreach(var one in all.Where(m=>best==null || Value(m,"repo")!=Value(best,"repo"))){
             bool big=Value(one,"fit")=="too_big";
-            others.Add(Entry(Value(one,"name"),Joined(" · ",String.Format(L("size.short"),Gb(Number(one,"gb"))),FitWords(one),Yes(one,"moe")?L("guide.moe_tag"):""),Value(one,"have")!=""?L("guide.have"):"",big?null:OfferButton(one,"Plain")));
+            others.Add(Marked(Value(one,"name"),Entry(Value(one,"name"),Joined(" · ",String.Format(L("size.short"),Gb(Number(one,"gb"))),FitWords(one),Yes(one,"moe")?L("guide.moe_tag"):""),Value(one,"have")!=""?L("guide.have"):"",big?null:OfferButton(one,"Plain"))));
         }
         var list=new StackPanel {Margin=new Thickness(0,10,0,0)};if(others.Count>0)list.Children.Add(Group(others));
         list.Children.Add(T(String.Format(L(Value(offers,"source")=="online"?"guide.list_online":"guide.list_bundled"),Value(offers,"updated")),13,"Soft"));

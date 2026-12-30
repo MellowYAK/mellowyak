@@ -225,7 +225,7 @@ def offered():
     def good(d):
         out=[]
         for r in d["models"]:
-            if re.fullmatch(r"[A-Za-z0-9][\w.-]{0,95}/[\w.-]{1,95}",str(r["repo"])) and 0<float(r["gb"])<2000:out.append(dict(name=str(r["name"])[:80],repo=r["repo"],gb=float(r["gb"]),sees=bool(r.get("sees")),moe=bool(r.get("moe"))))
+            if re.fullmatch(r"[A-Za-z0-9][\w.-]{0,95}/[\w.-]{1,95}",str(r["repo"])) and 0<float(r["gb"])<2000:out.append(dict(name=str(r["name"])[:80],repo=r["repo"],gb=float(r["gb"]),sees=bool(r.get("sees")),moe=bool(r.get("moe")),modelscope=bool(r.get("modelscope")),ollama=r["ollama"] if re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,90}:[A-Za-z0-9._-]{1,60}",str(r.get("ollama",""))) else "",ollama_gb=float(r.get("ollama_gb") or 0)))
         return dict(updated=str(d.get("updated",""))[:10],models=out) if out else None
     keep=HOME/"model-list.json";own=None
     try:own=good(json.loads(Path(__file__).with_name("model-list.json").read_text(encoding="utf-8")))
@@ -248,7 +248,7 @@ def model_list():
     mine={Path(r.get("file","")).parent.name.lower():n for n,r in engine.read(engine.OWN).items() if r.get("file")};names=[m["name"] for m in installed()[1]]
     for r in rows:
         tail=r["repo"].split("/")[1];key=plain(tail)
-        r["have"]=mine.get(tail.lower(),"") if mine.get(tail.lower(),"") in names else next((n for n in names if plain(n.split("/")[-1]).startswith(key)),"")
+        r["have"]=mine.get(tail.lower(),"") if mine.get(tail.lower(),"") in names else next((n for n in names if r["ollama"] and n==r["ollama"] or plain(n.split("/")[-1]).startswith(key)),"")
         r["fit"]=fit(r["gb"],pc);r["alone"]=r["gb"]*1.1+1.2<=room
     # A larger model usually understands more and a smaller one usually answers sooner. A mixture of experts works with a part of itself, so it is quick for its size.
     usable=[r for r in rows if r["sees"] and r["fit"]!="too_big"];alone=[r for r in usable if r["alone"]] or sorted(usable,key=lambda r:r["gb"])[:1]
@@ -1323,7 +1323,14 @@ def search(words):
     real_sizes([m for m in out if len(words)>1][:6],pc)
     out.sort(key=lambda m:(not m["best"],not m["sees"],not m["tools"]));say(event="found",models=out[:40],all=len(out))
 HUB="https://huggingface.co/";FOLDER=engine.HOME/"models-folder.json"
-def hub_rows(repo):
+SCOPE="https://modelscope.cn/"
+def hub_link(repo,path,source):
+    from urllib.parse import quote
+    return (SCOPE+"models/"+repo+"/resolve/master/" if source=="ms" else HUB+repo+"/resolve/main/")+quote(path)
+def hub_rows(repo,source="hf"):
+    if source=="ms":
+        with urllib.request.urlopen(urllib.request.Request(SCOPE+"api/v1/models/"+repo+"/repo/files?Recursive=true",headers={"User-Agent":"HeyYak"}),timeout=20) as reply:rows=(json.loads(reply.read(8000000)).get("Data") or {}).get("Files") or []
+        return [dict(path=r["Path"],size=r["Size"],sha=r.get("Sha256") or "") for r in rows if r.get("Type")=="blob" and r["Path"].lower().endswith(".gguf")]
     with urllib.request.urlopen(urllib.request.Request(HUB+"api/models/"+repo+"/tree/main?recursive=true",headers={"User-Agent":"HeyYak"}),timeout=15) as reply:rows=json.loads(reply.read(8000000))
     return [dict(path=r["path"],size=r["size"],sha=(r.get("lfs") or {}).get("oid","")) for r in rows if r.get("type")=="file" and r["path"].lower().endswith(".gguf")]
 def hub_choice(rows,pc):
@@ -1361,13 +1368,13 @@ def hub(words):
         except (OSError,ValueError,KeyError):return None
         return dict(name=repo,gb=one["gb"],sees=one["sees"],fit=one["fit"]) if one else None
     with ThreadPoolExecutor(5) as pool:say(event="hub",models=[r for r in pool.map(look,found) if r])
-def hub_get(repo,folder):
+def hub_get(repo,folder,source="hf"):
     """Loads the files into the chosen folder, goes on where it stopped, compares the fingerprints and adds the model."""
     import hashlib,shutil
     if not re.fullmatch(r"[A-Za-z0-9][\w.-]{0,95}/[\w.-]{1,95}",repo):raise SystemExit("not a model name")
     end=lambda ok,why="",model="":say(event="get_end",model=model or repo,ok=ok,why=why)
     try:
-        chosen=hub_choice(hub_rows(repo),hardware());place=models_folder(folder)/repo.split("/")[1];place.mkdir(parents=True,exist_ok=True)
+        chosen=hub_choice(hub_rows(repo,source),hardware());place=models_folder(folder)/repo.split("/")[1];place.mkdir(parents=True,exist_ok=True)
         if not chosen:return end(False,"failed")
         have=lambda r:(place/r["path"].split("/")[-1]).stat().st_size if (place/r["path"].split("/")[-1]).is_file() else 0
         total=sum(r["size"] for r in chosen["files"]);missing=total-sum(min(have(r),r["size"]) for r in chosen["files"])
@@ -1378,7 +1385,7 @@ def hub_get(repo,folder):
             if have(r)!=size:
                 began=part.stat().st_size if part.is_file() else 0
                 if began<size:
-                    with urllib.request.urlopen(urllib.request.Request(HUB+repo+"/resolve/main/"+r["path"],headers={"User-Agent":"HeyYak",**({"Range":f"bytes={began}-"} if began else {})}),timeout=60) as reply,open(part,"ab" if began and reply.status==206 else "wb") as out:
+                    with urllib.request.urlopen(urllib.request.Request(hub_link(repo,r["path"],source),headers={"User-Agent":"HeyYak",**({"Range":f"bytes={began}-"} if began else {})}),timeout=60) as reply,open(part,"ab" if began and reply.status==206 else "wb") as out:
                         if reply.status!=206:began=0
                         while True:
                             if stopping.is_set():return end(False,"stopped")
@@ -1424,6 +1431,7 @@ def main():
     ap.add_argument("--improve",default="")
     ap.add_argument("--net-list",action="store_true")
     ap.add_argument("--model-list",action="store_true")
+    ap.add_argument("--source",choices=("hf","ms"),default="hf")
     ap.add_argument("--unit",choices=("way","engine","total"),default="way")
     ap.add_argument("--order",choices=("engine","way"),default="engine")
     ap.add_argument("--rounds-block",type=int,default=10)
@@ -1512,7 +1520,7 @@ def main():
             return say(event="build_offer" if a.build_offer else "build_got",ok=False,why=str(exc) if isinstance(exc,engines.Refused) else "failed")
     if a.search is not None:return search(a.search)
     if a.hub:return hub(a.hub)
-    if a.hub_get:return hub_get(a.hub_get,a.folder)
+    if a.hub_get:return hub_get(a.hub_get,a.folder,a.source)
     if a.folder:models_folder("" if a.folder=="?" else a.folder);return
     if a.star:return star(a.star,a.name)
     if a.drop:

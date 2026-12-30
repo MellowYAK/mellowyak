@@ -133,7 +133,7 @@ sealed partial class Calibration {
             AutomationProperties.SetName(link,L("say.details"));AutomationProperties.SetAutomationId(link,"ModelDetails");
             link.Click+=delegate {bool o=!openDetails.Contains(name);if(o)openDetails.Add(name);else openDetails.Remove(name);moreText.Visibility=o?Visibility.Visible:Visibility.Collapsed;head.Text=(o?"▴ ":"▾ ")+L("say.details");};
             below.Children.Add(link);below.Children.Add(moreText);
-            rows.Add(Choice("models",Friendly(name),text,now?L("say.current"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,below));
+            rows.Add(Marked(name,Choice("models",Friendly(name),text,now?L("say.current"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,below)));
         }
         if(rows.Count>0)Put(Group(rows));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));
         var chosen=Mine(pick);
@@ -156,14 +156,14 @@ sealed partial class Calibration {
         var rows=new List<FrameworkElement>();
         foreach(var one in library.Take(12)){
             string name=Value(one,"best"),head=name==""?Value(one,"name"):name;var text=(Yes(one,"known")?Value(one,"gb")+" GB · ":"")+(Yes(one,"sees")?L("say.sees")+" · ":"")+(!Yes(one,"known")?L("say.size_unknown"):name==""?L("say.too_big"):Value(one,"fit")=="shared"?L("say.divided")+" · "+Value(one,"about"):Value(one,"about"));
-            rows.Add(Entry(head,text,"",name==""?null:B(L("wizard.download"),delegate {Download(name);},"Plain",null,L("wizard.download")+" "+name)));
+            rows.Add(Marked(head,Entry(head,text,"",name==""?null:B(L("wizard.download"),delegate {Download(name);},"Plain",null,L("wizard.download")+" "+name))));
         }
-        if(rows.Count>0)Put(Group(rows));
+        if(rows.Count>0){Put(Under(L("from.ollama_title")));Put(Group(rows));}
         // Files from Hugging Face go into a folder that the person chooses.
         if(hub.Count==0 && folder=="")return;
         Put(Under(L("hub.title")));
         Put(Group(new[]{Entry(L("hub.folder"),folder+" · "+String.Format(L("hub.free"),folderFree),"",B(L("hub.change"),PickFolder,"Plain","HubFolder"))}));
-        var files=new List<FrameworkElement>();foreach(var one in hub){string name=Value(one,"name");files.Add(Entry(name,Value(one,"gb")+" GB · "+L(Yes(one,"sees")?"say.sees":"say.blind")+(Value(one,"fit")=="card"?"":" · "+L("say.divided")),"",B(L("wizard.download"),delegate {HubDownload(name);},"Plain",null,L("wizard.download")+" "+name)));}
+        var files=new List<FrameworkElement>();foreach(var one in hub){string name=Value(one,"name");files.Add(Marked(name,Entry(name,Value(one,"gb")+" GB · "+L(Yes(one,"sees")?"say.sees":"say.blind")+(Value(one,"fit")=="card"?"":" · "+L("say.divided")),"",B(L("wizard.download"),delegate {HubDownload(name);},"Plain",null,L("wizard.download")+" "+name))));}
         if(files.Count>0)Put(Group(files));
     }
     List<Data> hub=new List<Data>();string folder="",folderFree="";
@@ -172,8 +172,8 @@ sealed partial class Calibration {
         using(var ask=new System.Windows.Forms.FolderBrowserDialog()){ask.Description=L("hub.folder");ask.ShowNewFolderButton=true;ask.SelectedPath=folder;if(ask.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
             Ask("models.py","--folder \""+ask.SelectedPath.TrimEnd('\\')+(ask.SelectedPath.Length<4?"/":"")+"\"",true,ReadFolder,delegate {Draw();});}
     }
-    void HubDownload(string name){
-        bool ok=false;string why="",got="";Run(new Job {Kind="get",Title=L("run.download")},"models.py","--hub-get \""+name+"\"",delegate(Data row){ReadFolder(row);if(Value(row,"event")=="get_end"){ok=Yes(row,"ok");why=Value(row,"why");got=Value(row,"model");}},delegate {note=L(ok?"wizard.got":why=="space"?"hub.space":why=="damaged"?"hub.damaged":"wizard.not_got");if(ok){library.Clear();hub.Clear();folder="";finding=false;pick=got;}Refresh();});
+    void HubDownload(string name,string from="hf"){
+        bool ok=false;string why="",got="";Run(new Job {Kind="get",Title=L("run.download")},"models.py","--hub-get \""+name+"\" --source "+from,delegate(Data row){ReadFolder(row);if(Value(row,"event")=="get_end"){ok=Yes(row,"ok");why=Value(row,"why");got=Value(row,"model");}},delegate {note=L(ok?"wizard.got":why=="space"?"hub.space":why=="damaged"?"hub.damaged":"wizard.not_got");if(ok){library.Clear();hub.Clear();folder="";finding=false;pick=got;}Refresh();});
     }
     void AddFile(){
         var ask=new Microsoft.Win32.OpenFileDialog {Filter=L("say.model_file")+"|*.gguf"};if(ask.ShowDialog(window)!=true)return;string added="";

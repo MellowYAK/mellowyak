@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.824 Downloads from three places, model signs
+2026-12-30. From alpha.823. Every suggested model can be downloaded from Hugging Face, Ollama or ModelScope; the list carries the Ollama name and size. ModelScope files are checked by the same fingerprint. Each model family has its own drawn sign (not the makers' logos) in the local list, the guide and the search. Questions of the guide stand side by side, and the download button names the model. Checked: the same file has the same fingerprint at Hugging Face and ModelScope. Not yet checked: a full download on screen.
+
 ### Alpha.823 Guided choice of a model
 2026-12-30. From alpha.822. The Model step has Help me choose: hardware found, two questions (where, what matters), one suggestion with its reason, download button, other models, plain words for GB, quantization and MoE. The list model-list.json is read from the GitHub repository once a day, with the copy in the package as fallback; HEYYAK_MODEL_LIST points it at another server. Speed asks who chooses the setup, Yak or the person, and says the first try is always without settings. Skills say why they differ from speed and the results show good at, sometimes and not yet. Fixed: a Hugging Face download crashed after the last byte because models.py did not import os, so the model was never added. Suggestions follow size and hardware, not measured quality. Next: check on screen, consult ChatGPT with all screens.
 
