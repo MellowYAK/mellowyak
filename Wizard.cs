@@ -1488,7 +1488,9 @@ sealed partial class Calibration {
     }
     void StartTest(){
         if(check=="custom" && areas.Count==0){Say(L("exam.choose"));return;}
-        bool cut=false;Action<Data> seen=delegate(Data r){ReadMap(r);if(Value(r,"event")=="end")cut=Yes(r,"stopped");};Action ended=delegate {Turn(Tested?"skills.results":"skills");if(cut)note=L("say.partly");Ask("studio.py","--map",false,ReadMap,delegate {});Refresh();};var one=new Job {Kind="skills",Page="skills.run",Title=L("run.skills")};
+        bool cut=false,any=false;Action<Data> seen=delegate(Data r){ReadMap(r);if(Value(r,"event")=="result")any=true;if(Value(r,"event")=="end")cut=Yes(r,"stopped");};
+        // The first test of a model has its results before the list of results was read again.
+        Action ended=delegate {mapComing=any;Turn(any || Tested?"skills.results":"skills");if(cut)note=L("say.partly");Ask("studio.py","--map",false,ReadMap,delegate {mapComing=false;});Refresh();};var one=new Job {Kind="skills",Page="skills.run",Title=L("run.skills")};
         if(check=="custom")Run(one,"exam.py","--areas \""+String.Join(",",areaNames.Where(areas.Contains))+"\"",seen,ended);else Run(one,"studio.py","--examine"+(check=="short"?" --quick":""),seen,ended);
     }
     // How often the model is right about a real Windows program, which the practice screens cannot say. Windows gives the truth itself.
@@ -1520,8 +1522,10 @@ sealed partial class Calibration {
         var changes=job.Rows.Where(r=>Value(r,"event")=="tune_base" || Value(r,"event")=="tune_result").Reverse().ToList();if(changes.Count>0){Put(Under(L("say.changes")));Put(Boxed(Sheet(new[]{L("col.change"),L("models.result"),L("col.time"),L("col.result")},new[]{2.2,1,1,1.6},changes.Select(r=>new Line {Cells=new[]{Value(r,"setting")==""?L("say.start_point"):SettingName(Value(r,"setting"))+": "+SettingValue(Value(r,"setting"),Value(r,"value")),Value(r,"passed")+" / "+Value(r,"tasks"),Seconds(Number(r,"seconds")),Value(r,"event")=="tune_base"?"":L("better."+(Value(r,"better")==""?"no":Value(r,"better")))}}))));}
         var rows=job.Rows.Where(r=>Value(r,"event")=="result").Reverse().ToList();if(rows.Count>0)Put(Boxed(Sheet(new[]{L("col.task"),L("col.observed")},new[]{1.2,1.8},rows.Select(r=>new Line {Cells=new[]{L("exam.name_"+Value(r,"task")),TaskResult(r)}}))));
     }
+    bool mapComing;
     void SkillsResults(){
         Top(L("page.skills_results"),map==null?Nice(model):String.Format(L("page.skills_results_help"),Nice(model),Value(map,"passed"),Value(map,"tasks")));
+        if(!Tested && mapComing){Put(T(L("wizard.looking")));return;}
         if(!Tested){Put(Notice("info",L("say.not_tested"),L("say.not_tested_help")));Right(B(L("btn.run_test"),delegate {Go("skills");},"Primary"));return;}
         var verdict=Value(map,"verdict");var unsafeTasks=TaskNames(Raw(map,"unsafe"));
         if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),unsafeTasks)));else Put(Notice(verdict=="fits"?"good":verdict=="unfit"?"warn":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?"":L("wizard.go_on_"+(verdict=="unfit"?"no":"yes"))));

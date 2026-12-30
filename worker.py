@@ -2711,6 +2711,9 @@ def current_outcome(req,row,goal,proposed=None,readings=()):
         # Refresh the actual pixels before reading controls. A caret or animation
         # can change the frame without changing the requested outcome.
         stage="frame"
+        # The name of an observed window runs out after a while, and a slow model thinks longer than that. This very window was identified again just above.
+        held=(req.get("_observed_windows") or {}).get(data["target"])
+        if held and held.get("binding")==binding and time.monotonic()>held["expires"]-20:held["expires"]=time.monotonic()+60
         fresh,current_binding=rt.surface(dict(target=data["target"]),req,True)
         if current_binding!=binding:return reject("identity")
         if fresh["window_rect"]!=record["window_rect"] or fresh["rect"]!=record["rect"]:
@@ -2755,6 +2758,11 @@ def current_outcome(req,row,goal,proposed=None,readings=()):
         source=str(verdict.get("source") or "").strip().casefold()
         # Models name the same source in other words, such as the name of the field that it stood in.
         source="steps" if source.startswith("step") else "readback" if source.startswith(("read","control")) else "visual" if source.startswith(("visual","vision","image","picture","screen")) else source
+        # Small models explain the source in a sentence instead of naming it. A control that really stands in this window is the stronger proof; else a sentence tells what was seen in the picture.
+        if source not in ("steps","readback","visual"):
+            if any(e["ref"]==verdict.get("ref") for e in evidence):source="readback"
+            elif len(source.split())>3:source="visual"
+        elif source=="steps" and any(e["ref"]==verdict.get("ref") for e in evidence):source="readback"
         if verdict.get("complete") is not True:
             if isinstance(observed,str) and observed.strip():req["_assessment_missing"]=observed.strip()[:400]
             return reject("assessment_incomplete")

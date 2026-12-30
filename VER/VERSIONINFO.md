@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.821 Finished tasks are no longer reported as failed
+2026-12-30. From alpha.820. The final check accepts an answer whose source was described in a sentence, when the check said the task is complete and a visible control or the picture supports it. The name of an observed window is renewed after its identity was verified again, so a slow local model no longer loses its proof. After the first skill test of a model Studio opens the results.
+
 ### Alpha.820 Studio online names and spacing
 2026-12-30. From alpha.819. Online models have readable names on every Studio page, and the cost line on Skills has room below it.
 

@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.821 Finished tasks are no longer reported as failed
+2026-12-30. From alpha.820. The final check accepts an answer whose source was described in a sentence, when the check said the task is complete and a visible control or the picture supports it. The name of an observed window is renewed after its identity was verified again, so a slow local model no longer loses its proof. After the first skill test of a model Studio opens the results.
+
 ### Alpha.820 Studio online names and spacing
 2026-12-30. From alpha.819. Online models have readable names on every Studio page, and the cost line on Skills has room below it.
 
