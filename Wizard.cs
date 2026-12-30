@@ -613,7 +613,9 @@ sealed partial class Calibration {
     void StartSpeed(string how,int fresh,bool climbing){
         climb=climbing?new List<Data>():null;climbPlan=null;climbOpen.Clear();
         string workerError="";Data end=null;speed=null;speedPlan=livePhase=liveChange=liveEta=liveStart=liveBest=null;wayNow.Clear();liveRevision=0;
-        var history=Rows(Own,"tries").Where(r=>Yes(r,"ok")).ToList();
+        // Only what this search runs is shown: the chosen engines on the chosen setups, never the best of another setup.
+        var chosen=new HashSet<string>(SelectedArms().Select(x=>Value(x,"arm")));
+        var history=Rows(Own,"tries").Where(r=>Yes(r,"ok") && (climbing || chosen.Count==0 || chosen.Contains(Value(r,"arm")))).ToList();
         liveStart=history.FirstOrDefault(r=>Yes(r,"star"));
         liveBest=history.FirstOrDefault(); // The list comes with the best first (bench.order). No second rule here.
         Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Total=fresh},"models.py","--speed \""+model+"\""+how,delegate(Data r){
@@ -630,7 +632,10 @@ sealed partial class Calibration {
                 if(kind=="speed_plan")liveRevision++;
                 if(kind=="speed_base" || kind=="speed_result")liveRevision++;
             },
-            delegate {armsFor="";starring="";if(end!=null && (Part(end,"before")!=null || Tuned)){speed=end;Turn("speed.results");if(Value(end,"ended")=="stopped")note=L("say.stopped_kept");}else {Turn("speed");note=workerError!=""?workerError:L(end==null?"say.ended_early":"say.stopped_kept");}Refresh();});
+            delegate {armsFor="";starring="";
+                // A search that ran no try is no result: it says why and adds nothing to the results.
+                if(end!=null && !climbing && Value(end,"ended")!="stopped" && Number(end,"tried")==0){Turn("speed");note=workerError!=""?workerError:String.Format(L("run.nothing_tried"),String.Join(" · ",wayNow.Values.Select(w=>WayName(Value(w,"way"))+": "+WayState(w))));Refresh();return;}
+                if(end!=null && (Part(end,"before")!=null || Tuned)){speed=end;Turn("speed.results");if(Value(end,"ended")=="stopped")note=L("say.stopped_kept");}else {Turn("speed");note=workerError!=""?workerError:L(end==null?"say.ended_early":"say.stopped_kept");}Refresh();});
     }
     DateTime etaAt; // The time left runs down between two reports of the search.
     Data livePhase,liveChange,liveEta,liveStart,liveBest;
