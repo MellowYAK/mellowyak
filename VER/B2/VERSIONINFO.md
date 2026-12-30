@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.795 Each model shows its engine and setup
+2026-12-30. From alpha.794. Owner design request: the model list shows under each model the setup in use — an engine sign (a round sign of the engine's own colour with its first letter and name, drawn by Yak), small pictures of the cards and memory it uses, and the place in words (models.py adds best_layout). The winner card of the speed results shows the engine sign too.
+
 ### Alpha.794 A search is compared only with what was chosen
 2026-12-30. From alpha.793. Owner saw Strata running on the P40 alone while 'Before this search' and 'Best found so far' showed llama.cpp split results. The worker took the model's overall star as starting point and the best of every setup as champion. Now a search is compared only with the chosen engines and setups (start point, champion, out-of-the-box); a faster stored setup outside the search stays the model's choice (keep_outside).
 

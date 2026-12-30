@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.795 Each model shows its engine and setup
+2026-12-30. From alpha.794. Owner design request: the model list shows under each model the setup in use — an engine sign (a round sign of the engine's own colour with its first letter and name, drawn by Yak), small pictures of the cards and memory it uses, and the place in words (models.py adds best_layout). The winner card of the speed results shows the engine sign too.
+
 ### Alpha.794 A search is compared only with what was chosen
 2026-12-30. From alpha.793. Owner saw Strata running on the P40 alone while 'Before this search' and 'Best found so far' showed llama.cpp split results. The worker took the model's overall star as starting point and the best of every setup as champion. Now a search is compared only with the chosen engines and setups (start point, champion, out-of-the-box); a faster stored setup outside the search stays the model's choice (keep_outside).
 

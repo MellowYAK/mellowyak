@@ -1502,7 +1502,7 @@ def main():
         measured=engine.tries(row["name"]);row["tried"]=len(measured) # Configurations that were measured on this computer.
         # The configuration that is used (with the star), else the best measured one: its speed of reading and writing and how often it answered right, so that models can be compared at a glance.
         top=next((r for r in measured if r.get("star") and r.get("ok")),None) or next((r for r in measured if r.get("ok")),None)
-        if top:row.update(first_word=top.get("first_word"),estimated=top.get("estimated"),best_reading=round(top.get("reading") or 0),best_writing=round(top.get("writing") or 0),best_right=top.get("right",0),best_of=2,best_quality=top.get("quality",""))
+        if top:row.update(best_layout=top.get("layout"),best_result={k:top.get(k) for k in ("on_cards",) if top.get(k) is not None},first_word=top.get("first_word"),estimated=top.get("estimated"),best_reading=round(top.get("reading") or 0),best_writing=round(top.get("writing") or 0),best_right=top.get("right",0),best_of=2,best_quality=top.get("quality",""))
         row["proof"]=engine.read(engine.PROOFS).get(row["name"]);row["strain"]=(contest.held().get("strain") or {}).get(row["name"])
         row["contest"]=[r for r in (contest.held().get("rows") or {}).values() if r.get("model")==row["name"]]
         done=[r for r in studio.history(row["name"]).values() if r["passed"] or r.get("verdict",r["cause"].split(" ")[0]) not in ("yak","program","practice")]

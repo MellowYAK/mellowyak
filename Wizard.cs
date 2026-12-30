@@ -104,7 +104,8 @@ sealed partial class Calibration {
         foreach(var one in mine.OrderByDescending(m=>local && Value(m,"name")==model)){
             var m=one;string name=Value(m,"name");bool now=local && name==model;
             var text=Sizes.Of(m,L)+" · "+L(Yes(m,"sees")?"say.sees":"say.blind")+" · "+Skilled(m)+(Number(m,"tried")>0?" · "+String.Format(L("say.configs_measured"),Value(m,"tried")):"")+(Number(m,"best_writing")>0?"\n"+String.Format(L("say.best_speed"),Value(m,"best_reading"),Value(m,"best_writing"),FirstWord(m))+(Value(m,"best_quality")!=""?" · "+String.Format(L("say.best_quality"),Value(m,"best_quality")):" · "+String.Format(L("say.best_right"),Value(m,"best_right"),Value(m,"best_of"))):"")+(Value(m,"fit")=="too_big"?" · "+L("say.too_big"):Value(m,"fit")!="card"?" · "+L("say.slow_here"):"");
-            rows.Add(Choice("models",Short(name),text,now?L("say.current"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();}));
+            var used=Part(m,"best_layout");
+            rows.Add(Choice("models",Short(name),text,now?L("say.current"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,used==null?null:SetupStrip(used,Part(m,"best_result"))));
         }
         if(rows.Count>0)Put(Group(rows));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));
         var chosen=Mine(pick);
@@ -874,6 +875,7 @@ sealed partial class Calibration {
                 var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
                 words.Children.Add(T(every?L("setup.winner"):String.Format(L("setup.winner_of"),SetupName(resultKind)),15,"Accent",true));
                 words.Children.Add(T(String.Format(L("setup.step"),Number(winner,"step").ToString("0.0",CultureInfo.CurrentCulture)),24,"Text",true));
+                {var sign=EngineSign(Part(winner,"layout"));sign.HorizontalAlignment=HorizontalAlignment.Left;sign.Margin=new Thickness(0,4,0,6);words.Children.Add(sign);}
                 words.Children.Add(T(Joined(" · ",Special(winner,true,false).Split(new[]{" · "},StringSplitOptions.None).Where(t=>t!=L("setup.older_short")).ToArray()),15,"Text"));
                 words.Children.Add(T(Rates(winner)+(Yes(winner,"older")?" · "+L("setup.older"):""),14,"Soft"));
                 var bare=FirstRun(allTries,winner);
@@ -941,6 +943,29 @@ sealed partial class Calibration {
         bool done=false;var row=Rows(Own,"tries").FirstOrDefault(r=>Value(r,"id")==starring);if(!Yes(row,"ok") || Yes(row,"star") || job!=null)return;
         Ask("models.py","--star \""+model+"\" --name "+starring,true,delegate(Data r){if(Value(r,"event")=="star")done=Yes(r,"done");},delegate {speed=null;note=L(done?"configs.starred":"configs.not_starred");Refresh();});
     }
+    // The engine of a result as a small round sign of its own colour and its name, so a person sees at a glance which engine runs what.
+    static readonly Dictionary<string,string> EngineColours=new Dictionary<string,string>{{"llama","#2F6FE0"},{"base","#2F6FE0"},{"ik","#1F8A9E"},{"strata","#7A3FD1"},{"kobold","#1E9E6A"},{"lmstudio","#D9822B"},{"ollama","#5F6B7A"},{"lemonade","#C9A400"},{"localmaxxer","#B0306A"}};
+    FrameworkElement EngineSign(Data layout){
+        string kind=Value(layout,"engine");if(kind=="")kind="base";string name=Configs.Motor(L,layout);
+        string colour;if(!EngineColours.TryGetValue(kind,out colour))colour="#5F6B7A";var brush=(System.Windows.Media.SolidColorBrush)new System.Windows.Media.BrushConverter().ConvertFromString(colour);
+        var dot=new Border {Width=22,Height=22,CornerRadius=new CornerRadius(11),Background=brush,VerticalAlignment=VerticalAlignment.Center,Child=new TextBlock {Text=name.Length>0?name.Substring(0,1).ToUpperInvariant():"?",Foreground=System.Windows.Media.Brushes.White,FontWeight=FontWeights.Bold,FontSize=12,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+        var row=new StackPanel {Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};row.Children.Add(dot);
+        row.Children.Add(new TextBlock {Text=name,Margin=new Thickness(6,0,0,0),FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center});
+        var tag=new Border {CornerRadius=new CornerRadius(12),BorderBrush=brush,BorderThickness=new Thickness(1),Padding=new Thickness(3,2,10,2),Child=row,VerticalAlignment=VerticalAlignment.Center};
+        AutomationProperties.SetName(tag,String.Format(L("setup.engine_of"),name));return tag;
+    }
+    // What a model runs on: its engine and small pictures of the cards and the computer memory it uses, then the place in words.
+    FrameworkElement SetupStrip(Data layout,Data result){
+        var strip=new WrapPanel {Orientation=Orientation.Horizontal};strip.Children.Add(EngineSign(layout));
+        var cards=Texts(layout,"cards").Where(c=>c!="").ToList();bool memory=cards.Count==0 || Number(layout,"layers")>0 && Number(layout,"layers")<999 || Number(layout,"experts_out")>0;
+        if(!Configs.Whole(Value(layout,"engine")) && Value(layout,"engine")!="ollama"){
+            var art=DeviceArt.Picture(cards.Select(Drawable),memory,cards.Count==0,L);
+            strip.Children.Add(new Viewbox {Height=34,Stretch=System.Windows.Media.Stretch.Uniform,Margin=new Thickness(12,0,0,0),VerticalAlignment=VerticalAlignment.Center,Child=art});
+        }
+        strip.Children.Add(new TextBlock {Text=Configs.Place(L,layout,result,id=>CardName(advice ?? pc,id)),Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,Foreground=(System.Windows.Media.Brush)FindResourceSafe("Soft")});
+        return strip;
+    }
+    static object FindResourceSafe(string key){return Application.Current.TryFindResource(key) ?? System.Windows.Media.Brushes.Gray;}
     string Starred(Data own){
         var all=Rows(own,"tries");var one=all.FirstOrDefault(r=>Yes(r,"star"));if(all.Count==0)return L("configs.none");
         return String.Format(L("configs.count"),all.Count)+(one==null?"":" · ★ "+Rates(one)+", "+Joined(" · ",Where(Part(one,"layout"),one),Configs.Motor(L,Part(one,"layout"))));

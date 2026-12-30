@@ -84,8 +84,9 @@ sealed partial class Calibration {
     static Border Group(IEnumerable<FrameworkElement> rows){
         var all=new StackPanel();foreach(var row in rows){if(all.Children.Count>0){var line=new Border {Height=1};line.SetResourceReference(Border.BackgroundProperty,"Line");all.Children.Add(line);}all.Children.Add(row);}return Frame(Rounded(all));
     }
-    static RadioButton Choice(string group,string head,string text,string badge,bool on,Action chosen,Button action=null){
-        var inside=new DockPanel();if(action!=null){action.Margin=new Thickness(12,0,0,0);DockPanel.SetDock(action,Dock.Right);inside.Children.Add(action);}inside.Children.Add(Named(head,text,badge));
+    static RadioButton Choice(string group,string head,string text,string badge,bool on,Action chosen,Button action=null,FrameworkElement below=null){
+        var inside=new DockPanel();if(action!=null){action.Margin=new Thickness(12,0,0,0);DockPanel.SetDock(action,Dock.Right);inside.Children.Add(action);}
+        var named=Named(head,text,badge);if(below!=null){below.Margin=new Thickness(0,8,0,0);named.Children.Add(below);}inside.Children.Add(named);
         var r=new RadioButton {Style=Look("Choice"),GroupName=group,Content=inside,IsChecked=on,HorizontalContentAlignment=HorizontalAlignment.Stretch};AutomationProperties.SetName(r,head+(String.IsNullOrEmpty(badge)?"":", "+badge));AutomationProperties.SetHelpText(r,text ?? "");r.Checked+=delegate {chosen();};return r;
     }
     static WrapPanel Buttons(params Button[] all){var w=new WrapPanel {Margin=new Thickness(0,0,0,12)};foreach(var b in all.Where(b=>b!=null)){b.Margin=new Thickness(0,0,10,8);w.Children.Add(b);}return w;}
