@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.820 Studio online names and spacing
+2026-12-30. From alpha.819. Online models have readable names on every Studio page, and the cost line on Skills has room below it.
+
 ### Alpha.819 Studio shows the chosen setup at once
 2026-12-30. From alpha.818. After Use fastest settings the results page says at once that they are in use, instead of a few seconds later. The Fastest mark stays on one line.
 

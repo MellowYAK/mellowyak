@@ -58,8 +58,9 @@ sealed partial class Calibration {
     static string Why(string why){return L("layout.why_"+(why==""?"failed":why));}
     // The newest result of each task, and beside it the best whole run, so that a good run is not hidden by later tries.
     readonly HashSet<string> openDetails=new HashSet<string>();
-    // A model of this PC by its readable name; an online one by its short id.
-    static string Nice(string model){return String.IsNullOrEmpty(model)?"":model.Contains("/")?Short(model):Friendly(model);}
+    // A model of this PC by its readable name; an online one by its short id in words.
+    static string Nice(string model){return String.IsNullOrEmpty(model)?"":model.Contains("/")?NetWords(Short(model)):Friendly(model);}
+    static string NetWords(string id){return String.Join(" ",id.Split('-').Where(w=>w!="").Select(w=>Regex.IsMatch(w,@"^a?\d+b$")?w.ToUpperInvariant():Char.ToUpperInvariant(w[0])+w.Substring(1)));}
     static string Friendly(string model){
         string s=Short(model);int dot=s.IndexOf('.',Math.Max(0,s.LastIndexOf('-')));
         var q=Regex.Match(s,@"([.-](ud-)?(i?q\d[\w]*|bf16|f16|f32|mxfp4\w*))$",RegexOptions.IgnoreCase);string quant=q.Success?q.Groups[3].Value.ToUpperInvariant():"";if(q.Success)s=s.Substring(0,q.Index);s=Regex.Replace(s,@"[.-]i1$","",RegexOptions.IgnoreCase);
@@ -1474,7 +1475,7 @@ sealed partial class Calibration {
             Choice("check",L("check.custom"),L("check.custom_help"),"",check=="custom",delegate {choose("custom");})}));
         bool none=check=="custom" && areas.Count==0;
         if(check=="custom"){var row=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,12)};row.Children.Add(B(L("btn.choose_skills"),delegate {Go("skills.choose");}));var count=T(none?L("check.none"):String.Format(L("check.custom_count"),areas.Count),15,none?"Danger":"Text");count.VerticalAlignment=VerticalAlignment.Center;count.Margin=new Thickness(12,0,0,0);row.Children.Add(count);Put(row);}
-        Put(Notice("warn",L("say.give_control"),L("say.give_control_help")));if(!local)Put(T(L("wizard.check_cost"),15,"Soft"));
+        Put(Notice("warn",L("say.give_control"),L("say.give_control_help")));if(!local)Put(T(L("wizard.check_cost"),15,"Soft",false,12));
         var start=B(L("btn.start_test"),StartTest,"Primary");start.IsEnabled=!none;
         Left(B(L("wizard.back"),delegate {Back(local?"speed":"model");}));if(Tested)Right(B(L("btn.last_results"),delegate {Go("skills.results");}));Right(B(L("btn.skip_test"),delegate {Go("improve");}),start);
         Put(Group(new[]{Entry(L("btn.real_aim"),L("aim.what"),"",B(L("aim.start"),StartAiming))}));

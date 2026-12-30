@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.820 Studio online names and spacing
+2026-12-30. From alpha.819. Online models have readable names on every Studio page, and the cost line on Skills has room below it.
+
 ### Alpha.819 Studio shows the chosen setup at once
 2026-12-30. From alpha.818. After Use fastest settings the results page says at once that they are in use, instead of a few seconds later. The Fastest mark stays on one line.
 
