@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.812 Readable model names, compact live details, grouped Advanced
+2026-12-30. From alpha.811. Third design round. Models show a readable name (family, size and quantisation, such as GUI-Owl 1.5 · 8B · Q5_K_M) with the file name in the details, and a model whose word table stays in memory says Fits using the graphics card and computer memory. The details of the live search show one compact table (first run, best before, best of all, last try; with time, setup, reading, writing and first word) instead of four large boxes. Advanced is in clear groups: how Yak tests, while Yak tests, help from the internet (saying it searches GitHub and Hugging Face and sends only the model name), engines and manual settings, and this computer, with Restore recommended settings. The Online tab is called Use online and the search button Download a model.
+
 ### Alpha.811 Model rows separate In use from Fastest known
 2026-12-30. From alpha.810. The model list called the time of the setup in use the fastest known, while the results showed a faster one. Each model row now says In use with the time of the setup in use, and Fastest known only when a faster setup was measured.
 

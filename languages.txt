@@ -2504,7 +2504,6 @@ nav.clicks|Mouse clicks|Мышь
 nav.results|Results|Результаты
 nav.activity|Activity|Журнал
 tab.model|On this PC|На этом компьютере
-tab.online|Online|В интернете
 tab.manual.cpu|Model and CPU|Модель и процессор
 tab.manual.cards|Graphics and memory|Видеокарты и память
 tab.practice.apps|Apps|Программы
@@ -2589,7 +2588,6 @@ btn.edit_compare|Edit comparison|Изменить сравнение
 btn.edit_settings|Edit settings|Изменить настройки
 btn.edit_value|Edit value|Изменить значение
 btn.export|Export settings|Сохранить в файл
-btn.find|Find another model|Найти другую модель
 btn.find_fastest|Find fastest settings|Начать поиск
 btn.find_press|Find best duration|Найти лучшую длительность
 btn.forget|Remove settings|Удалить настройки
@@ -4040,7 +4038,6 @@ budget.rounds|Yak goes through the groups in order, 10 tries at a time. Each res
 budget.start_until|Search until {0}|Искать до {0}
 budget.start_forever|Search until I stop it|Искать, пока я не остановлю
 budget.checks|Check the best again (recommended)|Перепроверять лучший результат (рекомендуется)
-budget.checks_help|Under 20 new tries Yak uses stored results without repeat checks. Three opening checks are reserved for long searches. Checks aim for 5% of search time and do not count as tries.|Если новых попыток меньше 20, Як использует сохранённые результаты без повторных проверок. Три начальные проверки проводятся при долгом поиске. На проверки отводится около 5% времени, они не считаются попытками.
 results.start_point|Starting point|Исходный результат
 results.config_zero|First run, no settings|Первый запуск, без настроек
 results.gain|Best recorded Yak step speed vs. starting point · {0}%|Скорость лучшего записанного шага Яка по сравнению с начальной · {0}%
@@ -4545,7 +4542,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.811|Studio, Model and Speed:\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
+whatsnew.812|Studio, Model and Speed:\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4651,3 +4648,15 @@ speed.start_from|Starting from your fastest setup|Начало с самой б�
 speed.improve_how|Yak changes one setting at a time. Only changes that help are kept.|Як меняет по одной настройке. Остаются только полезные изменения.
 mode.start|Start speed test ({0} tries)|Начать проверку скорости ({0} попыток)
 say.in_use_step|In use {0} per step|Сейчас {0} на шаг
+fit.card_memory|Fits using the graphics card and computer memory|Помещается на видеокарту и в память компьютера
+run.failed_short|Did not work|Не сработало
+adv.group_how|How Yak tests|Как Як проверяет
+adv.group_while|While Yak tests|Во время проверки
+adv.group_web|Help from the internet|Помощь из интернета
+adv.group_engines|Engines and manual settings|Движки и ручные настройки
+adv.restore|Restore recommended settings|Вернуть рекомендуемые настройки
+budget.objective_help|Balanced weighs the whole step; Writing favours long answers; Starting favours the first word.|Баланс учитывает весь шаг; Запись — длинные ответы; Старт — первое слово.
+budget.checks_help|Repeat promising results to check they are reliable.|Повторять многообещающие результаты, чтобы убедиться в их надёжности.
+say.web_tips_help|Yak searches GitHub and Hugging Face for settings people use with this model. Only the model's name is sent.|Як ищет на GitHub и Hugging Face настройки, которые используют с этой моделью. Отправляется только название модели.
+tab.online|Use online|Использовать онлайн
+btn.find|Download a model|Скачать модель
