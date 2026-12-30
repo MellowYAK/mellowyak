@@ -306,7 +306,7 @@ sealed partial class Yak {
     static bool RightToLeft(string text){
         int right=0,left=0;
         foreach(char c in text??""){if(c>='\u0590'&&c<='\u08FF'||c>='\uFB1D'&&c<='\uFEFC')right++;else if(c<'\u0250'&&Char.IsLetter(c))left++;}
-        return right>0&&right>=left;
+        return right+left==0?Tongues.FromRight:right>0&&right>=left;
     }
     static void Rich(TextBlock line,string text){
         line.Inlines.Clear();

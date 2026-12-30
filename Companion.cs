@@ -247,7 +247,7 @@ sealed partial class Yak : Window {
             if(bidi==System.Globalization.UnicodeCategory.ModifierLetter)continue;
             return (c>=0x590 && c<=0x8ff) || (c>=0xfb1d && c<=0xfdff) || (c>=0xfe70 && c<=0xfefc);
         }
-        return false;
+        return Tongues.FromRight;
     }
     static string DisplayMessage(string value){
         if(!RightToLeftText(value))return value;

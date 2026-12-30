@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Controls;
 
 /// <summary>The languages of the interface, the same for Yak and Yak Studio. languages.txt holds English and Russian, languages.he.txt and languages.ar.txt one more language each.
 /// A text that is missing there appears in English, and the build does not let that happen.</summary>
@@ -32,17 +33,28 @@ static class Tongues {
         try{var rows=File.ReadAllLines(preferences);int n;if(rows.Length>2 && Int32.TryParse(rows[2],out n) && n>=0 && n<Codes.Length)Language=n;}catch(IOException){}catch(UnauthorizedAccessException){}
         // The character and the marks on the screen lie at places of the screen, so their windows without a frame are not turned.
         if(FromRight)EventManager.RegisterClassHandler(typeof(Window),FrameworkElement.LoadedEvent,new RoutedEventHandler(delegate(object win,RoutedEventArgs e){if(((Window)win).WindowStyle!=WindowStyle.None)((Window)win).FlowDirection=FlowDirection.RightToLeft;}));
-        var all=Read();foreach(var one in all)labels[one.Key]=one.Value[Language];
+        // What is typed goes its own way: a path, a number or a colour from the left, words of the language from the right.
+        if(FromRight){RoutedEventHandler turn=delegate(object box,RoutedEventArgs e){var field=(TextBox)box;var way=field.Text.Any(Char.IsLetterOrDigit) && !field.Text.Any(c=>c>='\u0590' && c<='\u08FF')?FlowDirection.LeftToRight:FlowDirection.RightToLeft;if(field.FlowDirection!=way)field.FlowDirection=way;};
+            EventManager.RegisterClassHandler(typeof(TextBox),FrameworkElement.LoadedEvent,turn);EventManager.RegisterClassHandler(typeof(TextBox),TextBox.TextChangedEvent,new TextChangedEventHandler((box,e)=>turn(box,e)));}
+        var all=Read();foreach(var one in all)labels[one.Key]=FromRight && one.Value[Language].Contains("{")?Whole(one.Value[Language]):FromRight?Next.Replace(one.Value[Language],"\u200F"):one.Value[Language];
         return all;
     }
     // Latin words inside a Hebrew or Arabic line keep their own order by themselves. Only a sign at the edge of such words, as the bracket in "Qwen3 (8B)", would jump to the other side.
-    static readonly Regex Edge=new Regex(@"(?<=[A-Za-z][^\u0590-\u08FF\n]*)([)\]+%])(?![A-Za-z0-9])"),Start=new Regex(@"(?<![^\s\u0590-\u08FF(\[])([+\-~$])(?=\d)|(?<![^\s])([(\[])(?=[A-Za-z][^\u0590-\u08FF\n]*[)\]])");
+    static readonly Regex Edge=new Regex(@"(?<=[(\[][^()\[\]\u0590-\u08FF\n]*)([)\]])(?![A-Za-z0-9])|(?<=[A-Za-z][^\u0590-\u08FF\n]*)([+%])(?![A-Za-z0-9])"),Start=new Regex(@"(?<![^\s(\[])([+\-~$])(?=\d)|(?<![^\s])([(\[])(?=[A-Za-z][^\u0590-\u08FF\n]*[)\]])");
+    // A number and its sign or its Latin unit are one piece: 31% and 35.0 GB, not %31 and GB 35.0.
+    static readonly Regex Amount=new Regex(@"(?<![\u200E\w.,\-+~{])[\-+~]?(?:\d[\d.,]*|\{\d+(?::[^}]*)?\})(?:%|\s?(?:[KMGT]i?B|[kMG]?Hz|px|MB/s|x)\b)");
+    // 11 / 19 is read from the left also there, and a number that begins the next part of a line ("Qwen3 · 30 December") belongs to the words after it, not to the name before it.
+    static readonly Regex Share=new Regex(@"(?<![\w./:])\d+ ?/ ?\d+(?![\w./:])"),Next=new Regex(@"(?<=[·:,;.–—] )(?=\d[\d.,:]*(?: \d[\d.,:]*)* [\u0590-\u08FF])");
+    static string Whole(string text){return Amount.Replace(text,"\u200E$0\u200E");}
     /// <summary>The same text with invisible marks where a line from the right would tear a foreign word apart.</summary>
     public static string Tidy(string text){
         if(!FromRight || String.IsNullOrEmpty(text) || !text.Any(c=>c<'\u0250' && Char.IsLetterOrDigit(c)))return text;
         // A path or an address stays one piece.
         text=Regex.Replace(text,@"(?i)(?:https?://|[a-z]:\\|www\.)[^\s\u0590-\u08FF]*",m=>"\u200E"+m.Value+"\u200E");
-        return Start.Replace(Edge.Replace(text,"$1\u200E"),"\u200E$0");
+        text=Next.Replace(Share.Replace(Whole(text),"\u200E$0\u200E"),"\u200F");
+        text=Start.Replace(Edge.Replace(text,"$0\u200E"),"\u200E$0");
+        // A sentence of another language keeps its full stop at its own end.
+        return Regex.Replace(text,@"(?m)^[^\u0590-\u08FF\r\n]*[A-Za-z][^\u0590-\u08FF\r\n]*$","\u200E$0\u200E");
     }
 }
 /// <summary>Windows' own question box, turned for languages that are written from the right.</summary>

@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.833 Right-to-left lines read correctly
+2026-12-30. From alpha.832. Numbers keep their sign and unit on the right side (31%, 35.0 GB, 11 / 19), brackets close where they opened, a date after a model name stays together, English sentences keep their full stop, check marks are not mirrored, and typed paths, numbers and colour codes run from the left. The character has a Hebrew and an Arabic name.
+
 ### Alpha.832 Hebrew and Arabic, written from right to left
 2026-12-30. From alpha.831. Two complete language files, languages.he.txt and languages.ar.txt, beside languages.txt; the build refuses a missing text or a wrong placeholder. Tongues.cs loads the chosen language for Yak and Studio, turns whole windows and question boxes for languages from the right, and keeps foreign words in one piece. Choosing a language in the settings starts Yak again after a question. Python workers, the skills test and the speech installer read the same files. The voice itself still speaks English, Russian and Hebrew only. Fixed as well: the skills test and the improvement wrote into the hidden field of a folded conversation and recorded tasks of 0 seconds; now the conversation is really opened, and two unreachable tasks in a row end the test with a plain message.
 

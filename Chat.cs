@@ -434,12 +434,12 @@ sealed partial class Yak {
         Action<HistoryConversation> show=delegate(HistoryConversation selected){
             previewPanel.Children.Clear();
             if(selected==null)return;
-            previewPanel.Children.Add(new TextBlock {Text=selected.title,FontSize=18,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,4,4,12)});
+            previewPanel.Children.Add(new TextBlock {Text=Tongues.Tidy(selected.title),FontSize=18,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,4,4,12)});
             foreach(var entry in selected.entries ?? new HistoryEntry[0]){
                 bool user=entry.role=="user";
                 var message=new StackPanel {Margin=new Thickness(10)};
                 message.Children.Add(new TextBlock {Text=L(user?"history.you":"history.yak"),FontWeight=FontWeights.Bold,Foreground=Ink("Accent"),Margin=new Thickness(0,0,0,5)});
-                message.Children.Add(new TextBlock {Text=entry.text,TextWrapping=TextWrapping.Wrap,Foreground=Ink("Text")});
+                message.Children.Add(new TextBlock {Text=Tongues.Tidy(entry.text),TextWrapping=TextWrapping.Wrap,Foreground=Ink("Text")});
                 previewPanel.Children.Add(new Border {Child=message,Background=Ink(user?"Chosen":"Side"),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,9)});
             }
             previewScroll.ScrollToTop();
@@ -476,7 +476,7 @@ sealed partial class Yak {
                 if(rows==null || rows.Length==0){previewPanel.Children.Add(new TextBlock {Text=L("history.empty"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12)});return;}
                 foreach(var row in rows){
                     var card=new StackPanel {Margin=new Thickness(10)};
-                    card.Children.Add(new TextBlock {Text=row.title,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=42,Foreground=Ink("Text")});
+                    card.Children.Add(new TextBlock {Text=Tongues.Tidy(row.title),FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=42,Foreground=Ink("Text")});
                     card.Children.Add(new TextBlock {Text=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(row.stamp).ToLocalTime().ToString("g"),FontSize=11,Foreground=Ink("Soft"),Margin=new Thickness(0,5,0,3)});
                     if(!String.IsNullOrEmpty(row.tags))card.Children.Add(new TextBlock {Text=row.tags,TextWrapping=TextWrapping.Wrap,FontSize=11,Foreground=Ink("Accent"),Margin=new Thickness(0,0,0,3)});
                     card.Children.Add(new TextBlock {Text=row.preview,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=36,Foreground=Ink("Soft")});
@@ -586,7 +586,7 @@ sealed partial class Yak {
                 if(row.kind=="taught" && row.status=="active")badges.Children.Add(MemoryBadge(L("memory.status.open"),"warn","warnText"));
                 else if(row.status=="learned")badges.Children.Add(MemoryBadge(L("memory.status.learned"),"info","infoText"));
                 else if(row.status!="active")badges.Children.Add(MemoryBadge(L("memory.status."+row.status),row.status=="failed"?"bad":"warn",row.status=="failed"?"Danger":"warnText"));
-                var heading=new TextBlock {Text=row.kind=="map"?programName(row.title):row.title,FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,3)};
+                var heading=new TextBlock {Text=row.kind=="map"?programName(row.title):Tongues.Tidy(row.title),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,3)};
                 Direction(heading,heading.Text);panel.Children.Add(heading);
                 if(row.view!=row.title){
                     var text=new TextBlock {Text=row.view,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=56,FontSize=14,Foreground=Ink("Text"),Margin=new Thickness(0,0,0,4)};
