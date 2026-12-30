@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.830|Studio, Model and Speed:\n• The guide asks what Yak should do for you. Results from real tests count more than size.\n• See what a model suits: Windows, websites, text or pictures.\n• You can save your result as a file to share. Nothing is sent.\n• Help me choose: Yak looks at your PC and suggests a model, with plain words and a download button.\n• Models download from Hugging Face, Ollama or ModelScope, and each model family has its own sign.\n• The speed page asks who chooses the setup: Yak or you.\n• Skills results show what a model is good at and what it cannot do yet.\n• Downloads from Hugging Face finish correctly.\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Помощник спрашивает, что Як должен делать. Настоящие проверки важнее размера.\n• Видно, для чего подходит модель: Windows, сайты, тексты или картинки.\n• Результат можно сохранить в файл и поделиться. Ничего не отправляется.\n• Помощь с выбором: Як смотрит на компьютер и предлагает модель простыми словами, с кнопкой загрузки.\n• Модели скачиваются с Hugging Face, из Ollama или ModelScope, у каждого семейства свой знак.\n• На странице скорости можно выбрать, кто решает: Як или вы.\n• В результатах навыков видно, что модель умеет, а что пока нет.\n• Загрузки с Hugging Face завершаются правильно.\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
+whatsnew.831|Studio, Model and Speed:\n• The guide asks what Yak should do for you. Results from real tests count more than size.\n• See what a model suits: Windows, websites, text or pictures.\n• You can save your result as a file to share. Nothing is sent.\n• Help me choose: Yak looks at your PC and suggests a model, with plain words and a download button.\n• Models download from Hugging Face, Ollama or ModelScope, and each model family has its own sign.\n• The speed page asks who chooses the setup: Yak or you.\n• Skills results show what a model is good at and what it cannot do yet.\n• Downloads from Hugging Face finish correctly.\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Помощник спрашивает, что Як должен делать. Настоящие проверки важнее размера.\n• Видно, для чего подходит модель: Windows, сайты, тексты или картинки.\n• Результат можно сохранить в файл и поделиться. Ничего не отправляется.\n• Помощь с выбором: Як смотрит на компьютер и предлагает модель простыми словами, с кнопкой загрузки.\n• Модели скачиваются с Hugging Face, из Ollama или ModelScope, у каждого семейства свой знак.\n• На странице скорости можно выбрать, кто решает: Як или вы.\n• В результатах навыков видно, что модель умеет, а что пока нет.\n• Загрузки с Hugging Face завершаются правильно.\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4858,3 +4858,50 @@ suits.good_for_none|Stay nearby, let Yak improve, or choose another model.|Ос�
 unit.ms|{0} ms|{0} мс
 clicks.pressed|{0} · held {1} ms · rest {2} ms|{0} · удержание {1} мс · пауза {2} мс
 aim.next|Checking the next program…|Проверяю следующую программу…
+say.reading_result|Reading the result…|Читаю результат…
+say.change_none|No change was tried yet|Ни одно изменение ещё не проверено
+say.change_none_help|The improvement ended before Yak could compare anything. Your settings are as they were.|Улучшение закончилось раньше, чем Як успел что-то сравнить. Настройки остались прежними.
+act.ball|Ball in the game|Мяч в игре
+act.command|Command|Команда
+act.disk_folder|Practice folder|Учебная папка
+act.disk_move|File moved|Файл перемещён
+act.disk_write|File written|Файл записан
+act.game_goal|Goal in the game|Цель в игре
+act.game_hit|Hit in the game|Попадание в игре
+act.game_move|Move in the game|Ход в игре
+act.layer_chosen|Layer chosen|Выбран слой
+act.layer_moved|Layer moved|Слой сдвинут
+act.layer_opacity|Layer opacity|Прозрачность слоя
+act.layer_order|Order of layers|Порядок слоёв
+act.layer_shown|Layer shown or hidden|Слой показан или скрыт
+act.maze_goal|Way out of the maze|Выход из лабиринта
+act.maze_step|Step in the maze|Шаг в лабиринте
+act.maze_turn|Turn in the maze|Поворот в лабиринте
+act.paint_color|Colour chosen|Выбран цвет
+act.paint_settings|Drawing settings|Настройки рисования
+act.paint_shape|Shape drawn|Нарисована фигура
+act.paint_size|Brush size|Размер кисти
+act.paint_tool|Drawing tool|Инструмент рисования
+act.preferences|Preferences|Настройки
+act.reflex_early|Pressed too early|Нажато слишком рано
+act.reflex_late|Pressed too late|Нажато слишком поздно
+act.reflex_ms|Reaction time in ms|Время реакции в мс
+act.shortcut|Keyboard shortcut|Сочетание клавиш
+act.studio|Practice studio|Учебная студия
+act.surprise|Unexpected window|Неожиданное окно
+act.vision_codes|Codes on the picture|Коды на картинке
+act.vision_gauge|Value on the gauge|Показание прибора
+act.vision_green|Green shapes|Зелёные фигуры
+act.vision_press|Press on the picture|Нажатие на картинке
+act.vision_switches|Switches on the picture|Переключатели на картинке
+act.window_place|Window moved|Окно перемещено
+act.window_size|Window size|Размер окна
+act.web|Practice web page|Учебная веб-страница
+act.other|Other event|Другое событие
+part.menu|menu {0}|меню {0}
+part.button|button {0}|кнопка {0}
+part.row|row {0}|строка {0}
+part.tab|tab {0}|вкладка {0}
+part.field|field|поле
+part.drawing|drawing area|область рисования
+part.empty|empty place|пустое место

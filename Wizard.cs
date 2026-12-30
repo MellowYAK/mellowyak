@@ -82,7 +82,8 @@ sealed partial class Calibration {
     }
     void ReadMap(Data row){if(Value(row,"event")=="map"){map=row;if(model==""){model=Value(row,"model");local=model!="" && !model.Contains("/");}}}
     void ReadProfiles(Data row){if(Value(row,"event")=="profiles")stored=Part(row,"profiles") ?? new Data();}
-    void Refresh(){Ask("models.py","--list",false,ReadModels,delegate {loaded=true;});}
+    bool rereading; // A check has ended and its result is being read. Until then nobody may be told that it was not tested.
+    void Refresh(){rereading=true;Ask("models.py","--list",false,ReadModels,delegate {loaded=true;rereading=false;});}
     void RefreshMap(){Ask("studio.py","--map",false,ReadMap,delegate {});Ask("studio.py","--profiles",false,ReadProfiles,delegate {});}
     void Use(string name,bool here,string next){
         if(!Named(name)){Say(L("studio2.models_wrong"));return;}
@@ -301,11 +302,12 @@ sealed partial class Calibration {
     List<string> Fuels(){var all=new List<string>{"base","ollama"};all.AddRange(motors.Where(m=>Yes(m,"installed")).Select(m=>Value(m,"name")));return all;}
     void ComparePage(){
         Top(L("page.compare"),L("page.compare_help"));if(!loaded){Put(T(L("wizard.looking")));return;}
-        if(rivals==null)rivals=new HashSet<string>(mine.Where(m=>Value(m,"fit")!="too_big").Select(m=>Value(m,"name")));if(fuels==null)fuels=new HashSet<string>(Fuels());
+        if(rivals==null){ // A full comparison of everything takes many hours. It begins with the model in use and the next one that was measured here.
+            rivals=new HashSet<string>(mine.Where(m=>Value(m,"fit")!="too_big").OrderByDescending(m=>Value(m,"name")==model).ThenByDescending(m=>Rows(m,"tries").Any(r=>Yes(r,"ok"))).Take(2).Select(m=>Value(m,"name")));}if(fuels==null)fuels=new HashSet<string>(Fuels().Where(f=>mine.Any(m=>rivals.Contains(Value(m,"name")) && (EngineOf(m)==""?"base":EngineOf(m))==f)));if(fuels.Count==0)fuels=new HashSet<string>(Fuels());
         Action<string,IEnumerable<string>,HashSet<string>,Func<string,string>> choose=delegate(string head,IEnumerable<string> names,HashSet<string> chosen,Func<string,string> says){
             Put(Under(head));var grid=new Fields {Down=2,Margin=new Thickness(0,0,0,12)};foreach(var one in names){string name=one;grid.Children.Add(Mark(says(name),chosen.Contains(name),delegate(bool on){if(on)chosen.Add(name);else chosen.Remove(name);}));}Put(grid);
         };
-        choose(L("contest.models"),mine.Select(m=>Value(m,"name")),rivals,Short);choose(L("contest.engines"),Fuels(),fuels,Motor);
+        choose(L("contest.models"),mine.Select(m=>Value(m,"name")),rivals,Nice);choose(L("contest.engines"),Fuels(),fuels,Motor);
         var more=Edit(others,false,L("hint.ids"));more.TextChanged+=delegate {others=more.Text;};var fields=new Fields {Margin=new Thickness(0,0,0,16)};
         fields.Children.Add(Labelled(L("say.questions"),Pick(new[]{8,20,40,80}.Select(n=>new KeyValuePair<string,string>(n.ToString(),n.ToString())),asked.ToString(),delegate(string v){asked=Int32.Parse(v);})));fields.Children.Add(Labelled(L("say.other_ids"),more));Put(fields);
         Put(Notice("info",L("say.scoring"),L("contest.points")+" "+L("say.other_ids_help")));
@@ -1451,12 +1453,12 @@ sealed partial class Calibration {
     void Places(){Run(new Job {Kind="places",Title=L("run.hardware")},"models.py","--places \""+model+"\"",delegate(Data r){if(Value(r,"event")=="places_end")divided=r;},delegate {shownCheck="places";Go("diagnostics.results");if(Value(divided,"ended")=="engine")note=Why("engine");});}
     void DiagnosticResults(){
         Top(L("page.diag_results"),With());if(!loaded){Put(T(L("wizard.looking")));return;}
-        var p=Part(Own,"proof");if(p!=null){bool fine=Rows(p,"rows").All(r=>Value(r,"state")!="no");Put(Notice(fine?"good":"bad",L(fine?"say.match":"say.no_match"),ProofText(p)));}
+        string untested=L(rereading?"say.reading_result":"say.not_tested");var p=Part(Own,"proof");if(p!=null){bool fine=Rows(p,"rows").All(r=>Value(r,"state")!="no");Put(Notice(fine?"good":"bad",L(fine?"say.match":"say.no_match"),ProofText(p)));}
         var lines=new List<Line>();Action<string,string,string,string> row=delegate(string key,string head,string result,string more){lines.Add(new Line {Cells=new[]{head,result,more},Tag=key});};
-        row("prove",L("diag.prove"),p==null?L("say.not_tested"):L(Rows(p,"rows").All(r=>Value(r,"state")!="no")?"say.match":"say.no_match"),Value(p,"time"));
-        var s=Part(Own,"strain");row("strain",L("diag.strain"),s==null?L("say.not_tested"):String.Format(L("say.tokens"),Count(Number(s,"good"))),s==null?"":L("strain.ended_"+Value(s,"ended"))+" "+Value(s,"time"));
-        var e=Part(Own,"sight");row("see",L("diag.see"),e==null?L(Yes(Own,"sees")?"say.not_tested":"say.blind"):Value(e,"score")+" / 100",e==null?"":L("see."+Letters(e))+" "+Value(e,"time"));
-        if(Value(divided,"model")!=model)row("places",L("diag.places"),L("say.not_tested"),"");
+        row("prove",L("diag.prove"),p==null?untested:L(Rows(p,"rows").All(r=>Value(r,"state")!="no")?"say.match":"say.no_match"),Value(p,"time"));
+        var s=Part(Own,"strain");row("strain",L("diag.strain"),s==null?untested:String.Format(L("say.tokens"),Count(Number(s,"good"))),s==null?"":L("strain.ended_"+Value(s,"ended"))+" "+Value(s,"time"));
+        var e=Part(Own,"sight");row("see",L("diag.see"),e==null?Yes(Own,"sees")?untested:L("say.blind"):Value(e,"score")+" / 100",e==null?"":L("see."+Letters(e))+" "+Value(e,"time"));
+        if(Value(divided,"model")!=model)row("places",L("diag.places"),untested,"");
         else foreach(var r in Rows(divided,"rows").OrderBy(r=>Yes(r,"ok")?Number(r,"step"):9999))row("places",Where(Part(r,"layout"),r),Yes(r,"ok")?Rates(r):Why(Value(r,"why")),Yes(r,"ok")?L("say.passed"):"");
         foreach(var far in Rows(Own,"shared")){var pcs=Part(far,"computer");row("others",L("diag.others")+": "+Machine(pcs),Rates(Part(far,"result")),Against(Number(Part(far,"result"),"step"),Machine(pcs)));}
         var view=Sheet(new[]{L("col.check"),L("col.result"),L("col.details")},new[]{2.2,1.3,2.7},lines,delegate(Line l){shownCheck=(string)l.Tag;},delegate(Line l){shownCheck=(string)l.Tag;Go("diagnostics.details");});view.SelectedIndex=Math.Max(0,lines.FindIndex(l=>(string)l.Tag==shownCheck));Put(Boxed(view));
@@ -1566,10 +1568,11 @@ sealed partial class Calibration {
     void ChangePage(){
         var end=LastTuning();Top(L("page.change"),Nice(model)+(Value(end,"time")==""?"":" · "+Value(end,"time")));if(end==null){Put(T(L("say.no_results")));Left(B(L("wizard.back"),delegate {Back("improve");}));return;}
         bool saved=Yes(end,"saved");var cut=Value(end,"ended")=="done" || Value(end,"ended")==""?"":" "+L("ended."+Value(end,"ended"));
-        Put(Notice(saved?"good":"warn",L(saved?"say.change_saved":"say.change_kept"),(saved?SettingsText(Raw(end,"settings")):L(Yes(end,"confirmed")?"say.second_no":"say.nothing_helped"))+cut));
+        var tried=Rows(end,"tried");bool compared=saved || tried.Count>0; // An early stop compared nothing, so nothing may be said about what helps.
+        if(!compared)Put(Notice("info",L("say.change_none"),L("say.change_none_help")+cut));else Put(Notice(saved?"good":"warn",L(saved?"say.change_saved":"say.change_kept"),(saved?SettingsText(Raw(end,"settings")):L(Yes(end,"confirmed")?"say.second_no":"say.nothing_helped"))+cut));
         var a=Part(end,"before");var b=Part(end,"after");Func<Data,string> tasks=delegate(Data d){return Value(d,"passed")+" / "+Value(d,"tasks");};
-        Put(Boxed(Sheet(new[]{L("say.same_tasks"),L("strain.before"),L("strain.after")},new[]{1.6,1,1},new[]{new[]{L("say.done_tasks"),tasks(a),tasks(b)},new[]{L("col.time_task"),Seconds(Number(a,"seconds")),Seconds(Number(b,"seconds"))},new[]{L("models.tokens"),Count(Number(a,"tokens")),Count(Number(b,"tokens"))}}.Select(c=>new Line {Cells=c}))));
-        var tried=Rows(end,"tried");if(tried.Count>0){Put(Under(L("say.changes")));Put(Boxed(Sheet(new[]{L("col.change"),L("models.result"),L("col.result")},new[]{2.0,1,1.4},tried.Select(r=>new Line {Cells=new[]{SettingName(Value(r,"setting"))+": "+SettingValue(Value(r,"setting"),Value(r,"value")),tasks(r),L("better."+(Value(r,"better")==""?"no":Value(r,"better")))}}))));}
+        if(compared)Put(Boxed(Sheet(new[]{L("say.same_tasks"),L("strain.before"),L("strain.after")},new[]{1.6,1,1},new[]{new[]{L("say.done_tasks"),tasks(a),tasks(b)},new[]{L("col.time_task"),Seconds(Number(a,"seconds")),Seconds(Number(b,"seconds"))},new[]{L("models.tokens"),Count(Number(a,"tokens")),Count(Number(b,"tokens"))}}.Select(c=>new Line {Cells=c}))));
+        if(tried.Count>0){Put(Under(L("say.changes")));Put(Boxed(Sheet(new[]{L("col.change"),L("models.result"),L("col.result")},new[]{2.0,1,1.4},tried.Select(r=>new Line {Cells=new[]{SettingName(Value(r,"setting"))+": "+SettingValue(Value(r,"setting"),Value(r,"value")),tasks(r),L("better."+(Value(r,"better")==""?"no":Value(r,"better")))}}))));}
         Put(Buttons(B(L("btn.activity"),delegate {Go("activity");}),B(L("btn.profile"),delegate {Go("profile");})));Left(B(L("btn.try_again"),delegate {Go("improve");}));Right(B(L("btn.to_summary"),delegate {Go("summary");},"Primary"));
     }
     static readonly Dictionary<string,string[]> Options=new Dictionary<string,string[]>{{"picture",new[]{"tiny","small","normal","large"}},{"quality",new[]{"low","normal","high"}},{"detail",new[]{"short","normal","long"}},{"style",new[]{"plain","controls","check","brief"}},{"effort",new[]{"none","low","medium","high"}},{"places",new[]{"pixels","grid"}},{"speed",new[]{"60","100","140","180","250"}},{"settle",new[]{"0","60","120","250"}},{"hold",new[]{"30","50","80","120"}},{"gap",new[]{"30","50","90","140"}},{"menu",new[]{"1000","1500","3000","5000"}},{"effect",new[]{"500","700","1500","3000"}}};

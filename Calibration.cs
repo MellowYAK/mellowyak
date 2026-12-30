@@ -326,13 +326,13 @@ sealed partial class Calibration {
     }
     static string PartName(DependencyObject part){
         for(var at=part;at!=null;at=at is Visual?VisualTreeHelper.GetParent(at):LogicalTreeHelper.GetParent(at)){
-            var item=at as MenuItem;if(item!=null)return "menu "+item.Header;
-            var button=at as ButtonBase;if(button!=null)return "button "+(button.Content is string?button.Content:System.Windows.Automation.AutomationProperties.GetName(button));
-            var row=at as ListBoxItem;if(row!=null)return "row "+row.Content;
-            var tab=at as TabItem;if(tab!=null)return "tab "+tab.Header;
-            if(at is TextBox)return "field";if(at is Canvas)return "drawing area";
+            var item=at as MenuItem;if(item!=null)return String.Format(L("part.menu"),item.Header);
+            var button=at as ButtonBase;if(button!=null)return String.Format(L("part.button"),button.Content is string?button.Content:System.Windows.Automation.AutomationProperties.GetName(button));
+            var row=at as ListBoxItem;if(row!=null)return String.Format(L("part.row"),row.Content);
+            var tab=at as TabItem;if(tab!=null)return String.Format(L("part.tab"),tab.Header);
+            if(at is TextBox)return L("part.field");if(at is Canvas)return L("part.drawing");
         }
-        return "empty place";
+        return L("part.empty");
     }
     PracticePage web;readonly Dictionary<string,System.Windows.Forms.Form> places=new Dictionary<string,System.Windows.Forms.Form>();
     // Each program runs on a thread of its own, as programs do. A question in it does not stop the calibration.

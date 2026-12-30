@@ -110,7 +110,7 @@ sealed class PressFilter : Forms.IMessageFilter {
     public bool PreFilterMessage(ref Forms.Message m){
         if((m.Msg==0x200 || m.Msg==0xA0) && m.LParam.ToInt32()!=place){place=m.LParam.ToInt32();moved=clock.ElapsedMilliseconds;}
         if(m.Msg==0x201 || m.Msg==0x204 || m.Msg==0x203)down=clock.ElapsedMilliseconds;
-        if(m.Msg==0x202 || m.Msg==0x205){var c=Forms.Control.FromHandle(m.HWnd);note("press",String.Format(text("clicks.pressed"),c==null?"":c.GetType().Name+" "+(c is Forms.TextBox?"":c.Text),clock.ElapsedMilliseconds-down,Math.Max(0,down-moved)));}
+        if(m.Msg==0x202 || m.Msg==0x205){var c=Forms.Control.FromHandle(m.HWnd);note("press",String.Format(text("clicks.pressed"),c==null?text("part.empty"):c is Forms.TextBox?text("part.field"):c.Text!=""?c.Text:text("part.drawing"),clock.ElapsedMilliseconds-down,Math.Max(0,down-moved)));}
         return false;
     }
 }

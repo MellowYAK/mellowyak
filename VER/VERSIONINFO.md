@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.831 Honest endings and a translated activity log
+2026-12-30. From alpha.830. Found by using every page as a person: a finished check said Not tested yet until its result was read, now it says that the result is being read. An improvement that was stopped before anything was compared no longer claims that no change helped. Comparing models starts with two models and their engines instead of everything. Names of events and of pressed parts in Activity come from languages.txt. On screen in 830: active settings match, screen reading 90 of 100, improvement started and stopped.
+
 ### Alpha.830 No text outside the language keys
 2026-12-30. From alpha.829. Units such as GB and ms, and the line about how long a click was held, stood in the source; they now come from languages.txt with their number. The build refuses a unit written beside a number in the source from now on. The button detection check has plain titles and says when it goes on to the next program. It was run on screen in 829: 55 of 70 controls found, 12 of 15 missing names noticed.
 
