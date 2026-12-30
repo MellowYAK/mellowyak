@@ -94,7 +94,7 @@ sealed partial class Calibration {
         var others=new List<FrameworkElement>();
         foreach(var one in all.Where(m=>best==null || Value(m,"repo")!=Value(best,"repo"))){
             bool big=Value(one,"fit")=="too_big";
-            others.Add(Marked(Value(one,"name"),Entry(Called(one),Joined(" · ",String.Format(L("size.short"),Gb(Number(one,"gb"))),FitWords(one),Yes(one,"moe")?L("guide.moe_tag"):""),Value(one,"have")!=""?L("guide.have"):"",big?null:OfferButton(one,"Plain"))));
+            others.Add(Marked(Value(one,"name"),Entry(Called(one),Joined(" · ",Value(one,"have")=="" && !big?"":String.Format(L("size.short"),Gb(Number(one,"gb"))),FitWords(one),Yes(one,"moe")?L("guide.moe_tag"):""),Value(one,"have")!=""?L("guide.have"):"",big?null:OfferButton(one,"Plain"))));
         }
         var list=new StackPanel {Margin=new Thickness(0,10,0,0)};if(others.Count>0)list.Children.Add(Group(others));
         list.Children.Add(T(String.Format(L(Value(offers,"source")=="online"?"guide.list_online":"guide.list_bundled"),Value(offers,"updated")),13,"Soft"));

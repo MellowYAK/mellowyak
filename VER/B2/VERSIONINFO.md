@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.827 Engines rated by measuring
+2026-12-30. From alpha.826. When a person chooses engines, each one says how it did with this model on this PC: the fastest, how much slower, or not measured yet. Verified on screen in 826: starting and stopping an Ollama download from the guide, both ways to choose a setup.
+
 ### Alpha.826 Clear next step after few skill tests
 2026-12-30. From alpha.825. With too few skill tasks the primary button is Test more skills, not improving; sharing stands at the end of the results and the strengths tiles appear from three skills on. The guide's list is read while the Model page is open, so the guide opens at once. A download says its name, size and percent from the first second. Verified on screen in 825: suggestion by real results (Qwen4, pictures and games, 5 of 6), saving the share file, choosing ModelScope, starting and stopping its download.
 

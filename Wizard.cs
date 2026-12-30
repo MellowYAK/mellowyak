@@ -406,6 +406,10 @@ sealed partial class Calibration {
             AutomationProperties.SetName(choice,title);{var words=choice.Content as FrameworkElement;choice.Content=null;choice.Content=WithSign(Value(row,"engine"),words);}Put(choice);
             Put(new Expander {Header=L("eng.build_details"),Content=T(id,14,"Soft",false,4)});
             Put(T(L("eng.note_"+Value(row,"engine")),14,"Soft",false,6));
+            // How this engine did with this model here, against the quickest engine: a rating from measuring, not from opinion.
+            {string kind=Value(row,"engine");Func<Data,bool> timed=r=>Yes(r,"ok") && Number(r,"step")>0;Func<string,bool> same=e=>e==kind || (e=="" || e=="base") && (kind=="" || kind=="base");
+             var its=Rows(Own,"tries").Where(r=>timed(r) && same(Value(Part(r,"layout"),"engine"))).Select(r=>Number(r,"step")).ToList();var any=Rows(Own,"tries").Where(timed).Select(r=>Number(r,"step")).ToList();
+             Put(T(its.Count==0?L("engine.rate_none"):its.Min()<=any.Min()*1.01?String.Format(L("engine.rate_best"),its.Min().ToString("0.0",CultureInfo.CurrentCulture)):String.Format(L("engine.rate_slower"),its.Min().ToString("0.0",CultureInfo.CurrentCulture),Math.Round((its.Min()/any.Min()-1)*100)),14,its.Count>0 && its.Min()<=any.Min()*1.01?"goodText":"Soft",its.Count>0,8));}
             foreach(var failed in group.Where(x=>Value(x,"error")!=""))Put(T(L("arm."+Value(failed,"state"))+" · "+String.Format(L("eng.failure"),Value(failed,"error")),14));
         }
         Put(Buttons(B(L("arm.install"),delegate {Go("engines");},"Plain")));

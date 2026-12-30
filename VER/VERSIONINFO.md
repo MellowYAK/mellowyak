@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.827 Engines rated by measuring
+2026-12-30. From alpha.826. When a person chooses engines, each one says how it did with this model on this PC: the fastest, how much slower, or not measured yet. Verified on screen in 826: starting and stopping an Ollama download from the guide, both ways to choose a setup.
+
 ### Alpha.826 Clear next step after few skill tests
 2026-12-30. From alpha.825. With too few skill tasks the primary button is Test more skills, not improving; sharing stands at the end of the results and the strengths tiles appear from three skills on. The guide's list is read while the Model page is open, so the guide opens at once. A download says its name, size and percent from the first second. Verified on screen in 825: suggestion by real results (Qwen4, pictures and games, 5 of 6), saving the share file, choosing ModelScope, starting and stopping its download.
 
