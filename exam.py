@@ -81,12 +81,19 @@ class Yak:
     def idle(self):
         # Stop can be pressed only while Yak works. Writing and talking are offered the whole time.
         if self.look() is None:return False
-        button=self.button("ui.stop");return not (button and button.is_enabled())
+        return self.stopper() is None
+    def stopper(self):
+        """Stop, while Yak works. It stands in the open chat or in the small bubble, which is a window of its own without a title."""
+        for handle in windows(lambda t:True,"heyyak.exe"):
+            try:
+                for item in element(handle).descendants(control_type="Button"):
+                    if item.window_text() in TEXT["ui.stop"]+TEXT["card.stop"] and item.rectangle().width()>0 and item.is_enabled():return item
+            except Exception:continue # The bubble can close while it is read.
     def empty(self):
         field=self.field();return field is not None and not field.iface_value.CurrentValue.strip()
     def stop(self):
-        button=self.button("ui.stop")
-        if button and button.is_enabled():button.iface_invoke.Invoke()
+        button=self.stopper()
+        if button:button.iface_invoke.Invoke()
         end=time.time()+15
         while time.time()<end and not self.idle():time.sleep(.3)
     def send(self,text,new,limit,leave=()):

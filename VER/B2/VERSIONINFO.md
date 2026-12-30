@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.834 The skills test waits until Yak has finished
+2026-12-30. From alpha.833. While Yak works, Stop stands in his small bubble and not in the chat. The test looked only in the chat, took a working Yak for an idle one after 13 seconds and went on, so tasks were cut short and the next ones never reached him. It now looks for Stop in every window of Yak, and stops him through the same button.
+
 ### Alpha.833 Right-to-left lines read correctly
 2026-12-30. From alpha.832. Numbers keep their sign and unit on the right side (31%, 35.0 GB, 11 / 19), brackets close where they opened, a date after a model name stays together, English sentences keep their full stop, check marks are not mirrored, and typed paths, numbers and colour codes run from the left. The character has a Hebrew and an Arabic name.
 
