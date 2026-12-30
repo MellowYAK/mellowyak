@@ -449,7 +449,8 @@ def bind_presentation_window(binding,req,title,allow_hidden=False):
     windows=req.setdefault("_observed_windows",{})
     while len(windows)>=512:del windows[next(iter(windows))]
     token="window:"+uuid.uuid4().hex
-    windows[token]=dict(binding=binding,expires=time.monotonic()+120,title=title,
+    # A model on this computer may think for half a minute at each step. The identity of the window and of each control is checked again at every use.
+    windows[token]=dict(binding=binding,expires=time.monotonic()+(600 if rt.near_model(req) else 120),title=title,
                         presentation_only=not state["association_verified"],
                         presentation_state={k:state[k] for k in ("minimized","visible","foreground")})
     return token

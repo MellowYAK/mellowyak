@@ -14533,6 +14533,13 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
     diagnostic("quiet_menu_path",count=len(pressed)-1,asked=len(names),listed=len(listed))
     return out
 
+def first_key_twice(label,names,goal):
+    """Small models name the first key in ref and once more at the start of then. That is certain only when the numbers of the request appear without it and do not with it."""
+    if len(names)<2 or names[0]!=label or not re.fullmatch(r"\d",label):return False
+    wanted=set(re.findall(r"\d+",str(goal or "")))
+    runs=lambda keys:re.findall(r"\d+","".join(k if re.fullmatch(r"\d",k) else " " for k in keys))
+    return all(r in wanted for r in runs(names)) and not all(r in wanted for r in runs([label,*names]))
+
 def press_path(a,req):
     """One press and then, by name, every item that appears after it. Each press passes the same checks as a press of its own."""
     import __main__ as host,win32gui
@@ -14550,6 +14557,7 @@ def press_path(a,req):
             raise NativeActionRejected("invalid_fields")
         name=plain_name(a["text"]) if a.get("text") else None;first.pop("text",None)
     origin=host.resolve_target(req,a["target"])[4];label=str(record[3].get("label") or "")[:80]
+    if not setting and first_key_twice(label,names,req.get("goal")):names=names[1:];diagnostic("first_key_named_twice")
     if record[3].get("role")=="MenuItem" and closed_menus(req) and read_closed_menu(origin[0],record[3]["label"]):
         fields=name_field(origin[0])
         chosen=ui_action("control_action",dict(first,operation="invoke",text=" > ".join(names)),req) # The whole menu can be chosen without opening it.
