@@ -657,6 +657,8 @@ sealed partial class Calibration {
     void SpeedRun(){
         Top(L("page.speed_run"),String.Format(L("say.on_pc"),Short(model)));
         if(job==null){Left(B(L("wizard.back"),delegate {Turn("speed");}));return;}
+        // One sentence on top that answers the questions a person has: was something faster found, by how much, and did the last try help.
+        var headline=T(L("run.head_wait"),17,"Text",true,10);headline.TextWrapping=TextWrapping.Wrap;AutomationProperties.SetLiveSetting(headline,AutomationLiveSetting.Polite);Put(headline);
         var box=new StackPanel();var title=T(L("run.now_testing"),18,"Accent",true);var device=T("",18,"Text",true);
         var counts=T("");var phase=T("");var change=T("",15,"Soft");var eta=T("",15,"Soft");
         // The card says only what is needed at a glance: what runs, how far it is, what happens now and how long is left. The rest is under Show details.
@@ -677,6 +679,8 @@ sealed partial class Calibration {
         // Four numbers that say where the search stands: the first run without settings, the best before this search, the best of all, and the try that just ended.
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
         var first=new Border();var start=new Border();var best=new Border();var now=new Border();var reason=T("",15,"Soft",false,8);foreach(var b in new[]{first,start,best,now})pair.Children.Add(b);Put(pair);
+        // The setups side by side: the first run without settings of each, its best, and how much the search gained there.
+        var compare=new StackPanel();Put(compare);
         var ladder=new StackPanel();if(climb!=null){Put(Under(L("improve.title")));Put(T(L("improve.how"),15,"Soft",false,8));Put(Frame(ladder,"Page","Line",14));}
         Put(T(L("explain.numbers"),13,"Soft",false,8));   // one quiet line: what reading, writing and the step time mean
         var inside=new StackPanel();
@@ -739,6 +743,26 @@ sealed partial class Calibration {
             string bestArm=Value(liveBest,"arm"),bestWay=bestArm.Contains("|")?bestArm.Substring(bestArm.LastIndexOf('|')+1):"";
             best.Child=StepBox(L("run.best_found"),score,Joined("\n",ratio>1.01?String.Format(L("run.times_before"),ratio.ToString("0.##")):"",bestWay==""?"":WayName(bestWay),Rates(liveBest)),true);
             reason.Text=Explain(liveStart,liveBest).Trim();
+            {var all=job.Rows.Where(r=>new[]{"speed_result","speed_zero","speed_stock"}.Contains(Value(r,"event"))).ToList();
+             // The first run without settings of a setup: its own stock run, or the engine's zero run when that ran on this setup.
+             Func<string,Data> zeroOf=a=>all.LastOrDefault(r=>Value(r,"event")=="speed_stock" && Yes(r,"ok") && Value(r,"arm")==a) ?? all.LastOrDefault(r=>Value(r,"event")=="speed_zero" && Yes(r,"ok") && Value(r,"arm")==a);
+             Func<string,Data> bestOf=a=>all.Where(r=>Yes(r,"ok") && Value(r,"arm")==a && Number(r,"step")>0).OrderBy(r=>Number(r,"step")).FirstOrDefault();
+             Func<Data,double,string> gain=(r,b)=>r==null || b<=0?"":Math.Abs(100*(b/Number(r,"step")-1))<1?L("run.same_as_first"):String.Format(L(b>Number(r,"step")?"run.faster_pct":"run.slower_pct"),Math.Abs(100*(b/Number(r,"step")-1)).ToString("0",CultureInfo.CurrentCulture));
+             string bestArmNow=Value(liveBest,"arm");var z=zeroOf(bestArmNow);var lastTry=all.LastOrDefault(r=>Value(r,"event")=="speed_result");
+             var bestGroup=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==bestArmNow);string bestName=bestGroup==null?"":Joined(" · ",PlainBuild(Value(bestGroup,"build")),WayName(Value(bestGroup,"requested")));
+             string top=liveBest==null?L("run.head_wait"):z!=null && Number(z,"step")>0 && Number(liveBest,"step")<Number(z,"step")*.99?String.Format(L("run.head_found"),StepOf(liveBest),bestName,gain(liveBest,Number(z,"step")),StepOf(z)):String.Format(L("run.head_none"),StepOf(liveBest),bestName);
+             if(lastTry!=null){int at=all.IndexOf(lastTry);var before=all.Take(at).Where(r=>Yes(r,"ok") && Value(r,"arm")==Value(lastTry,"arm") && Number(r,"step")>0).OrderBy(r=>Number(r,"step")).FirstOrDefault();
+                top+="\n"+(!Yes(lastTry,"ok")?String.Format(L("run.head_last_failed"),Why(Value(lastTry,"why"))):before==null?String.Format(L("run.head_last_first"),StepOf(lastTry)):String.Format(L("run.head_last"),StepOf(lastTry),gain(lastTry,Number(before,"step"))));}
+             headline.Text=top;
+             compare.Children.Clear();
+             var ways=Rows(speedPlan,"ways");
+             if(ways.Count>0){
+                 compare.Children.Add(Under(L("run.compare_title")));
+                 compare.Children.Add(LiveTable(new[]{L("col.way"),L("run.col_first"),L("run.col_best"),L("run.col_gain"),L("col.tries"),L("col.state")},new[]{2.6,1.2,1.2,1.3,.7,1.6},ways.Select(wy=>{
+                     string a=Value(wy,"arm");var zr=zeroOf(a);var br=bestOf(a);Data st;wayNow.TryGetValue(a,out st);
+                     return new Line {Cells=new[]{Joined(" · ",PlainBuild(Value(wy,"build")),WayName(Value(wy,"requested"))),zr==null?"–":StepOf(zr),br==null?"–":StepOf(br)+(a==bestArmNow?" ★":""),zr==null || br==null?"–":gain(br,Number(zr,"step")),all.Count(r=>Value(r,"event")=="speed_result" && Value(r,"arm")==a).ToString(),st==null?L("way.waiting"):WayState(st)}};
+                 }).ToList()));
+             }}
             SpeedChart(chart);tables.Children.Clear();SpeedTables(tables);
         };
         tickJob();

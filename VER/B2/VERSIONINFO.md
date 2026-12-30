@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.806 The search page says plainly what was found
+2026-12-30. From alpha.805. The owner could not tell from the search page whether anything faster was found, whether the last try helped, or how the P40 alone compares with the P40 and another card or memory. The live page now opens with one sentence: found faster or not, by what percent against that setup's first run without settings, and what the last try gave against the best before it on its setup (or that it failed and why). Under the four boxes an always visible table puts the setups side by side: first run without settings, best, percent against the first run, tries and state, with a star on the leading setup.
+
 ### Alpha.805 One setting at a time says what it tries and whether it helped
 2026-12-30. From alpha.804. Owner: in One setting at a time it was not clear what happens, whether a value helped, or what 'Share of each card 64/36' means. Each share now carries its card's name (Tesla P40 64% · RTX 3050 36%), each value says how much faster or slower it was than the base, and the open setting says in one sentence what is tried now and the base to beat. Built only.
 
