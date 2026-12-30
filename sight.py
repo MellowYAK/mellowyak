@@ -1,0 +1,291 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
+"""Only the eyes of a model: does it find a place on a real screen of Windows, and with which settings does it do that best and quickest?
+Everything here is kept apart from the settings with which Yak works, because a model that only looks needs far less room."""
+import base64,ctypes,io,json,os,re,statistics,subprocess,time
+from pathlib import Path
+import engine,history
+
+STORE=engine.HOME/"sight-tries.json"
+SET=engine.HOME/"sight-set"   # The pictures and the true places. They stay on this computer.
+VERSION=2        # Another way of asking gets another number, and results of different numbers are never compared.
+CONTEXT=4096     # One picture of a whole screen, a short question and a short answer.
+SLACK=8          # So many pixels beside the thing still count as found.
+REAL=.03         # A smaller gain is not told from chance.
+REST=25          # Seconds between two settings, after the memory is free again.
+GROUPS=("name","words","sign","none")
+ASK="Find: {0}\nReply only with its center as x,y in thousandths of the picture (0-1000). If it is not in the picture, reply only: none."
+
+# ---- the pictures and the true places ----
+def tops():
+    import win32gui
+    out=[];win32gui.EnumWindows(lambda h,_:out.append(h) or True,None);return [h for h in out if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h)]
+def opened(start,kind,stop):
+    """The window that a program opened: a new one, or for Settings the only one there is."""
+    import win32gui
+    before=set(tops());start();until=time.monotonic()+20
+    while time.monotonic()<until and not stop():
+        time.sleep(.5);mine=[h for h in tops() if win32gui.GetClassName(h)==kind and (h not in before or kind=="ApplicationFrameWindow" and h==win32gui.GetForegroundWindow())]
+        if mine:return mine[0],mine[0] not in before
+    return 0,False
+def yaks():
+    """Yak's own windows lie above everything and would cover what is looked for."""
+    import psutil,win32gui,win32process
+    out=[]
+    def each(h,_):
+        if win32gui.IsWindowVisible(h):
+            try:
+                if psutil.Process(win32process.GetWindowThreadProcessId(h)[1]).name().lower()=="heyyak.exe":out.append(h)
+            except psutil.Error:pass
+        return True
+    win32gui.EnumWindows(each,None);return out
+def front(handle):
+    import win32gui
+    user=ctypes.windll.user32
+    for turn in range(4):
+        win32gui.ShowWindow(handle,3);time.sleep(1)
+        if win32gui.GetForegroundWindow()==handle:return True
+        user.SetForegroundWindow(handle);time.sleep(.5)
+        if win32gui.GetForegroundWindow()==handle:return True
+        win32gui.ShowWindow(handle,6);time.sleep(.4)
+    return False
+def controls(handle,area):
+    """What Windows itself says is in this window, kept to what really shows."""
+    import win32gui
+    from pywinauto import Desktop
+    out=[]
+    for item in Desktop(backend="uia").window(handle=handle).wrapper_object().descendants():
+        try:
+            e=item.element_info.element;r=item.rectangle();box=[r.left,r.top,r.right,r.bottom]
+            if e.CurrentIsOffscreen or r.width()<6 or r.height()<6 or box[0]<area[0] or box[1]<area[1] or box[2]>area[2] or box[3]>area[3]:continue
+            if win32gui.GetAncestor(win32gui.WindowFromPoint(((box[0]+box[2])//2,(box[1]+box[3])//2)),2)!=handle:continue
+            out.append(dict(role=item.element_info.control_type,name=(e.CurrentName or "").strip(),id=e.CurrentAutomationId or "",box=box))
+        except Exception:continue
+    return out
+def shot(area):
+    """From the screen itself: a picture that is asked from the window is black with programs that draw through the graphics card."""
+    from PIL import ImageGrab
+    image=ImageGrab.grab(bbox=tuple(area),all_screens=True).convert("RGB");colours=image.resize((160,90)).getcolors(20000) or []
+    return image if len(colours)>20 else None
+def corners(image):
+    """The corners of the red triangle that stands in the opened drawing."""
+    red=[];pixels=image.load()
+    for y in range(int(image.height*.16),image.height-40):
+        for x in range(0,image.width,1):
+            r,g,b=pixels[x,y]
+            if r>235 and g<25 and b<25:red.append((x,y))
+    if len(red)<300:return None
+    top=min(y for _,y in red);low=max(y for _,y in red);line=[x for x,y in red if y>=low-3];peak=[x for x,y in red if y<=top+3]
+    if low-top<120 or max(line)-min(line)<120:return None
+    return dict(top=(round(statistics.mean(peak)),top),right=(max(line),low-2))
+def prepare(stop):
+    import win32gui
+    ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    hidden=yaks()
+    try:
+        for h in hidden:win32gui.ShowWindow(h,0)
+        return pictures_of(stop)
+    finally:
+        for h in hidden:
+            if win32gui.IsWindow(h):win32gui.ShowWindow(h,8) # Shown again as it was, without taking the keyboard.
+def pictures_of(stop):
+    """Opens three programs of Windows, takes one picture of each and notes where everything really is. Only windows that this opened are closed again."""
+    import shutil,win32api,win32gui,win32con
+    from PIL import Image,ImageDraw
+    room=SET/"Practice";shutil.rmtree(SET,ignore_errors=True)
+    for folder in ("Letters","Photos"):(room/folder).mkdir(parents=True,exist_ok=True)
+    for name in ("Shopping list.txt","Travel plan.txt","Recipe book.txt"):(room/name).write_text(name,encoding="utf-8")
+    image=Image.new("RGB",(900,500),"white");ImageDraw.Draw(image).polygon([(450,80),(700,420),(200,420)],outline="#FF0000",width=6);image.save(room/"Shape.png")
+    targets=[];pictures={};spare=[];back=win32gui.GetForegroundWindow()
+    def look(label,start,kind):
+        handle,own=opened(start,kind,stop)
+        if not handle:return None,[]
+        was=win32gui.GetWindowPlacement(handle)
+        try:
+            time.sleep(2)
+            if not front(handle):return None,[]
+            win32api.SetCursorPos((area[0]+(area[2]-area[0])*2//3,area[3]-60));time.sleep(1.2)
+            seen=controls(handle,area);image=shot(area)
+            if image is None:return None,[]
+            image.save(SET/(label+".png"));pictures[label]=image.size;return image,seen
+        finally:
+            if own:win32gui.PostMessage(handle,win32con.WM_CLOSE,0,0)
+            else:win32gui.SetWindowPlacement(handle,was)
+            time.sleep(1)
+    area=list(win32api.GetMonitorInfo(win32api.MonitorFromPoint((0,0),1))["Work"])
+    def add(group,label,what,box):
+        if box and sum(t["group"]==group for t in targets)<dict(name=8,words=6,sign=4,none=2)[group]:targets.append(dict(group=group,picture=label,what=what,box=[box[0]-area[0],box[1]-area[1],box[2]-area[0],box[3]-area[1]]))
+    def by(seen,role="",ident="",part=False):return next((c["box"] for c in seen if (not role or c["role"]==role) and (ident in c["id"] if part else c["id"]==ident)),None)
+    def named(label,seen,role,test,words):
+        for c in seen:
+            if c["role"]==role and 2<=len(c["name"])<=30 and test(c) and sum(o["role"]==role and o["name"]==c["name"] for o in seen)==1:add("name",label,words.format(c["name"]),c["box"]);return
+    label="settings";_,seen=look(label,lambda:os.startfile("ms-settings:display"),"ApplicationFrameWindow")
+    menu=sorted((c for c in seen if c["role"]=="ListItem" and c["box"][0]<area[0]+60 and c["name"]),key=lambda c:c["box"][1])
+    if len(menu)>=10:
+        entry=lambda i:("name",label,f'the item "{menu[i]["name"]}" in the left menu',menu[i]["box"])
+        for i in (5,9):add(*entry(i))
+        spare=[entry(i) for i in (3,7,10,4)]
+        add("words",label,"the item for Bluetooth in the left menu",menu[2]["box"])
+    named(label,seen,"Button",lambda c:c["id"].endswith("Identify_Button"),'the button "{0}"')
+    add("words",label,"the X that closes the window",by(seen,"Button","Close"));add("words",label,"the search field",by(seen,"Edit","CommandSearchTextBox"))
+    add("words",label,"the switch that turns warmer colours at night on or off",by(seen,"Button","BlueLight",True))
+    if seen:targets.append(dict(group="none",picture=label,what="the button that prints this page",box=None))
+    label="files";_,seen=look(label,lambda:subprocess.Popen(["explorer.exe",str(room)]),"CabinetWClass")
+    named(label,seen,"Button",lambda c:c["id"]=="SortAndGroupButton",'the button "{0}"')
+    named(label,seen,"SplitButton",lambda c:c["id"]=="System.DateModified",'the column head "{0}"')
+    row=next((c["box"] for c in seen if c["role"]=="ListItem" and c["name"].startswith("Shopping list")),None);cell=row and next((c for c in seen if c["id"]=="System.ItemNameDisplay" and c["role"]=="Edit" and row[1]<=c["box"][1]<row[3]),None)
+    if cell:add("name",label,'the file "Shopping list"',cell["box"])
+    add("words",label,"the round arrow that loads the folder again",by(seen,"Button","refreshButton"));add("sign",label,"the plus sign beside the tab at the top",by(seen,"Button","AddButton"))
+    label="paint";image,seen=look(label,lambda:subprocess.Popen(["mspaint.exe",str(room/"Shape.png")]),"MSPaintApp")
+    menus=sorted((c for c in seen if c["role"]=="MenuItem" and c["name"] and c["box"][1]>area[1]+10),key=lambda c:c["box"][0])
+    for i in (0,2):
+        if len(menus)>i:add("name",label,f'the menu "{menus[i]["name"]}"',menus[i]["box"])
+    add("words",label,"the gear that opens the settings of the program",by(seen,"Button","SettingsButton"));add("sign",label,"the eraser in the row of tools",by(seen,"Button","EraserTool"))
+    places=corners(image) if image else None
+    if places:
+        for key,words in (("top","the top corner of the red triangle in the drawing"),("right","the lower right corner of the red triangle in the drawing")):x,y=places[key];add("sign",label,words,[x+area[0]-6,y+area[1]-6,x+area[0]+6,y+area[1]+6])
+    if seen:targets.append(dict(group="none",picture=label,what="the button that plays the video",box=None))
+    for one_more in spare:add(*one_more) # Only as many as are missing.
+    if win32gui.IsWindow(back):ctypes.windll.user32.SetForegroundWindow(back)
+    if len(targets)<18 or len(pictures)<3:return None
+    data=dict(id=time.strftime("%Y%m%d-%H%M%S"),version=VERSION,area=area,targets=targets,time=time.strftime("%Y-%m-%d %H:%M"));engine.write(SET/"set.json",data);return data
+def known_set():
+    data=engine.read(SET/"set.json");return data if data.get("version")==VERSION and data.get("targets") and all((SET/(t["picture"]+".png")).is_file() for t in data["targets"]) else None
+
+# ---- one setting ----
+def packed(path,side):
+    from PIL import Image
+    image=Image.open(path).convert("RGB")
+    if side and image.width>side:image=image.resize((side,round(image.height*side/image.width)),Image.LANCZOS)
+    out=io.BytesIO();image.save(out,"JPEG",quality=85);return "data:image/jpeg;base64,"+base64.b64encode(out.getvalue()).decode()
+def judged(reply,target,size):
+    """Whether the answer is right, and how far from the middle it points."""
+    numbers=[float(n) for n in re.findall(r"\d+(?:\.\d+)?",reply)]
+    if len(numbers)<2:return target["box"] is None and "none" in reply.lower(),None
+    if target["box"] is None:return False,None
+    if len(numbers)>=4:numbers=[(numbers[0]+numbers[2])/2,(numbers[1]+numbers[3])/2]
+    x,y=numbers[0]*size[0]/1000,numbers[1]*size[1]/1000;a,b,c,d=target["box"]
+    return a-SLACK<=x<=c+SLACK and b-SLACK<=y<=d+SLACK,((x-(a+c)/2)**2+(y-(b+d)/2)**2)**.5
+def used():
+    """The memory that is taken on each card, as its driver counts it."""
+    try:text=subprocess.run(["nvidia-smi","--query-gpu=index,memory.used","--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=8,creationflags=0x08000000).stdout
+    except (OSError,subprocess.SubprocessError):text=""
+    out={"CUDA"+a.strip():int(b) for a,b in (l.split(",") for l in text.strip().splitlines() if l.count(",")==1 and l.split(",")[1].strip().isdigit())}
+    return out or {c["id"]:c["total"]-c["free"] for c in engine.cards_free("llama") or engine.cards_free()}
+def measure(models,about,layout,data,passes,devices):
+    """Loads once and goes through all the targets several times. Nothing is kept from the picture before, so every answer takes its full time."""
+    import optimizer
+    from PIL import Image
+    stop=models.stopping;server=None;engine.settled(45,stop.is_set);bad=dict(ok=False,why="failed",hits=0,asked=len(data["targets"]),passes=0,seconds=0,worst=0,groups={},memory={});targets=data["targets"]
+    try:
+        before=used();shared=optimizer.adapter_memory(devices);server=engine.start(about,layout,120+15*about["mb"]/1024,stop.is_set,record=True)
+        if not server.ready:return None if stop.is_set() else dict(bad,why="no_room" if engine.ran_out(server) else "failed")
+        images={t["picture"]:packed(SET/(t["picture"]+".png"),layout.get("side")) for t in targets};sizes={k:Image.open(SET/(k+".png")).size for k in images}
+        def ask(target):
+            return server.chat([dict(role="user",content=[dict(type="image_url",image_url=dict(url=images[target["picture"]])),dict(type="text",text=ASK.format(target["what"]))])],30,180,cache_prompt=False)["choices"][0]["message"]["content"].strip()
+        ask(targets[0]) # The first answer after loading is slower for reasons that are not the settings.
+        times=[];far=[];score=[];right={g:[0,0] for g in GROUPS};lost={};most=dict(used())
+        for turn in range(passes):
+            good=0
+            for i,target in enumerate(targets):
+                if stop.is_set():return None
+                began=time.monotonic();reply=ask(target);took=time.monotonic()-began;times.append(took);hit,off=judged(reply,target,sizes[target["picture"]]);good+=hit;right[target["group"]][0]+=hit;right[target["group"]][1]+=1
+                if off is not None:far.append(off)
+                if not hit:row=lost.setdefault(target["what"],dict(what=target["what"],group=target["group"],times=0,reply=reply[:40]));row["times"]+=1
+                models.say(event="eyes_answer",turn=turn+1,turns=passes,number=turn*len(targets)+i+1,tests=passes*len(targets),hits=sum(score)+good,asked=len(times),seconds=round(statistics.mean(times),2))
+            score.append(good)
+            for k,v in used().items():most[k]=max(most.get(k,0),v)
+        now=optimizer.adapter_memory(devices);spill=max((now[k]-shared[k] for k in now.keys() & shared.keys()),default=0);text=server.log.read_text(encoding="utf-8",errors="replace");layers=re.findall(r"offloaded (\d+)/(\d+) layers",text);outside=bool(layers and int(layers[-1][0])<int(layers[-1][1]))
+        return dict(ok=True,why="",hits=round(statistics.mean(score),2),low=min(score),high=max(score),asked=len(targets),passes=passes,seconds=round(statistics.mean(times),2),worst=round(max(times),2),off=round(statistics.mean(far),1) if far else None,off_middle=round(statistics.median(far),1) if far else None,
+            groups={k:[round(v[0]/passes,2),v[1]//passes] for k,v in right.items()},memory={k:max(0,most[k]-before.get(k,0)) for k in most},full=most,spilled=outside or spill>300,layers=layers[-1] if layers else [],shared_mb=round(spill),load=server.seconds,lost=sorted(lost.values(),key=lambda r:-r["times"]))
+    except (OSError,ValueError,KeyError,RuntimeError) as exc:return None if stop.is_set() else dict(bad,why="no_room" if server and engine.ran_out(server) else "failed",error=str(exc)[-200:])
+    finally:
+        if server:server.close()
+
+# ---- what was measured ----
+def rows(model):
+    about=history.facts(model);data=known_set()
+    if not about or not data:return []
+    own=about.get("model_id") or history.identify(about["file"])
+    return [r for r in engine.read(STORE).get(model,[]) if r.get("set")==data["id"] and r.get("model_id")==own and engine.same_cards(r.get("cards"))]
+def keep(model,row):
+    data=engine.read(STORE);data[model]=[r for r in data.get(model,[]) if (r.get("key"),r.get("set"))!=(row["key"],row["set"])]+[row];engine.write(STORE,data)
+def cost(row,most):
+    """Quality and speed in one number: the time of an answer, made longer by what it misses. One miss more can be chance and counts a tenth; more misses count far more."""
+    less=max(0,most-row["hits"]);return row["seconds"]*(1+.1*min(less,1)+.6*max(0,less-1))
+def ranked(found):
+    good=[r for r in found if r.get("ok")];most=max((r["hits"] for r in good),default=0);return sorted(good,key=lambda r:(cost(r,most),sum(r["memory"].values())))
+def told(model):
+    about=history.facts(model);found=rows(model);order=[r["key"] for r in ranked(found)];data=known_set();line=""
+    if order:
+        best=next(r for r in found if r["key"]==order[0])
+        try:line=" ".join(f'"{x}"' if " " in str(x) or "\\" in str(x) else str(x) for x in [engine.for_layout(best["layout"])[0],*engine.arguments(about,best["layout"],8080)])
+        except (OSError,ValueError,TypeError):pass
+    return dict(model=model,rows=sorted((dict(r,place=order.index(r["key"])+1 if r["key"] in order else 0) for r in found),key=lambda r:(not r["place"],r["place"],r["time"])),command=line,targets=len(data["targets"]) if data else 20,set_time=data["time"] if data else "")
+
+# ---- the three stages ----
+def changes(base,about):
+    """One change at a time. What the engine does by itself is the base and is not measured twice."""
+    out=[dict(see_min=n) for n in (1024,1536,2048)]+[dict(see_max=4096),dict(side=1280),dict(context=8192 if base.get("context")==CONTEXT else CONTEXT)]
+    out+=[dict(pack="q8_0") if base.get("pack")!="q8_0" else dict(pack="f16")]+[dict(flash=v) for v in ("on","off")]
+    if base.get("pack")=="q8_0":out=[c for c in out if "flash" not in c] # The packed memory works only with flash attention.
+    return out
+def search(models,model,setups,passes,fresh=False):
+    say=models.say;stop=models.stopping;about=history.facts(model);end=lambda why:say(event="eyes_end",model=model,ended=why)
+    if not about or about.get("only_ollama"):return end("engine")
+    if not about.get("eyes"):return end("blind")
+    kind="llama" if engine.program("llama") else "";models.free_cards();here=engine.cards_free(kind);by={c["id"]:c for c in here};wanted=[s for s in setups if s and all(c in by for c in s.split("+"))]
+    if not wanted:return end("cards")
+    say(event="eyes_start",model=model,setups=wanted,passes=passes);data=None if fresh else known_set()
+    if not data:
+        say(event="eyes_pictures");data=prepare(stop.is_set)
+        if stop.is_set():return end("stopped")
+        if not data:return end("pictures")
+    import devices as probe
+    info=probe.probe(cache=True);cards=probe.devices(info,here);own=about.get("model_id") or history.identify(about["file"]);start=dict(engine=kind) if kind else {};ident=lambda layout:history.fields(about,layout)["key"];number=0;ran=False
+    say(event="eyes_set",targets=len(data["targets"]),groups={g:sum(t["group"]==g for t in data["targets"]) for g in GROUPS})
+    def one(stage,setup,layout,change,again=False):
+        """The stored result of this setting, or a new one. Nothing when the person stopped."""
+        nonlocal number,ran
+        key=ident(layout);old=next((r for r in rows(model) if r["key"]==key),None)
+        if old and not again and (old.get("passes",0)>=passes or not old["ok"]):return old
+        if stop.is_set():return None
+        if ran:
+            say(event="eyes_rest",seconds=REST)
+            if stop.wait(REST):return None
+        ran=True;number+=1;say(event="eyes_try",stage=stage,setup=setup,number=number,change=change,again=again,tests=len(data["targets"])*passes)
+        row=measure(models,about,layout,data,passes,[c for c in cards if c["id"] in setup.split("+")])
+        if row is None:return None
+        row.update(history.fields(about,layout),setup=setup,layout=layout,model_id=own,cards=engine.fingerprint(),set=data["id"],stage=stage,change=change,time=time.strftime("%Y-%m-%d %H:%M:%S"))
+        if again and old and old.get("ok") and row["ok"]:row.update(first_seconds=old["seconds"],first_hits=old["hits"],stage=old["stage"],change=old["change"],confirmed=True)
+        keep(model,row);say(event="eyes_result",row=row);return row
+    # 1. Out of the box: the model and its picture file, on every chosen place. A card that cannot hold it that way gets a second chance with less room.
+    first=[]
+    for setup in wanted:
+        ids=setup.split("+");layout=dict(start,context=CONTEXT,cards=ids,zero=True)
+        if len(ids)>1:
+            room=by[ids[0]]["free"]-(about.get("eyes_mb") or 0)-1536;share=max(5,min(95,round(100*room/max(1,about["mb"]))));layout=dict(start,context=CONTEXT,cards=ids,batch=512,split=[share]+[max(1,round((100-share)/(len(ids)-1)))]*(len(ids)-1))
+        row=one("box",setup,layout,{})
+        if row is None:return end("stopped")
+        first.append(row)
+        if len(ids)==1 and (not row["ok"] or row.get("spilled")):
+            tight=dict(pack="q8_0");row=one("fit",setup,dict(start,context=CONTEXT,cards=ids,batch=512,**tight),tight)
+            if row is None:return end("stopped")
+            first.append(row)
+    top=next(iter(ranked(first)),None)
+    if not top:return end("no_fit")
+    # 2. One change at a time on the best of them.
+    base={k:v for k,v in top["layout"].items() if k!="zero"};base.setdefault("batch",512);setup=top["setup"];measured=[top];say(event="eyes_base",row=top)
+    for change in changes(base,about):
+        row=one("change",setup,dict(base,**change),change)
+        if row is None:return end("stopped")
+        measured.append(row)
+    # 3. What helped is joined. Of several values of one setting the best is taken.
+    most=max(r["hits"] for r in measured if r["ok"]);was=cost(top,most);helped={}
+    for r in sorted((r for r in measured[1:] if r["ok"] and cost(r,most)<was*(1-REAL)),key=lambda r:cost(r,most)):
+        for k,v in r["change"].items():helped.setdefault(k,v)
+    if helped.get("pack")=="q8_0":helped.pop("flash",None)
+    say(event="eyes_helped",change=helped)
+    if len(helped)>1 and one("joined",setup,dict(base,**helped),helped) is None:return end("stopped")
+    best=ranked(rows(model))[0]
+    if one("final",best["setup"],best["layout"],best["change"],True) is None:return end("stopped")
+    end("done")

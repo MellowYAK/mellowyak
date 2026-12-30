@@ -1485,6 +1485,11 @@ def main():
     ap.add_argument("--budget",type=int)
     ap.add_argument("--improve",default="")
     ap.add_argument("--net-list",action="store_true")
+    ap.add_argument("--eyes",default="")
+    ap.add_argument("--eyes-list",default="")
+    ap.add_argument("--eyes-places",default="")
+    ap.add_argument("--eyes-new",action="store_true")
+    ap.add_argument("--passes",type=int,default=10)
     ap.add_argument("--model-list",action="store_true")
     ap.add_argument("--others",default="")
     ap.add_argument("--share-result",default="")
@@ -1541,6 +1546,9 @@ def main():
         total=planner.schedule(arms,a.unit,a.budget or a.per_way or PER_WAY)
         return say(event="arms",arms=arms,builds=builds,total=total)
     if a.model_list:return model_list()
+    if a.eyes_list:
+        import sight
+        return say(event="eyes",**sight.told(a.eyes_list))
     if a.others:return say(event="others",model=a.others,**others(a.others,hardware(),shared_results()))
     if a.share_result:return share_result(a.share_result,a.file)
     if a.net_list:return say(event="net_list",models=net_list())
@@ -1619,10 +1627,13 @@ def main():
     server=engine.awake()
     if not server and a.get:return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
-    if a.speed or a.see or a.clear or a.places or a.layout or a.engine or a.contest or a.strain or a.prove:
+    if a.speed or a.eyes or a.see or a.clear or a.places or a.layout or a.engine or a.contest or a.strain or a.prove:
         lock=alone()
         if not lock:return say(event="busy")
     if a.prove:return prove(a.prove)
+    if a.eyes:
+        import sight
+        return sight.search(sys.modules["__main__"],a.eyes,a.eyes_places.split(","),max(1,min(30,a.passes)),a.eyes_new)
     if a.strain:return contest.strain(sys.modules[__name__],a.strain,stopping.is_set)
     if a.contest:return contest.run(sys.modules[__name__],[m for m in a.contest.split(",") if any(x["name"]==m for x in installed()[1])],a.name.split(","),a.tests,stopping.is_set)
     if a.speed:

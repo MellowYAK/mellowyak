@@ -3998,7 +3998,7 @@ local.switch_leaving|המנוע הפעיל מפנה את הכרטיסים…
 local.switch_loading|המודל נטען לכרטיסים · {0} שנ׳
 local.switch_ready|מוכן. יאק משתמש עכשיו במודל החדש.
 local.switch_failed|המודל לא התחיל לפעול. יאק ממשיך לעבוד עם מה שיש; אפשר לפתוח את הסטודיו כדי לראות למה.
-whatsnew.843|• ניהול המנועים הוא רשימה קצרה אחת; הפרטים נפתחים מתחת לכל מנוע, הגרסה המותקנת ראשונה.\n• התוצאות והכישורים מציגים אותה ספירת משימות בכל מקום.\n• השיפור שואל לפני שהוא מתחיל.\n• סגנון וצבעים הוא דף בתוך Yak Studio.
+whatsnew.844|• חדש ב-Yak Studio: ראייה וזיהוי. בודק כמה טוב וכמה מהר מודל מוצא דברים על מסכים אמיתיים של Windows.\n• קודם המודל בלי הגדרות, אחר כך שינוי אחד בכל פעם, ואז כל מה שעזר ביחד.\n• בתוצאות רואים מה נמצא, את הזמן, את הזיכרון ואת ההגדרה הכי טובה, עם כפתור להעתקת הפקודה שלה.
 configs.looking|התצורות שנמדדו נקראות…
 local.switch_unmeasured|למודל הזה עוד אין תצורה שנמדדה, ולכן Ollama מפעילה אותו.
 local.switch_ready_ollama|מוכן. עכשיו Ollama מפעילה את המודל הזה; אפשר למדוד אותו בסטודיו כדי למצוא תצורה מהירה יותר.
@@ -4414,3 +4414,79 @@ answer.yes|כן
 answer.no|לא
 answer.cancel|ביטול
 speed.improve_time|יכול לקחת כ-{0} דקות. זה מסתיים לבד כששום דבר כבר לא עוזר, ואפשר לעצור בכל רגע.
+nav.sight|ראייה וזיהוי
+eyes.help|כמה טוב וכמה מהר המודל מוצא דברים על מסך אמיתי? הוא רק מסתכל ומצביע, ולא מפעיל את המחשב.
+eyes.model_sees|המודל הזה רואה תמונות.
+eyes.local_only|לבדיקה הזאת צריך מודל שנמצא במחשב הזה.
+eyes.best_so_far|הכי טוב עד עכשיו: נמצאו {0} · {1} לתשובה
+eyes.where|איפה המודל ירוץ?
+eyes.only|{0} בלבד
+eyes.split|מחולק: {0}
+eyes.times|כמה סבבים לכל הגדרה?
+eyes.passes|{0} × כל היעדים
+eyes.plan|מה יקרה
+eyes.plan_1|1. המודל כמו שהוא, בלי הגדרות, בכל מקום שנבחר.
+eyes.plan_2|2. על הטוב מביניהם משנים הגדרה אחת בכל פעם.
+eyes.plan_3|3. מחברים את מה שעזר, ומודדים את המנצח שוב.
+eyes.plan_time|יכול לקחת כ-{0} דקות. אפשר לעצור בכל רגע, ומה שנמדד נשמר.
+eyes.windows|חלונות ייפתחו לכ-20 שניות
+eyes.windows_help|יאק מצלם פעם אחת את ההגדרות, סייר הקבצים וצייר. אל תיגעו בעכבר בזמן הזה. התמונות נשארות במחשב הזה.
+eyes.new_pictures|לצלם קודם תמונות חדשות. התוצאות הקודמות לא יושוו לחדשות.
+eyes.results|תוצאות ראייה
+eyes.start|להתחיל בדיקת ראייה
+eyes.running|בדיקת ראייה
+eyes.taking|מצלם חלונות אמיתיים. אל תיגעו בעכבר.
+eyes.resting|המודל נפרק. הכרטיסים נחים {0} שניות.
+eyes.stage_box|בלי הגדרות
+eyes.stage_fit|התאמה למקום
+eyes.stage_change|שינוי אחד
+eyes.stage_joined|כל מה שעזר, ביחד
+eyes.stage_final|המנצח, מדידה חוזרת
+eyes.base|הגדרות פתיחה
+eyes.live|סבב {0} מתוך {1} · נמצאו עד עכשיו {2} מתוך {3} · {4} לתשובה
+eyes.so_far|נמדד עד עכשיו, הטוב ביותר ראשון
+eyes.best|ההגדרה הכי טובה
+eyes.best_line|נמצאו {0} · {1} לתשובה
+eyes.memory|זיכרון בשימוש
+eyes.spilled|חלק רץ בזיכרון המחשב
+eyes.on_cards|הכול על הכרטיס הגרפי
+eyes.confirmed|נמדד פעמיים: {0}, ואז {1}.
+eyes.copy|להעתיק את הפקודה של llama.cpp
+eyes.copied|הועתק. יאק עצמו לא משתמש בהגדרות האלה.
+eyes.not_copied|תוכנה אחרת משתמשת בלוח. נסו שוב.
+eyes.rule|הטוב ביותר ראשון. הכי חשוב למצוא יותר. כששתי הגדרות מוצאות בערך אותו דבר, המהירה מנצחת.
+eyes.col_where|איפה
+eyes.col_change|הגדרה
+eyes.col_found|נמצאו
+eyes.col_time|ממוצע
+eyes.col_worst|הכי איטי
+eyes.col_off|מרחק
+eyes.col_memory|זיכרון
+eyes.pixels|{0} פיקסלים
+eyes.no_room|לא נכנס
+eyes.failed|לא עבד
+eyes.by_kind|מה נמצא, לפי סוג
+eyes.kind_name|לפי שם
+eyes.kind_words|לפי תיאור
+eyes.kind_sign|בלי שם
+eyes.kind_none|אמר "אין"
+eyes.lost|מה ההגדרה הכי טובה פספסה
+eyes.col_what|מה חיפשו
+eyes.col_answer|התשובה שלו
+eyes.col_missed|פספוסים
+eyes.again|לבדוק שוב
+eyes.on|פועל
+eyes.off|כבוי
+eyes.set_see_min|פירוט תמונה לפחות {0}
+eyes.set_see_max|פירוט תמונה עד {0}
+eyes.set_side|תמונה ברוחב {0} פיקסלים
+eyes.set_context|הקשר {0}
+eyes.set_pack|מטמון {0}
+eyes.set_flash|flash attention {0}
+eyes.end_stopped|נעצר. מה שנמדד נשמר.
+eyes.end_failed|בדיקת הראייה לא הסתיימה. נסו שוב.
+eyes.end_pictures|לא הצלחתי לצלם. אל תיגעו בעכבר ובמקלדת ונסו שוב.
+eyes.end_cards|הכרטיס הגרפי שנבחר לא נמצא.
+eyes.end_blind|המודל הזה לא רואה תמונות.
+eyes.end_engine|לבדיקה הזאת צריך את llama.cpp וקובץ מודל במחשב הזה.
+eyes.end_no_fit|המודל לא נכנס לאף אחד מהמקומות שנבחרו.

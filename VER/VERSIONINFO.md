@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.844 Vision test in Yak Studio
+2026-12-30. From alpha.843. ﻿New page Vision in Yak Studio (Eyes.cs, sight.py): 20 targets on real Settings, File Explorer and Paint windows with the true places from UI Automation. Three stages: as it comes on every chosen place, one change at a time on the best, helpful changes joined and the winner measured again. Results are kept apart from the settings Yak works with. Limits: the first run of a model must still be observed on screen.
+
 ### Alpha.843 Improving says how long it may take
 2026-12-30. From alpha.842. The improvement page gives an estimate and says when it ends. Shorter wording on the guide, summary, results and activity. Themes are chosen in full rows.
 

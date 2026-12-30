@@ -98,7 +98,7 @@ sealed partial class Calibration {
         Add("speed","speed",SpeedPage);Add("speed.run","speed",SpeedRun);Add("speed.results","speed",SpeedResults);Add("engines","speed",EnginesPage);Add("manual.cpu","speed",ManualPage);Add("manual.cards","speed",ManualPage);Add("manual.failed","speed",ManualFailed);
         Add("skills","skills",SkillsPage);Add("skills.choose","skills",ChooseSkills);Add("skills.run","skills",SkillsRun);Add("skills.results","skills",SkillsResults);Add("aiming.run","skills",AimingRun);
         Add("improve","improve",ImprovePage);Add("improve.run","improve",SkillsRun);Add("improve.results","improve",ChangePage);Add("profile","improve",ProfilePage);Add("profile.delete","improve",ProfileDelete);
-        Add("colors","colors",ColorsPage);Add("summary","summary",SummaryPage);Add("diagnostics","diagnostics",DiagnosticsPage);Add("diagnostics.results","diagnostics",DiagnosticResults);Add("diagnostics.details","diagnostics",DiagnosticDetails);
+        Add("colors","colors",ColorsPage);Add("summary","summary",SummaryPage);Add("sight","sight",SightPage);Add("sight.run","sight",SightRun);Add("sight.results","sight",SightResults);Add("diagnostics","diagnostics",DiagnosticsPage);Add("diagnostics.results","diagnostics",DiagnosticResults);Add("diagnostics.details","diagnostics",DiagnosticDetails);
     }
     bool Tuned {get {return speed!=null || Rows(Own,"tries").Count>0;}}
     // Where a place at the side leads: to its results when there are some, otherwise to its first page.

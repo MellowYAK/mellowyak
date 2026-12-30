@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.843|• Manage engines is one short list; details open under each engine, the installed version first.\n• Results and skills show the same task count everywhere.\n• Try to improve further asks before it starts.\n• Style and colours is a page inside Yak Studio.|• Управление движками — один короткий список; подробности открываются под каждым, установленная версия первая.\n• Результаты и умения везде показывают одинаковый счёт задач.\n• Улучшение спрашивает перед началом.\n• Стиль и цвета — страница внутри Yak Studio.
+whatsnew.844|• New in Yak Studio: Vision. It measures how well and how quickly a model finds things on real Windows screens.\n• It tries the model without settings first, then one change at a time, then what helped together.\n• The results show what was found, the time, the memory and the best setup, with a button to copy its command.|• Новое в Yak Studio: «Зрение». Измеряет, насколько точно и быстро модель находит предметы на настоящих экранах Windows.\n• Сначала модель без настроек, затем по одному изменению, затем всё полезное вместе.\n• В результатах видно, что найдено, время, память и лучшая настройка; её команду можно скопировать.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4957,3 +4957,79 @@ answer.yes|Yes|Да
 answer.no|No|Нет
 answer.cancel|Cancel|Отмена
 speed.improve_time|May take about {0} minutes. It ends by itself when nothing helps any more, and you can stop at any time.|Может занять около {0} минут. Само закончится, когда уже ничего не помогает, и можно остановить в любой момент.
+nav.sight|Vision|Зрение
+eyes.help|How well and how quickly does the model find things on a real screen? It only looks and points. It does not operate the computer.|Насколько точно и быстро модель находит предметы на настоящем экране? Она только смотрит и показывает место, но не управляет компьютером.
+eyes.model_sees|This model can see pictures.|Эта модель видит изображения.
+eyes.local_only|This test needs a model on this PC.|Для этой проверки нужна модель на этом ПК.
+eyes.best_so_far|Best so far: {0} found · {1} per answer|Лучший результат: найдено {0} · {1} на ответ
+eyes.where|Where should the model run?|Где должна работать модель?
+eyes.only|{0} only|Только {0}
+eyes.split|Split: {0}|Вместе: {0}
+eyes.times|How many rounds for each setting?|Сколько кругов на каждую настройку?
+eyes.passes|{0} × all targets|{0} × все цели
+eyes.plan|What will happen|Что произойдёт
+eyes.plan_1|1. The model as it comes, without settings, in every chosen place.|1. Модель как есть, без настроек, в каждом выбранном месте.
+eyes.plan_2|2. On the best of them, one setting is changed at a time.|2. На лучшем из них меняется по одной настройке за раз.
+eyes.plan_3|3. What helped is joined, and the winner is measured again.|3. Полезное объединяется, и победитель измеряется ещё раз.
+eyes.plan_time|May take about {0} minutes. You can stop at any time; what was measured is kept.|Может занять около {0} минут. Можно остановить в любой момент: измеренное сохранится.
+eyes.windows|Windows will open for about 20 seconds|Примерно на 20 секунд откроются окна
+eyes.windows_help|Yak takes pictures of Settings, File Explorer and Paint once. Please do not touch the mouse meanwhile. The pictures stay on this PC.|Yak один раз снимает «Параметры», Проводник и Paint. Не трогайте мышь в это время. Снимки остаются на этом ПК.
+eyes.new_pictures|Take new pictures first. Earlier results will not be compared with the new ones.|Сначала сделать новые снимки. Прежние результаты не будут сравниваться с новыми.
+eyes.results|Vision results|Результаты зрения
+eyes.start|Start vision test|Начать проверку зрения
+eyes.running|Vision test|Проверка зрения
+eyes.taking|Taking pictures of real windows. Please do not touch the mouse.|Снимаю настоящие окна. Не трогайте мышь.
+eyes.resting|Model unloaded. The cards rest for {0} seconds.|Модель выгружена. Карты отдыхают {0} секунд.
+eyes.stage_box|As it comes|Как есть
+eyes.stage_fit|Made to fit|Чтобы поместилась
+eyes.stage_change|One change|Одно изменение
+eyes.stage_joined|What helped, together|Всё полезное вместе
+eyes.stage_final|Winner, measured again|Победитель, ещё раз
+eyes.base|Starting settings|Исходные настройки
+eyes.live|Round {0} of {1} · found {2} of {3} so far · {4} per answer|Круг {0} из {1} · найдено {2} из {3} · {4} на ответ
+eyes.so_far|Measured so far, best first|Уже измерено, лучшие сверху
+eyes.best|Best setup|Лучшая настройка
+eyes.best_line|{0} found · {1} per answer|Найдено {0} · {1} на ответ
+eyes.memory|Memory used|Занятая память
+eyes.spilled|part ran in the PC's memory|часть работала в памяти ПК
+eyes.on_cards|all on the graphics card|всё на видеокарте
+eyes.confirmed|Measured twice: {0}, then {1}.|Измерено дважды: {0}, затем {1}.
+eyes.copy|Copy the llama.cpp command|Скопировать команду llama.cpp
+eyes.copied|Copied. Yak itself does not use these settings.|Скопировано. Сам Yak эти настройки не использует.
+eyes.not_copied|Another program is using the clipboard. Try again.|Буфер обмена занят другой программой. Попробуйте ещё раз.
+eyes.rule|Best first. Finding more counts most; when two find about the same, the quicker one wins.|Лучшие сверху. Важнее всего найти больше; при почти равном результате выигрывает более быстрая.
+eyes.col_where|Where|Где
+eyes.col_change|Setting|Настройка
+eyes.col_found|Found|Найдено
+eyes.col_time|Average|Среднее
+eyes.col_worst|Slowest|Худшее
+eyes.col_off|Distance|Отклонение
+eyes.col_memory|Memory|Память
+eyes.pixels|{0} px|{0} пикс.
+eyes.no_room|Did not fit|Не поместилась
+eyes.failed|Did not work|Не сработало
+eyes.by_kind|What it found, by kind|Что найдено, по видам
+eyes.kind_name|By name|По названию
+eyes.kind_words|By description|По описанию
+eyes.kind_sign|Without a name|Без названия
+eyes.kind_none|Said "none"|Сказала «нет»
+eyes.lost|What the best setup missed|Что пропустила лучшая настройка
+eyes.col_what|Looked for|Искали
+eyes.col_answer|Its answer|Ответ модели
+eyes.col_missed|Missed|Пропущено
+eyes.again|Test again|Проверить ещё раз
+eyes.on|on|вкл.
+eyes.off|off|выкл.
+eyes.set_see_min|picture detail at least {0}|детальность не меньше {0}
+eyes.set_see_max|picture detail at most {0}|детальность не больше {0}
+eyes.set_side|picture {0} px wide|снимок шириной {0} пикс.
+eyes.set_context|context {0}|контекст {0}
+eyes.set_pack|cache {0}|кэш {0}
+eyes.set_flash|flash attention {0}|flash attention: {0}
+eyes.end_stopped|Stopped. What was measured is kept.|Остановлено. Измеренное сохранено.
+eyes.end_failed|The vision test did not finish. Try again.|Проверка зрения не завершилась. Попробуйте ещё раз.
+eyes.end_pictures|The pictures could not be taken. Leave the mouse and keyboard alone and try again.|Не удалось сделать снимки. Не трогайте мышь и клавиатуру и попробуйте ещё раз.
+eyes.end_cards|The chosen graphics card was not found.|Выбранная видеокарта не найдена.
+eyes.end_blind|This model cannot see pictures.|Эта модель не видит изображений.
+eyes.end_engine|This test needs llama.cpp and a model file on this PC.|Для этой проверки нужны llama.cpp и файл модели на этом ПК.
+eyes.end_no_fit|The model did not fit in any chosen place.|Модель не поместилась ни в одно выбранное место.
