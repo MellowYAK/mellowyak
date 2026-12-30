@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.835 The skills test knows Stop in the language of the request
+2026-12-30. From alpha.834. Yak speaks the language of the request, so his Stop can be Hebrew while the screens are not. The test and the chat bridge know every word for it.
+
 ### Alpha.834 The skills test waits until Yak has finished
 2026-12-30. From alpha.833. While Yak works, Stop stands in his small bubble and not in the chat. The test looked only in the chat, took a working Yak for an idle one after 13 seconds and went on, so tasks were cut short and the next ones never reached him. It now looks for Stop in every window of Yak, and stops him through the same button.
 

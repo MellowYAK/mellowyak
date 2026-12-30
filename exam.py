@@ -87,7 +87,7 @@ class Yak:
         for handle in windows(lambda t:True,"heyyak.exe"):
             try:
                 for item in element(handle).descendants(control_type="Button"):
-                    if item.window_text() in TEXT["ui.stop"]+TEXT["card.stop"] and item.rectangle().width()>0 and item.is_enabled():return item
+                    if item.window_text() in TEXT["ui.stop"]+TEXT["card.stop"]+TEXT["he.card.stop"] and item.rectangle().width()>0 and item.is_enabled():return item
             except Exception:continue # The bubble can close while it is read.
     def empty(self):
         field=self.field();return field is not None and not field.iface_value.CurrentValue.strip()

@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.835 The skills test knows Stop in the language of the request
+2026-12-30. From alpha.834. Yak speaks the language of the request, so his Stop can be Hebrew while the screens are not. The test and the chat bridge know every word for it.
+
 ### Alpha.834 The skills test waits until Yak has finished
 2026-12-30. From alpha.833. While Yak works, Stop stands in his small bubble and not in the chat. The test looked only in the chat, took a working Yak for an idle one after 13 seconds and went on, so tasks were cut short and the next ones never reached him. It now looks for Stop in every window of Yak, and stops him through the same button.
 
