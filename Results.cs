@@ -24,7 +24,7 @@ sealed partial class Calibration {
     static DateTime When(Data row){DateTime t;return DateTime.TryParseExact(Value(row,"time"),"yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out t)?t:DateTime.MinValue;}
     static DateTime Stamp(Data row){return new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(Number(row,"time")).ToLocalTime();}
     static string Day(DateTime t){return t==DateTime.MinValue?"":t.ToString("d MMM HH:mm",Months);}
-    static CultureInfo Months {get {return CultureInfo.GetCultureInfo(language==1?"ru-RU":"en-GB");}}
+    static CultureInfo Months {get {return Tongues.Culture;}}
     static string Cost(Data r){return Money(Number(r,"cost"))+(Number(r,"cost_unknown")>0?" +?":"");}
     // The report is read once for each period. Refresh happens when the page is opened anew.
     async void ReadReport(){

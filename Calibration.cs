@@ -73,12 +73,7 @@ sealed partial class Calibration {
                 return;
             }
             if(args.Length>0)python=args[0];
-            int language=0;
-            try{var prefs=File.ReadAllLines(Path.Combine(home,"preferences.txt"));if(prefs.Length>2)Int32.TryParse(prefs[2],out language);}catch(IOException){}catch(UnauthorizedAccessException){}
-            if(language!=1)language=0;Calibration.language=language;
-            using(var reader=new StreamReader(typeof(Calibration).Assembly.GetManifestResourceStream("languages.txt"))){
-                string line;while((line=reader.ReadLine())!=null){if(line.StartsWith("#") || line.Length==0)continue;var parts=line.Split('|');labels.Add(parts[0],parts[language+1]);}
-            }
+            Tongues.Load(Path.Combine(home,"preferences.txt"),labels);language=Tongues.Language;
             Palette.DrawSafely();var program=new Calibration();var app=new Application();var win=program.Build();win.ContentRendered+=delegate {WhatsNew.Once(win,"studio",L);program.Ask("models.py","--free-cards",false,delegate(Dictionary<string,object> d){},delegate {});}; // Owner's rule: Studio opens with every card empty.
             // When Yak is closed, Studio closes with it.
             using(var leaving=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,"Local\\HeyYak-Leaving")){

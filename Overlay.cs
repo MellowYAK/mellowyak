@@ -60,7 +60,7 @@ sealed partial class Yak {
         // The clock of an earlier message must not close the card of the work.
         if(mode!="say")dismiss.Stop();
         bool fresh=!bubble.IsOpen || cardMode!=mode;cardMode=mode;
-        content.FlowDirection=tongue=="he"?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
+        content.FlowDirection=(tongue==""?Tongues.FromRight:tongue=="he" || tongue=="ar")?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
         var box=new Border {Width=332,Background=CardPaper(),BorderBrush=CardLine(),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16),Padding=new Thickness(cardMode=="work" && Folded?8:16),Child=content,Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=10,ShadowDepth=2,Opacity=.18}};
         box.MouseLeftButtonUp+=delegate {if((DateTime.UtcNow-bubblePressed).TotalSeconds>.5)Open();};
         // Windows puts a popup that is written from the right on the other side of its point, so the frame around it is not.

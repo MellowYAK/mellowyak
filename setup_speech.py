@@ -18,11 +18,15 @@ EXTRA = {"espeech", "qwen", "cosyvoice", "enhance", "hebrew-full"}
 HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "speech_source_manifest.json"
 LABELS = {}
-_LANG = "ru" if "--language" in sys.argv and sys.argv[sys.argv.index("--language")+1:sys.argv.index("--language")+2]==["ru"] else "en"
+_LANG = next((l for l in ("ru","he","ar") if "--language" in sys.argv and sys.argv[sys.argv.index("--language")+1:sys.argv.index("--language")+2]==[l]),"en")
 for _line in (HERE / "languages.txt").read_text(encoding="utf-8-sig").splitlines():
     if _line and not _line.startswith("#"):
         _key, _en, _ru = _line.split("|")
         LABELS[_key] = _ru if _LANG == "ru" else _en
+if _LANG in ("he","ar"):
+    for _line in (HERE / f"languages.{_LANG}.txt").read_text(encoding="utf-8-sig").splitlines():
+        _key, _, _own = _line.partition("|")
+        if _key in LABELS and _own: LABELS[_key] = _own
 
 
 def tr(key, *values):
@@ -110,7 +114,7 @@ def source(root):
 
 def main():
     p = argparse.ArgumentParser(description=tr("speech.install.description"))
-    p.add_argument("--language", choices=["en","ru"], default=_LANG)
+    p.add_argument("--language", choices=["en","ru","he","ar"], default=_LANG)
     p.add_argument("--root", help=tr("speech.install.root_help"))
     p.add_argument("--compute", choices=["cpu","cuda"], default="cpu")
     p.add_argument("--extra", action="append", choices=sorted(EXTRA), default=[])

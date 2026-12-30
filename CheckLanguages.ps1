@@ -10,6 +10,18 @@ foreach($line in Get-Content -Encoding UTF8 languages.txt){
  $slots='\{[0-9]+\}'
  if((([regex]::Matches($a[1],$slots)|ForEach-Object Value|Sort-Object) -join ',') -ne (([regex]::Matches($a[2],$slots)|ForEach-Object Value|Sort-Object) -join ',')){throw ($m.format+' '+$a[0])}
 }
+$english=@{};foreach($line in Get-Content -Encoding UTF8 languages.txt){if(!$line.StartsWith('#')){$a=$line.Split('|');$english[$a[0]]=$a}}
+foreach($file in 'languages.he.txt','languages.ar.txt'){
+ $own=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+ foreach($line in Get-Content -Encoding UTF8 $file){
+  if($line.StartsWith('#')){continue}
+  $a=$line.Split('|')
+  if($a.Count -ne 2 -or !$a[1].Trim() -or !$keys.Contains($a[0]) -or !$own.Add($a[0])){throw ($m.invalid+' '+$file+' '+$a[0])}
+  if((([regex]::Matches($english[$a[0]][1],'\{[0-9]+\}')|ForEach-Object Value|Sort-Object) -join ',') -ne (([regex]::Matches($a[1],'\{[0-9]+\}')|ForEach-Object Value|Sort-Object) -join ',')){throw ($m.format+' '+$file+' '+$a[0])}
+ }
+ # A text that is the same in English and Russian is a name or a sign and stays as it is.
+ foreach($key in $keys){if(!$own.Contains($key) -and !$key.StartsWith('he.') -and $english[$key][1] -cne $english[$key][2]){throw ($m.missing+' '+$file+' '+$key)}}
+}
 $words=Get-Content -Encoding UTF8 -Raw words.json | ConvertFrom-Json
 # Letters outside the Latin alphabet belong in languages.txt or words.json. Ranges such as those that recognise a script are no words.
 $letters='[\u0400-\u04FF\u0590-\u05FF]'
@@ -35,5 +47,5 @@ foreach($f in Get-ChildItem -Path *.cs,*.py,*.cmd,*.ps1,tools/YakCompiler/*.cmd,
  # A unit is a word too: 5 GB is written differently in another language. It stands in languages.txt with its number.
  if($f.Extension -eq '.cs' -and $source -cmatch '"[^"\r\n]{0,12} (?:GB|MB|KB|ms|sec|min|tokens?)(?: ·[^"\r\n]*)?"'){throw ($m.literal+' '+$f.Name+' '+$Matches[0])}
  if($f.Extension -eq '.cs' -and $source -cmatch '"(?!Segoe |Windows work"|404 )[A-Z][a-z]+(?:,? [a-z]+)+[^"]*"'){throw ($m.literal+' '+$f.Name+' '+$Matches[0])}
- if($f.Extension -eq '.cs' -and $source -cmatch '(?:\b(?:Content|Title|ToolTip|Text)\s*=\s*"(?!qwen2\.5:7b"|[0-9]+")[^"]+"|\bAdd\(\w+,\s*"|\bMenuItem\("|MessageBox\.Show\(")'){throw ($m.literal+' '+$f.Name+' '+$Matches[0])}
+ if($f.Extension -eq '.cs' -and $source -cmatch '(?:\b(?:Content|Title|ToolTip|Text)\s*=\s*"(?!qwen2\.5:7b"|[0-9]+")[^"]+"|\bAdd\(\w+,\s*"|\bMenuItem\("|AskBox\.Show\(")'){throw ($m.literal+' '+$f.Name+' '+$Matches[0])}
 }

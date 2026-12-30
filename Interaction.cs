@@ -284,7 +284,7 @@ sealed partial class Yak {
         }catch(Exception){status.Text=L("ui.cannot_save_preferences");return false;}
     }
     bool ConfirmDeveloperMode(){
-        return MessageBox.Show(settingsWindow??this,L(developerPersist.IsChecked==true?"developer.confirm_all":"developer.confirm"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
+        return AskBox.Show(settingsWindow??this,L(developerPersist.IsChecked==true?"developer.confirm_all":"developer.confirm"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
     }
     void DeveloperModeSettings(){
         var stored=ReadDeveloperMode();
@@ -545,7 +545,7 @@ sealed partial class Yak {
         if(!OutsideBrain && WrongRouterKey(provider.SelectedIndex,secret.Password)){status.Text=L("router.wrong");return false;}
         if(!OutsideBrain && (secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text))){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
         if((mode=="chat" || mode=="task") && shareResults.IsChecked==true && askResultSharing.IsChecked==true && !resultConsent.Contains(provider.SelectedIndex)){
-            if(MessageBox.Show(this,String.Format(L("agent.share_consent"),provider.SelectedItem),Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.Yes)==MessageBoxResult.Yes)
+            if(AskBox.Show(this,String.Format(L("agent.share_consent"),provider.SelectedItem),Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.Yes)==MessageBoxResult.Yes)
                 resultConsent.Add(provider.SelectedIndex);
             else shareResults.IsChecked=false;
         }
@@ -560,6 +560,6 @@ sealed partial class Yak {
         if(mode=="chat" && shareResults.IsChecked==true)fields+=", "+L("bridge.results");
         if(mode=="chat" && agentTools.IsChecked==true)fields+=", "+L("agent.schemas");
         if(memory.IsChecked==true || mode=="chat" || mode=="task") fields+=", "+L("provider.context");
-        return MessageBox.Show(this,String.Format(L("provider.confirm"),provider.SelectedItem,fields),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
+        return AskBox.Show(this,String.Format(L("provider.confirm"),provider.SelectedItem,fields),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
     }
 }

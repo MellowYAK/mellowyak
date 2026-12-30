@@ -1,0 +1,4367 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
+ui.settings|הגדרות
+ui.tray|הסתרה למגש
+ui.reduce_motion|פחות תנועה
+ui.ollama_model_on_this_pc|מודל Ollama במחשב הזה
+ui.save|שמירה
+ui.choose_a_window|בחירת חלון
+ui.refresh|רענון
+ui.mic|מיקרופון
+ui.send|שליחה
+ui.approve|אישור
+ui.stop|עצירה
+stream.failed|התשובה מהמודל נקטעה או שלא היה אפשר לקרוא אותה בבטחה.
+stream.progress|חלק מהצעדים כבר החזירו תוצאות. כדאי לבדוק את הפעילות ואת החלון הנוכחי לפני שמנסים שוב פעולה כלשהי.
+ui.input_cleanup_unknown|לא היה אפשר לוודא שכל המקשים והכפתורים שוחררו. לפני שממשיכים, יש לבדוק שאין בחלון מקשים או כפתורי עכבר תקועים. את התוצאה רושמים דרך הבדיקה.
+action.input_cleanup|שחרור מקשים וכפתורים
+review.input_cleanup|יאק לא הצליח לוודא שכל המקשים והכפתורים שוחררו. יש לבדוק אם מקשים או כפתורי עכבר תקועים ולשחרר אותם בדרך שנוחה לכם. בחרו "זה קרה" רק אחרי שווידאתם שהכול שוחרר. אם לא בטוחים, בחרו "עצירה".
+ui.click_to_dictate_right_click_to_type|לחיצה להכתבה · לחיצה ימנית להקלדה
+ui.hide|הסתרה
+ui.exit|יציאה
+ui.choose_a_window_and_ask_about_it|בחרו חלון ושאלו עליו.
+ui.starting_microphone|מפעיל את המיקרופון…
+ui.listening|מקשיב…
+ui.review_and_send|כדאי לבדוק ולשלוח.
+ui.no_speech_detected_try_typing|לא נשמע דיבור. אפשר לנסות להקליד.
+ui.check_windows_dictation_and_microphone_access_you_can_type_here|יש לבדוק את ההכתבה של Windows ואת הגישה למיקרופון. אפשר להקליד כאן.
+message.closed|לחצתי על "{0}" וההודעה נסגרה.
+page.open_now|הדף פתוח: {0}
+stop.done|נעצר. מה שכבר נעשה נשאר כמו שהוא.
+ui.stopped|נעצר.
+ui.cancelled_before_execution_no_changes|הפעולה שביקשתם בוטלה לפני הביצוע. היא לא שינתה דבר.
+ui.applying|מבצע…
+ui.reading_the_selected_window|קורא את החלון שנבחר…
+ui.reading|קורא · 
+ui.verified|אומת · 
+ui.applying_step|מבצע · 
+ui.outcome_unknown_check_the_window_before_retrying|אני לא יודע אם הצעד האחרון הושלם. כדאי להסתכל על החלון לפני שמבקשים שוב.
+ui.window_changed_or_worker_stopped_refresh|החלון השתנה או שתהליך העבודה נעצר. יש לרענן.
+ui.select_a_window_enter_a_request_and_check_the_model|יש לבחור חלון, לכתוב בקשה ולבדוק את המודל.
+ui.check_the_window_and_local_model|יש לבדוק את החיבור, המודל או החלון שנבחר · 
+ui.check_setup|יש לבדוק את ההתקנה · 
+ui.cannot_save_preferences|לא ניתן לשמור את ההעדפות.
+visual.assist|עזרה בראייה בזמן פעולות (ייתכן שתמונות מסך יישלחו לספק הראייה שנבחר)
+web.mode|איך לפעול בדפדפן
+web.hybrid|משולב: אוטומציה של הדפדפן יחד עם עכבר ומקלדת
+web.playwright|אוטומציה של הדפדפן בלבד
+web.physical|עכבר ומקלדת אמיתיים בלבד
+visual.observing|בודק את המסך אחרי הפעולה.
+visual.unavailable|לא היה אפשר לבדוק את המסך, ולכן התוצאה לא אומתה בעין.
+verification.repeat|האימות שממתין: {0}. אפשר לענות, לבקש הסבר או לומר "ביטול האימות".
+verification.cancelled|האימות שהמתין בוטל. שום פעולת אימות לא בוצעה שוב.
+verification.help|אפשר לענות או לתקן את התשובה בשיחה, או בקול כשהוא זמין. כדי לשמוע שוב אומרים "לחזור על האימות"; כדי לעצור אומרים "ביטול האימות".
+agent.window_not_foreground|התוכנה נפתחה, אבל לא הצלחתי להביא את החלון שלה קדימה. המשימה לא הושלמה.
+agent.window_opened|החלון של התוכנה פתוח ומלפנים.
+ui.worker_disconnected|תהליך העבודה התנתק.
+ui.could_not_stop_worker_check_the_target|לא היה אפשר לעצור את תהליך העבודה. יש לבדוק את החלון.
+ui.read_only|רק להסתכל, בלי לשנות דבר
+ui.change_blocked_in_read_only_mode|השינוי נחסם, כי המצב הוא קריאה בלבד.
+ui.stopped_at_six_changes_check_progress|המשימה הגיעה למגבלה. כדאי לבדוק מה כבר נעשה.
+ui.stopped_to_avoid_repeating_a_step|נעצר כדי לא לחזור על אותו צעד.
+ui.target_changed_refresh|היעד השתנה. יש לרענן.
+ui.model_reply|תשובת המודל
+ui.local_model|מודל מקומי
+ui.speak_replies|הקראת התשובות
+ui.include_window_image|צירוף תמונת החלון
+ui.remember_chat|לזכור את השיחה
+ui.browser_controls|פקדי הדפדפן
+ui.voice_unavailable|הקול לא זמין
+ui.stop_shortcut_unavailable|קיצור העצירה לא זמין
+ui.models|מודלים
+ui.reset|איפוס
+ui.history|היסטוריה
+ui.clear|ניקוי
+ui.erase_local_history|למחוק את כל השיחות הקודמות במחשב הזה? אי אפשר יהיה לשחזר אותן.
+ui.tools|כלים
+ui.call|הפעלה
+ui.image_may_include_private_data|התמונה עשויה לכלול מידע פרטי
+ui.check_read_only_mode_and_input|יש לבדוק את מצב הקריאה בלבד ואת הקלט
+ui.ollama_only|רק עם Ollama
+ui.load_gguf|טעינת קובץ GGUF
+ui.unload|פריקה מהזיכרון
+ui.unloaded|נפרק מהזיכרון
+ui.context|הקשר
+ui.gpu_layers|שכבות GPU
+ui.check_server|בדיקת השרת
+ui.select_trusted_llama_server_exe|בחירת קובץ llama-server.exe מהימן
+ui.port_in_use|היציאה תפוסה
+ui.loading_model|המודל נטען
+ui.no_saved_actions|אין פעולות שמורות
+ui.reuse_request|לבצע שוב בקשה קודמת
+ui.choose_trusted_python_3_12|בחירת Python 3.12 מהימן
+ui.chat_without_window|שיחה בלי חלון
+ui.missing_dependency|חסר רכיב נדרש
+locale.label|שפה (משתנה אחרי הפעלה מחדש)
+voice.label|זיהוי הדיבור של Windows
+studio.tune|כוונון אוטומטי
+tools.none|אין כלים
+tune.progress|{0} תהליכונים · {1}/3
+tune.result|{0} · {1} תהליכונים · {2} שנ׳
+tune.default|ברירת מחדל
+history.clear|נוקה
+action.select|בחירה
+action.toggle|החלפת מצב
+action.fill|מילוי
+role.TabItem|טאב
+role.Edit|שדה טקסט
+role.ListItem|פריט ברשימה
+role.CheckBox|תיבת סימון
+effect.unknown|לא ידוע
+effect.cancelled|בוטל
+effect.verified|אומת
+effect.server_error|שגיאת שרת
+effect.server_replied|השרת ענה
+tools.call|הפעלת כלי
+provider.local|מנוע מקומי
+provider.model|המודל שבשימוש
+provider.key|המפתח שלך (הוא כמו סיסמה)
+provider.confirm|לשלוח את הבקשה הזאת אל {0}? המידע עשוי לכלול {1}. ייתכן חיוב על כמה פניות למודל.
+provider.goal|טקסט הבקשה
+provider.controls|הפקדים הגלויים והערכים שלהם
+provider.image|צילומי חלון
+provider.context|שיחות אחרונות
+provider.local_only|הפקד הזה דורש מנוע מקומי.
+mode.silent|שקט · בלי להזיז את העכבר
+window.presented|חלון התוכנה גלוי ונמצא מקדימה.
+window.not_presented|לא הצלחתי לוודא שחלון התוכנה גלוי ונמצא מקדימה.
+page.reading|עובר על כל הדף ושואל את המומחה...
+page.closing|סוגר את מה שמסתיר את הדף: {0}
+small.open|לפתוח את השיחה המלאה
+small.scrolling|אני גולל
+small.replaced|עצרתי ועובר לבקשה החדשה.
+word.slower|לאט יותר
+word.faster|מהר יותר
+small.more|לחיצה מציגה את כל התשובה
+small.steer|אפשר לומר: יותר מהר, יותר לאט או עצור
+small.tell_why|לחיצה כאן כדי לספר לי מה לא היה טוב
+fun.laptop_take|רגע, מוציא את המחשב שלי
+fun.laptop_side|הנה הוא, המחשב שלי
+fun.laptop_bag|הוא בתיק שלי, רגע
+fun.laptop_type|מקליד, עוד רגע
+fun.laptop_awake|הנה, התעורר
+fun.laptop_stuck|המכסה קצת תקוע
+fun.think|תנו לי לחשוב
+fun.book|אציץ גם בספר שלי
+fun.head|אממ, איך זה היה
+fun.magnifier_pocket|מוציא את הזכוכית המגדלת
+fun.magnifier_other|ומה יש כאן
+fun.lost|רגע, איפה הזכוכית המגדלת שלי?
+fun.found|מצאתי!
+feel.setting|ליאק יש רגשות: הוא יכול להיפגע או לכעוס, והוא גם סולח (הוא תמיד עושה מה שמבקשים)
+feel.hurt1|זה קצת פגע בי.
+feel.hurt2|אאוץ'. זה לא היה נעים.
+feel.hurt3|אני באמת משתדל, אתם יודעים. זה מעליב.
+feel.angry1|עכשיו אני כועס.
+feel.angry2|הממ. אני אעזור בכל מקרה, אבל בלי חיוך.
+feel.angry3|זה ממש לא יפה. אני צריך קצת זמן.
+feel.moment|תודה שאמרתם. תנו לי עוד כמה דקות.
+feel.forgive1|טוב, סלחתי.
+feel.forgive2|סלחתי. שוב חברים!
+feel.forgive3|בסדר, זה מאחורינו. מה עושים עכשיו?
+feel.over|טוב, כבר עבר לי. סלחתי.
+small.scroll_over|הגלילה כבר הסתיימה. אפשר לומר "תגלול" כדי להמשיך.
+fun.laptop|רגע, בודק אצלי במחשב
+fun.knock_laptop|נו, מחשב, תתעורר!
+fun.magnifier|קורא מקרוב
+fun.fix_glasses|רגע, המשקפיים החליקו
+instant.at_end|הדף כבר בסופו. אפשר לומר "תגלול למעלה" כדי לחזור.
+instant.at_start|הדף כבר בתחילתו. אפשר לומר "תגלול" כדי לרדת.
+instant.glide|אני גולל. אפשר להגיד: יותר מהר, יותר לאט, או תעצור.
+instant.glide_faster|גולל מהר יותר.
+instant.glide_slower|גולל לאט יותר.
+instant.glide_stopped|עצרתי כאן.
+instant.result|{0} = {1}. קראתי את זה בחלון {2}.
+instant.done|בוצע: {0}
+instant.pressed|לחצתי על {0}.
+instant.row_pressed|לחצתי על הכול לפי הסדר: {0}
+instant.chosen|נבחר: {0}
+instant.tabs_closing|סוגר {0} טאבים
+instant.tabs_kept|סגרתי {0} טאבים. נשאר פתוח רק {1}.
+instant.tabs_left|סגרתי {0} טאבים, אבל אלה עדיין פתוחים: {1}
+instant.tabs_only|רק {0} פתוח, אין טאבים אחרים לסגור.
+instant.opened|{0} פתוח ונמצא מקדימה.
+instant.opened_message|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?
+way.no_button|כרגע אין "{0}" ללחוץ עליו ב-{1}, ולכן לא לחצתי על כלום. מה לעשות במקום זה?
+way.named|החלון הקטן "{0}" פתוח ומחכה לתשובה, ולכן אי אפשר ללחוץ על מה שמאחוריו. על איזה כפתור ללחוץ בו?
+way.unnamed|חלון קטן פתוח ומחכה לתשובה, ולכן אי אפשר ללחוץ על מה שמאחוריו. על איזה כפתור ללחוץ בו?
+instant.no_window|{0} כבר רץ, אבל לא מציג חלון, ופתיחה נוספת לא עזרה. אפשר לסגור אותו ולפתוח מחדש. עבודה שלא נשמרה בו עלולה ללכת לאיבוד. לעשות את זה?
+instant.opened_quietly|{0} פתוח. החלון שלך נשאר מקדימה.
+instant.renamed|השם של {0} הוא עכשיו {1}.
+instant.moved|{0} נמצא עכשיו בתיקייה {1}.
+instant.unchanged|שלחתי "{0}", אבל לא נראה שינוי על המסך.
+instant.unknown|התחלתי "{0}", אבל לא הצלחתי לוודא את התוצאה. כדאי לבדוק את המסך לפני ניסיון נוסף.
+desktop.fast_moved|הסמן הגיע למקום המבוקש.
+desktop.fast_unverified|לא הצלחתי לוודא שהסמן זז. כדאי לבדוק איפה הוא נמצא לפני ניסיון נוסף.
+mode.active|פעיל · עכבר ומקלדת
+mode.warn|שליטה פעילה · עוצרים עם Ctrl+Alt+Esc
+mode.unavailable|המצב הפעיל דורש את קיצור העצירה לשעת חירום.
+mode.control|יאק רשאי להשתמש בעכבר ובמקלדת
+mode.input_required|כרגע יאק לא רשאי להשתמש בעכבר ובמקלדת. אפשר לאשר זאת בהגדרות, תחת "הרשאות", ואז לבקש שוב. שום דבר לא נלחץ.
+mode.silent_prompt|שליטה ברקע
+mode.pointer|עכבר
+mode.keyboard|מקלדת
+tune.speed|מהירות מרבית
+tune.balance|מאוזן
+tune.quality|דיוק התשובות
+tune.context|הקשר ארוך
+tune.resources|חיסכון במשאבים
+tune.summary|{0} · {1} תהליכונים · אצווה {2} · הקשר {3} · {4} → {5} טוקנים לשנייה · {6}/3 נכונות
+tune.failed|לא נמצאה תצורה תקינה. ההגדרות הקודמות נשמרו.
+ready.check|בדיקה שכל החלקים של יאק במקום
+ready.python|גרסת Python {0} · {1} מעבדים לוגיים
+ready.ram|זיכרון פנוי במחשב {0} / {1} GB
+ready.gpu|{0} · זיכרון פנוי בכרטיס המסך {1} / {2} MB
+ready.no_gpu|אין נתונים על הזיכרון של כרטיס NVIDIA
+ready.desktop|שליטה בשולחן העבודה (psutil, pywinauto)
+ready.capture|צילום חלונות (Pillow)
+ready.stop|קיצור עצירת חירום
+ready.present|זמין
+ready.missing|לא זמין
+ready.cloud|הגישה לענן לא נבדקה. שום בקשה לא נשלחה.
+ready.credentials|הוזנו מודל ומפתח לשיחה הזאת
+ready.count|השרת המקומי ענה · {0} מודלים
+ready.match|המודל שנבחר נמצא ברשימה
+ready.pick|יש לבחור מודל דרך הגדרות › מודלים.
+ready.offline|יש לבדוק את השרת המקומי ביציאה {0}.
+ready.pending|פעולות שלא הוכרעו: {0}
+review.check|בדיקת התוצאה הקודמת
+review.entry|{0} · משימה {1} · צעד {2} · {3}
+review.prompt|ייתכן שפעולה קודמת בוצעה לפני שקרתה שגיאה. זו לא הגדרה של אישורים. יש לבדוק את התוצאה ואז לבחור אם זה קרה או לא קרה. אם לא בטוחים, בחרו "עצירה". יאק לא יחזור על הפעולה בעצמו.
+review.none|אין פעולות שלא הוכרעו.
+review.not_started|הפעולה הזאת לא נשלחה ולא שינתה דבר.
+review.request_history|זה נוגע רק לפעולה שנחסמה; שאר הפעולות שבבקשה נפרדות ורשומות בפעילות.
+review.blocked|לפעולה קודמת יש תוצאה לא ידועה; זו לא הגדרה של אישור פעולות. פעולות חדשות שמשנות משהו חסומות עד שזה ייפתר, אבל עדיין אפשר להסתכל ולקרוא. כדי לבדוק או לפתור, בחרו "בדיקת התוצאה הקודמת" מתחת לשיחה. אפשר לאשר פעולה חסומה אחת, פעם אחת; שאר הפעולות יישארו חסומות והתוצאה הקודמת תישאר לא ידועה. יאק לא יחזור על הפעולה ההיא בעצמו.
+review.operation_recovery|התוצאות הקודמות עדיין לא ידועות ({0}). האישור הוא רק לפעולה שמוצגת למטה, ופעם אחת בלבד. שאר הפעולות יישארו חסומות והתוצאות הקודמות לא ישתנו.
+review.yes|זה קרה
+review.no|זה לא קרה
+review.acknowledge_unknown|סיום הבדיקה בלי לאשר
+review.unknown_notice|התוצאה הקודמת תישאר לא ידועה. יאק לא יחזור על הפעולה ולא יחשיב אותה כהצלחה.
+review.risk_title|תוצאת הפעולה הקודמת לא ידועה — כדי להמשיך יש לקבל את הסיכון
+review.risk_statement|היעד לא נרשם. יאק לא יכול לדעת איזה חלון, קובץ, תוכנה או תהליך אולי הושפעו.\nבקבלת הסיכון אני מאשר/ת שייתכן שהפעולה הקודמת בוצעה. יאק לא יחזור עליה ולא יסמן שהצליחה או שלא קרתה. שינויים חדשים במשימות הבאות יהיו מותרים, גם במקומות שהפעולה הקודמת אולי נגעה בהם. התוצאה הלא ידועה תישאר בהיסטוריה. אפשר לבטל את קבלת הסיכון בכל עת, ואז השינויים ייחסמו שוב. סימונים של מקשים או כפתורים שאולי לא שוחררו עדיין חוסמים כל שינוי.
+review.risk_accept|קבלת הסיכון והמשך למשימות חדשות
+review.risk_cancel|לא לקבל — השינויים יישארו חסומים
+review.risk_known|ידוע לי מה קרה — בחירת התוצאה
+review.risk_active|הסיכון התקבל בתאריך {0}. התוצאה עדיין לא ידועה. ביטול הקבלה יחזיר את החסימה.
+review.risk_revoke|ביטול קבלת הסיכון
+review.risk_revoke_confirm|לבטל את קבלת הסיכון? מרגע זה השינויים ייחסמו שוב, עד שהתוצאה תוכרע או שהסיכון יתקבל מחדש.
+review.risk_saved|הסיכון התקבל עבור הפעולה הזאת. התוצאה שלה עדיין לא ידועה.
+review.risk_revoked|קבלת הסיכון בוטלה. הפעולה שוב חוסמת שינויים.
+review.legacy_context|הפעולה הקודמת: {0} · {1} · פקד: {2} · דרך הביצוע: {3}.
+review.legacy_notice|הרישום המקורי לא מראה מה הפעולה עשתה ובמה היא נגעה. התוצאה שלה עדיין לא ידועה. אם אי אפשר לוודא מה קרה, יש לעצור את הבדיקה. יאק לא יחזור על הפעולה בעצמו.
+review.target|היעד שנרשם: תוכנה {0}, סוג חלון {1}
+review.associated|חלון שאולי קשור (לא אושר שהוא היעד): תוכנה {0}, סוג חלון {1}
+review.target_missing|לא נרשם יעד לפעולה הזאת.
+review.value_unknown|לא ידוע
+review.dispatch|שליחה לביצוע: {0}
+review.dispatch_attempted|היה ניסיון, התוצאה לא ידועה
+review.approval|הפעולה אושרה, אבל לא נרשם שהיא נשלחה לביצוע.
+review.missing|לא נרשם: {0}
+review.verify_present|חלון שמתאים ליעד שנרשם קיים כרגע; זה לא מוכיח שהפעולה הקודמת בוצעה.
+review.verify_gone|היעד שנרשם כבר לא קיים.
+review.verify_failed|היה ניסיון לאמת, אבל הוא לא הושלם.
+review.verify_missing|אי אפשר לאמת: לא נרשם יעד.
+review.verify_incomplete|פרטי היעד שנרשמו חלקיים, ולכן לא היה אפשר לאמת.
+review.outcome_unknown|התוצאה של הפעולה הקודמת עדיין לא ידועה.
+review.confirm_hint|הבחירה "זה קרה" או "זה לא קרה" רושמת תוצאה עובדתית ומסירה את החסימה. קבלת הסיכון רושמת שהדבר נשאר לא ודאי, בלי לאשר את התוצאה, ואפשר לבטל אותה.
+review.why_blocked|פעולות חדשות שמשנות משהו חסומות עד שזה ייפתר; עדיין אפשר להסתכל ולקרוא.
+review.no_auto_resolve|הבדיקה הזאת לא פותרת בעצמה את הפעולה הקודמת; כדי לאפשר פעולות חדשות יש לבחור תוצאה או לקבל את הסיכון.
+review.field_target|יעד
+review.field_control|פקד
+review.field_dispatch|דרך הביצוע
+review.risk_not_proof|קבלת הסיכון אינה הוכחה שהפעולה בוצעה.
+effect.observed|המשתמש אישר שהיה שינוי
+effect.absent|המשתמש אישר שלא היה שינוי
+review.busy|משימה אחרת פעילה. יש להמתין או לעצור אותה לפני הבדיקה.
+task.audit|בדיקת פקדים אחרונה: {0}/{1} שינויים עדיין מאומתים. את המטרה הכללית יש לבדוק בנפרד.
+setup.open|חיבור מודל
+setup.welcome|איפה כדאי לי לחשוב?
+setup.stage|HEY YAK    /    שלב {0} מתוך 3
+setup.intro|בחרו בית למודל שלכם. אפשר להחליף אחר כך בהגדרות.
+setup.tip|אפשר להכיר את יאק כבר עכשיו ולסיים את ההגדרה אחר כך.
+setup.local|במחשב הזה
+setup.cloud|דרך API בענן
+setup.pc_note|בחרו מודל מקומי שכבר פועל. יאק משווה הגדרות ושומר את התוצאה התקינה הטובה ביותר.
+setup.api_note|אפשר להשתמש במפתח שלכם עם GPT, Claude, OpenRouter, Gemini או DeepSeek.
+setup.local_help|קודם יש להפעיל את Ollama או את llama.cpp. עם Ollama יאק משווה הגדרות מעבד. עם llama.cpp הוא משווה רק את מטמון הבקשות.
+setup.cloud_help|הדביקו מפתח כדי לטעון את המודלים. השמירה מחליפה את המפתח המוצפן של הספק הזה בחשבון Windows שלכם. הבדיקה עשויה לעלות כסף.
+setup.engine|מנוע הרצה
+setup.provider|ספק
+setup.model|המודל שנבחר
+setup.profile|מטרת הכוונון
+setup.python|כדי להמשיך יש לבחור Python 3.12 מהימן.
+setup.later|הגדרה אחר כך
+setup.back|חזרה
+setup.connect|בדיקה ושמירה
+setup.optimize|כוונון אוטומטי ושמירה
+setup.required|יש להזין מזהה מודל, ולשימוש בענן גם מפתח API.
+setup.failed|יש לבדוק את Python, את הספק ואת מזהה המודל. אפשר לנסות שוב או לחזור.
+setup.connected|המודל שנבחר ענה. ההגדרות נשמרו.
+setup.session|יש להזין את מפתח ה-API לשיחה הזאת.
+setup.done|מוכן לשיחה
+setup.saved|הבחירה נשמרה במחשב הזה. כדאי להתחיל בשיחה בכתב.
+setup.enter|פתיחת Hey Yak
+setup.pass|בודק את מטמון הבקשות · {0}/8
+setup.cache|מטמון הבקשות: {0} · חציון {1} שנ׳
+setup.on|פועל
+setup.off|כבוי
+lab.results|תוצאות בדיקות המודל
+lab.rollback|שחזור הקודם
+lab.none|אין פרופיל קודם למודל הזה.
+lab.restored|הפרופיל שוחזר ויפעל מהבקשה הבאה.
+lab.current|ההגדרות הפעילות · {0}
+lab.options|תהליכונים {0} · אצווה {1} · הקשר {2} · שכבות GPU {3}
+lab.cache|מטמון הבקשות · {0}
+lab.row|{0} · {1} · {2}/3 · {3} טוקנים לשנייה · {4} שנ׳
+lab.candidate|תצורה {0}/{1} · {2}
+lab.split|חלוקה בין כרטיסי המסך לפי הסדר שלהם (רשות), למשל 2,1. אם משאירים ריק, החלוקה אוטומטית.
+lab.invalid|יש להזין 2–16 מספרים שלמים בין 1 ל-10000, מופרדים בפסיקים וללא רווחים.
+memory.removed|רשומות מתאימות שהוסרו: {0}
+memory.ask|זה עניין פרטי. לזכור אותו?
+memory.not_kept|פרט אחד מההודעה הזאת לא נשמר בזיכרון.
+memory.kind.person|עליך
+memory.kind.program|תוכנה
+memory.kind.method|איך עושים
+memory.kind.matter|בתהליך
+memory.kind.map|מפת התוכנה
+memory.kind.lesson|נלמד מכישלון
+memory.kind.site|דף באתר
+mem.learned_these|זה מה שלמדתי, ואני זוכר את זה מעכשיו:
+mem.from_reviews|מתוך הביקורות שלך
+mem.nothing_new|אין כאן משהו חדש ללמוד.
+mem.learning|למידה
+mem.learn.wrong|לא עבד, פתוח
+mem.learn.worked|עבד, עוד לא נוצל
+mem.learn.handled|טופל
+mem.learn.open|תיקונים שצריך להוכיח
+mem.learn.learned|נלמד
+memory.kind.verdict|המשוב שלך
+memory.status.wrong|לא עבד
+memory.status.worked|עבד
+memory.status.handled|טופל
+memory.kind.taught|לימדת את יאק
+diag.feedback|ייצוא של מה שעבד ומה שלא
+diag.feedback_notice|הקובץ מכיל את השיחות שסימנת "זה לא עבד", את המשימות שסימנת "זה עבד" ואת מה שלימדת את יאק. הוא עשוי להכיל טקסט פרטי. מה שכבר טופל לא נכלל. שום דבר לא נשלח.
+diag.feedback_done|נשמר. לא עבד: {0}. עבד: {1}. כבר טופל ולא נכלל: {2}.
+mem.lesson.no_visible_effect|זה לא שינה דבר.
+mem.lesson.led_to_message|זה רק פתח הודעה של התוכנה.
+mem.lesson.same_state_again|זה החזיר לאותו מקום.
+mem.lesson.menu_entry_unavailable|לא היה פריט שמיש בשם הזה.
+mem.lesson.operation_unavailable|הפקד לא תומך בפעולה הזאת.
+mem.lesson.pattern_unavailable|הפקד לא הגיב לזה.
+mem.lesson.instead|זה עבד במקום: {0}
+memory.status.active|פעיל
+memory.status.done|הסתיים
+memory.status.deprecated|הוחלף
+memory.status.failed|נכשל
+memory.status.learned|נלמד והוכח
+memory.status.open|תיקון, עוד לא הוכח
+memory.source.user|אמרת את זה
+memory.source.review|מהמשוב שלך
+memory.source.observed|יאק ראה שזה עובד
+memory.source.web|נמצא ברשת ואומת
+memory.confidence|ביטחון: {0}%
+rate.question|זה עבד?
+rate.worked|זה עבד
+rate.failed|זה לא עבד
+rate.saving|שומר...
+rate.thanks_worked|תודה. יאק יעשה את זה כך גם בפעם הבאה.
+rate.thanks_failed|תודה. בפעם הבאה יאק יחפש דרך אחרת.
+rate.not_saved|התשובה לא נשמרה. אפשר לנסות שוב.
+rate.details|הוספת פרטים
+rate.what_failed|מה השתבש?
+rate.what_worked|יש מה לשפר?
+rate.kind.nothing|לא קרה כלום
+rate.kind.missed|הלחיצה הייתה במקום הלא נכון או לא טובה
+rate.kind.wrong|נעשה משהו אחר
+rate.kind.partly|זה עבד רק בחלקו
+rate.kind.said_failed|זה עבד, אבל יאק אמר שזה נכשל
+rate.kind.slow|זה היה איטי מדי
+rate.kind.extra|יאק המשיך ועשה יותר ממה שביקשתי
+rate.about|במה מדובר?
+rate.scope.task|כל הבקשה הזאת
+rate.scope.last|רק הפעולה האחרונה
+rate.scope.chat|כל השיחה
+rate.words|במילים שלך (לא חובה)
+rate.picture|הוספת תמונות
+rate.pictures|תמונות
+rate.paste|הדבקת תמונה
+rate.picture_count|תמונות שנוספו: {0}
+rate.no_picture|לא נוספה תמונה.
+rate.private|זה נשאר במחשב הזה.
+rate.send|שליחה
+rate.details_saved|תודה. הפרטים נשמרו.
+outside_brain.notice|סוכן חיצוני במחשב הזה עונה במקום המודל שלך.
+outside_brain.connection|סוכן חיצוני (המודל שלך לא בשימוש)
+outside_brain.address|הסוכן החיצוני לא הופעל: הכתובת שלו חייבת להיות במחשב הזה (127.0.0.1). שום דבר לא נשלח.
+outside_brain.token|הסוכן החיצוני לא הופעל: אסימון הגישה שלו חסר או לא תקין. שום דבר לא נשלח.
+outside_brain.unreachable|הסוכן החיצוני לא עונה. יש להפעיל אותו ולנסות שוב.
+outside_brain.name|סוכן חיצוני
+outside_brain.wait|הסוכן החיצוני בוחר את הצעד הבא · {0}
+agent.presence_question|הדף מבקש סימן שיש כאן אדם: "{0}". זו החלטה שלך, ולכן עוד לא לחצתי. ללחוץ עליו בשבילך עכשיו?
+agent.launch_ended|לא נפתח: {0}. התוכנה נסגרה מיד אחרי ההפעלה, בלי חלון.
+doing.find|מחפש את התוכנה
+doing.open|פותח את התוכנה
+doing.page|פותח את הדף
+doing.windows|בודק אילו חלונות פתוחים
+doing.front|מביא את החלון קדימה
+doing.close|סוגר את החלון
+doing.exit|סוגר את התוכנה
+doing.check|בודק את התוצאה
+doing.controls|מחפש כפתורים ושדות
+doing.look|מסתכל על החלון
+doing.type|מקליד
+doing.keys|לוחץ על מקשים
+doing.click|לוחץ
+doing.scroll|גולל
+doing.drag|גורר
+doing.point|מזיז את הסמן
+instant.opened_through|{0} נפתח. הוא מוצג בחלון הזה: {1}
+memory.counts|עבד: {0} · נכשל: {1}
+goal.label|הטקסט שאמור להופיע (לא חובה)
+goal.open_typed|התוכנה המבוקשת נפתחה והטקסט אומת.
+goal.document_saved|המסמך נשמר במקום המבוקש.
+goal.control_opened|התצוגה המבוקשת פתוחה.
+goal.help|נבדק במחשב הזה אחרי התשובה האחרונה. נבדקים רק פקדים גלויים ונגישים.
+goal.found|הטקסט הצפוי נמצא בחלון שנבחר.
+goal.missing|הטקסט הצפוי לא נמצא בחלק הנגיש שנבדק. כדאי לבדוק את התוצאה.
+goal.tab|הטאב נבחר. כדי להמשיך יש לרענן ולבחור את החלון המעודכן.
+tab.list|רשימת הטאבים
+tab.select|מעבר
+tab.count|טאבים נגישים: {0}
+tab.window|קודם יש לבחור חלון של דפדפן.
+tab.required|כדי לעבור יש לבחור טאב ולכבות את מצב הקריאה בלבד.
+tab.ambiguous|הטאב חסר או שיש כמה באותו שם. יש לרענן את הרשימה.
+plan.title|תוכנית המשימה
+plan.count|תוכנית · {0} הושלמו · {1} ממתינים
+plan.add|הוספת צעד
+plan.list|הצגת התוכנית
+plan.clear|ניקוי התוכנית
+plan.next|הבא · {0} · {1}
+plan.review|יש לבדוק את התוצאה בתוכנה {0} לפני שממשיכים · {1}
+plan.help|בחרו חלון, כתבו בקשה והוסיפו צעד. הצעדים נשמרים באופן פרטי במחשב הזה.
+plan.refresh|התוכנית השתנתה בחלון אחר של יאק. כדאי לעבור על הצעדים המעודכנים.
+plan.error|התוכנית לא זמינה או בשימוש. יש לסגור את החלונות האחרים של יאק ולפתוח אותו מחדש.
+plan.select|יש לבחור חלון פתוח ולכתוב בקשה.
+plan.full|עד 40 צעדים ממתינים בכל תוכנית.
+plan.added|הצעד נשמר. אפשר לבחור חלון לפעולה הבאה.
+plan.target|יש לרענן ולבחור חלון ששייך לתוכנה {0}.
+plan.confirm|לבצע בתוכנה {0}? בקשה: {1} · טקסט צפוי: {2}
+plan.verified|האם בדקת את היעד ווידאת שהצעד הזה הושלם?
+plan.replace|להחליף את הצעד הזה בבקשה החדשה שבתיבת הטקסט? יש לכלול רק מה שעוד לא נעשה.
+plan.edit|לפני החלפת הצעד יש לבחור חלון ולכתוב בקשה חדשה שמתארת רק את מה שעוד לא נעשה.
+plan.recorded|נרשם שהצעד הושלם. כדי להמשיך יש לבחור חלון מחדש.
+plan.item|{0} · {1} · טקסט צפוי: {2}
+plan.erase|להסיר את התוכנית הזאת? זה לא יבטל פעולות שנעשו ולא ינקה רישומים שלא הוכרעו.
+plan.run|ביצוע הצעד הבא
+plan.done|אושר שהושלם
+plan.remaining|החלפה במה שנשאר לעשות
+plan.inspect|יש לבדוק את היעד ואת הצעד הזה בתוכנית. אין ניסיון חוזר אוטומטי.
+plan.evidence|בדיקת הפעילות של הצעד
+plan.empty|לא נשמרו רישומי פעולות לצעד הזה. יש לבדוק את היעד ישירות.
+plan.pause|השהיה ובדיקת ההתקדמות
+setup.other|ספק Gemini או DeepSeek
+desktop.tip|גרירה להזזה · לחיצה לשיחה · לחיצה ימנית לתפריט
+desktop.prompt|כתבו הודעה, או בחרו חלון למשימה.
+desktop.key|יש להזין מפתח לשיחה הזאת
+desktop.rest|מוכן לשיחה
+desktop.sleep|נח
+desktop.listen|מקשיב…
+desktop.speaking|מדבר…
+desktop.think|חושב…
+desktop.work|עובד על זה…
+desktop.ask|צריך החלטה
+desktop.done|סיימתי
+desktop.error|משהו דורש בדיקה
+desktop.stop|נעצר
+desktop.tools|עבודה עם חלון
+desktop.chat|שיחה
+pet.classic|הציור הישן של יאק
+pet.size|הגודל של יאק
+pet.reset|חזרה לגודל ולמקום הרגילים
+chat.normal|סגנון רגיל
+chat.pro|מקצועי
+chat.warm|ידידותי
+chat.fun|שובב
+chat.short|תמציתי
+chat.preview|הצגת תחילת התשובה מעל יאק
+chat.keyError|לא היה אפשר לגשת למפתח המוגן.
+chat.stored|המפתח נשמר למשתמש Windows הזה.
+chat.removed|המפתח הוסר.
+chat.store|שמירת המפתח
+chat.remove|הסרת המפתח
+chat.attached|הקובץ צורף. אפשר לכתוב את השאלה.
+chat.badFile|יש לבחור טקסט UTF-8 עד 64 KB, או קובץ תמונה או שמע נתמך עד 4 MB.
+chat.chatOnly|קבצים מצרפים בשיחה. לתמונות דרוש OpenAI, Claude או OpenRouter.
+chat.you|את/ה
+chat.interrupted|נקטע · התשובה לא מלאה
+chat.new|שיחה חדשה
+chat.copy|העתקה
+chat.resend|שליחה חוזרת
+chat.copied|הועתק
+chat.attach|צירוף
+chat.files|טקסט, תמונות ושמע
+chat.capture|צירוף תמונת החלון למשימה הבאה
+chat.tasks|לוח המשימות
+chat.fileContent|תוכן הקובץ המצורף
+chat.catalog|טעינת המודלים מהספק
+chat.manual|יש להזין את מפתח ה-API של הספק שנבחר.
+chat.usage|טוקנים נכנסים {0} · יוצאים {1} · עלות מדווחת {2}
+chat.unknown|לא זמין
+chat.usage_partial|{0} (חסרים {1} דיווחים)
+chat.usage_totals|פניות {0} · קלט {1} · פלט {2} · עלות {3}
+chat.usage_conversation|השיחה הזאת · {0}
+chat.usage_all|כל השיחות · {0}
+timing.total|זמן {0} שנ׳ · חשיבה {1} · הסתכלות {2} · פעולה {3} · בין הצעדים {4}
+timing.step|{0}. {1}: {2} שנ׳ (חשיבה {3} · הסתכלות {4} · פעולה {5} · ביניים {6})
+timing.more|עוד {0} צעדים: {1} שנ׳
+timing.finish|בדיקה אחרונה ותשובה
+timing.bottleneck|הצעד האיטי ביותר: {0}, {1} שנ׳ ({2}% מהמשימה) · פניות חוזרות למודל {3}
+timing.sent|נשלח למודל
+timing.decided|המודל ענה
+timing.did|פעולה
+timing.result|תוצאה
+timing.stalled|עיכוב או מכשול
+timing.server|שרת המודל: {0} פניות · המתנה לטוקן הראשון {1} שנ׳ בסך הכול, בדרך כלל {2} שנ׳, הארוכה ביותר {3} שנ׳ ({4}) · החלפות שרת {5} · קלט מהמטמון {6}% · טוקנים של חשיבה נסתרת {7}
+timing.server_call|{0} · טוקן ראשון אחרי {1} שנ׳ · טוקנים בקלט {2}, מהמטמון {3} · פלט {4}, חשיבה נסתרת {5}
+timing.server_title|שרת המודל
+timing.open|כמה זמן נמשכה המשימה האחרונה
+timing.none|עדיין אין דוח זמנים של משימה.
+chat.usage_title|כמה עלה השימוש ביאק
+chat.usage_notice|הסכומים כוללים את הדיווחים שנרשמו מהספקים. ערכים חסרים מוצגים בנפרד.
+chat.wake|להקשיב ל־“Hey Yak” עד שאכבה את זה
+chat.wakeHelp|אפשר לומר “Hey Yak” במקום ללחוץ על כפתור הדיבור. רק המחשב הזה מקשיב לקריאה. לפניה שום דבר לא מוקלט ולא נשלח.
+chat.wakeNow|יאק מקשיב עכשיו ל־“Hey Yak”. לפני הקריאה שום דבר לא מוקלט ולא נשלח.
+chat.wakePause|מופעל. יאק מקשיב ל־“Hey Yak” כשהוא לא עסוק ולא מדבר.
+chat.wakeWait|מופעל, אבל יאק לא יכול להקשיב ל־“Hey Yak” כרגע. כדאי לבדוק את המיקרופון. הוא ינסה שוב בעצמו.
+chat.wakeNone|יאק לא יכול להקשיב ל־“Hey Yak”: אין במחשב הזה זיהוי דיבור של Windows שמבין את זה. כפתור הדיבור ומקשי ההקשבה עובדים כרגיל. הוספת אנגלית (ארצות הברית) עם זיהוי דיבור בהגדרות השפה של Windows יכולה לעזור.
+chat.wakeSign|יאק מקשיב ל־“Hey Yak”. לחיצה מכבה את זה.
+chat.wakeOff|יאק כבר לא מקשיב ל־“Hey Yak”. אפשר להפעיל שוב בהגדרות הקול.
+chat.rest|להסתיר את יאק כשתוכנה פתוחה במסך מלא
+chat.skills|הוראות שמורות
+chat.recall|שימוש
+chat.delete|מחיקה
+chat.name|שם
+chat.saved|נשמר במחשב הזה.
+chat.failed|כדאי לבדוק את השם ואת הבקשה, או את האחסון במחשב.
+chat.page|יש לבחור מסמך אחד גלוי בדפדפן עם כתובת אתר קריאה, או לכבות את מצב הדפדפן.
+chat.archive|שיחות קודמות
+chat.change|לשנות את הקטע השמור הזה? זה ישפיע על מה שיאק יזכור בהמשך.
+chat.export|ייצוא JSON
+chat.count|{0} חילופי דברים שמורים בכל הפרופילים. הייצוא נשמר כקובץ JSON רגיל בתיקיית AppData.
+chat.replan|מרענן את רשימת הפקדים אחרי הצעה לא תקינה
+catalog.count|נטענו {0} מודלים. יש לבחור מודל לשיחה, לבדוק ולשמור.
+catalog.empty|לא התקבלו מודלים. כדאי לבדוק את הגישה או להקליד מזהה מודל.
+catalog.auth|המפתח נדחה (HTTP {0}). כדאי לבדוק את הספק ואת המפתח.
+catalog.denied|הגישה נדחתה (HTTP {0}). כדאי לבדוק את ההרשאות אצל הספק.
+catalog.rate|הספק מקבל יותר מדי בקשות כרגע (HTTP {0}). אפשר לנסות שוב בעוד רגע.
+catalog.http|שגיאה אצל הספק (HTTP {0}). אפשר לנסות שוב או להקליד מזהה ידנית.
+catalog.network|אין קשר עם הספק. כדאי לבדוק את החיבור ולנסות שוב.
+catalog.invalid|לא ניתן לקרוא את הרשימה. כדאי לבדוק את המפתח או להקליד מזהה מודל.
+account.title|חשבון DeepSeek · Harness
+account.help|בלי מפתח API. נכנסים לחשבון, בוחרים מודל ומשוחחים בחלון הדפדפן של Harness. לשיחה בתוך Hey Yak יש לבחור DeepSeek API.
+account.locate|בחירת node.exe בתיקיית ההרצה המהימנה של MellowYak
+account.node|סביבת ההרצה של Harness
+account.launch|להפעיל את DeepSeek Harness מתוך {0} במחשב הזה? תיפתח שיחה נפרדת בדפדפן, עם חשבון והרשאות משלה.
+account.started|בחלון הדפדפן של Harness יש לפתוח את החשבון, להיכנס ולבחור מודל.
+account.missing|כדאי לבדוק את תיקיית ההרצה של Harness. צריכים להיות בה node.exe ו-DeepSeek CLI מותקן.
+probe.timeout|המודל התעכב יותר מדי. אפשר לנסות שוב או לשמור בלי בדיקה.
+probe.wait|ממתין למודל · {0} מתוך 25 שניות
+probe.balance|אין מספיק יתרה אצל הספק (HTTP {0}).
+probe.model|הספק דחה את המודל או את הבקשה (HTTP {0}). אפשר לנסות מודל אחר.
+probe.invalid|לא התקבלה תשובת טקסט שימושית. אפשר לנסות מודל אחר או לשמור בלי בדיקה.
+probe.skip|שמירה בלי בדיקה
+probe.skipped|ההגדרות נשמרו. הגישה למודל לא נבדקה.
+account.exit|התוכנה Harness נסגרה עם קוד {0} לפני פתיחת הדף. כדאי לבדוק את סביבת ההרצה שנבחרה.
+account.timeout|לא התקבלה כתובת מקומית מ-Harness תוך 60 שניות. אפשר לנסות שוב.
+account.wait|מפעיל את Harness · {0} מתוך 60 שניות
+account.browser|לא ניתן לפתוח את הדף המקומי. כדאי לבדוק את דפדפן ברירת המחדל של Windows.
+account.stop|סגירת החיבור ל-DeepSeek
+api.balance|לפי DeepSeek אין מספיק יתרת API למפתח הזה (HTTP {0}). כדאי לבדוק את החשבון שהמפתח שייך אליו.
+api.http|הבקשה לספק נכשלה (HTTP {0}).
+free.only|להשתמש רק במודלים חינמיים
+free.help|המודל שבחרת מנוסה ראשון. אם הוא עמוס או לא עונה, יאק עובר לבד לחינמי הבא עד שאחד עונה. כל עוד זה מופעל, יאק לא משתמש ב-OpenRouter בשום דבר שעולה כסף, גם לא בציור ובחיפוש. מודלים חינמיים עשויים לשמור את מה שנשלח אליהם.
+free.list|{0} מודלים חינמיים. הנבחר מנוסה ראשון, והשאר מחליפים אותו כשהוא לא עונה.
+free.released|ייתכן שהמודל הזה עולה כסף ב-OpenRouter, ולכן "להשתמש רק במודלים חינמיים" כובה. בחירה במודל חינמי תפעיל את זה שוב.
+router.shown|מוצג עכשיו
+router.free|מודלים חינמיים
+free.next|המודל לא ענה. מנסה מודל חינמי אחר: {0}
+free.none|אף מודל חינמי לא עונה כרגע. אפשר לנסות שוב בעוד כמה דקות, או לבחור מודל אחר בהגדרות.
+free.day|הבקשות החינמיות של היום ב-OpenRouter נגמרו. מחר יהיו חדשות. עד אז אפשר לבחור בהגדרות את המודל שבמחשב הזה או מודל בתשלום.
+free.minute|יותר מדי בקשות חינמיות בדקה אחת. אפשר לנסות שוב בעוד דקה.
+free.balance|OpenRouter דוחה גם מודלים חינמיים כי היתרה בחשבון שלילית.
+free.costs|הדבר הזה עולה כסף ב-OpenRouter, ובהגדרות נבחר להשתמש רק במודלים חינמיים.
+router.auto|בחירה אוטומטית של OpenRouter
+router.reload|טעינת הרשימה מחדש
+router.loading|טוען מודלים. הבחירה האוטומטית זמינה כבר עכשיו.
+router.loaded|בחירה אוטומטית או {0} מודלים אחרים. המחיר משתנה לפי המודל.
+router.failed|לא ניתן לטעון את המודלים. אפשר להשתמש בבחירה האוטומטית או להקליד מזהה מודל.
+router.continue|שמירת המפתח והבחירה
+router.keys|קבלת מפתח
+router.openai|רק מודלים של OpenAI
+router.all|כל המודלים
+router.hint|יש להשתמש במפתח API רגיל מהכתובת openrouter.ai/settings/keys. מפתחות ניהול לא יכולים להפעיל מודלים.
+router.first|קודם יש לטעון את רשימת המודלים.
+router.wrong|זה נראה כמו מפתח של OpenRouter. יש לבחור OpenRouter ואז לבחור מודל.
+router.rejected|המפתח נדחה על ידי OpenRouter (401). יש ליצור מפתח API רגיל בכתובת openrouter.ai/settings/keys. מפתחות ניהול לא יכולים להפעיל מודלים.
+cloud.ask|לשאול אותי לפני ששולחים משהו למודל באינטרנט
+cloud.notice|מודל באינטרנט מקבל את מה שנאמר, את הקבצים שצורפו ואת החלון שבשימוש. כל בקשה יכולה לעלות מעט כסף.
+agent.ask|לשאול לפני פעולות ב-Windows
+agent.tools|יאק רשאי להשתמש בכלים שלו
+agent.tools_on|מופעל: יאק יכול לפעול בכל שיחה.
+agent.tools_off|כבוי: יאק רק מדבר ולא עושה דבר במחשב.
+agent.tools_disabled|הכלים של יאק כבויים. כדי לבצע פעולות יש להפעיל אותם בהגדרות, תחת "כישורים וכלים".
+agent.direct|להפעיל קריאות MCP בלי לשאול עד סוף ההפעלה הזאת
+agent.schemas|הגדרות של כלי MCP מקומיים
+yak.ask|לפתוח את {0}?
+yak.sent|שלחתי ל-Windows בקשה לפתוח את {0}.
+yak.failed|מערכת Windows לא הצליחה לפתוח את {0}.
+yak.target|יש לבחור את חלון היעד ולשלוח את הבקשה שוב.
+yak.explorer|סייר הקבצים
+yak.downloads|הורדות
+yak.documents|מסמכים
+yak.pictures|תמונות
+yak.desktop|שולחן העבודה
+yak.notepad|פנקס רשימות
+yak.calculator|מחשבון
+yak.settings|הגדרות Windows
+yak.taskmanager|מנהל המשימות
+desk.up|גלילה למעלה
+desk.down|גלילה למטה
+desk.open|פתיחה
+desk.app|הפעלת תוכנה
+desk.mkdir|יצירת תיקייה
+desk.copy|העתקה
+desk.rename|שינוי שם
+desk.move|העברה
+desk.failed|הפעולה לא הושלמה. כדאי לבדוק את הנתיב המדויק במחשב, אם היעד כבר קיים, או אם אפשר לגלול בחלון. לפני ניסיון נוסף כדאי לבדוק אם נשארו עותקים חלקיים.
+calc.runtime|לא ניתן להפעיל את האוטומציה של Windows. כדאי לבדוק את סביבת ההרצה הניידת.
+calc.window|כפתורי המחשבון לא נמצאו. יש להציג את המחשבון של Windows ולבחור במצב רגיל.
+calc.multiple|נמצאו כמה חלונות של מחשבון. יש להשאיר רק אחד גלוי.
+calc.controls|אחד מכפתורי המחשבון לא זמין. כדאי לבדוק שהמחשבון במצב רגיל.
+calc.invoke|ההקלדה במחשבון נעצרה. כדאי לבדוק מה מוצג בו לפני שמנסים שוב.
+calc.display|לא הצלחתי לוודא מה מוצג במחשבון. כדאי לבדוק את התוצאה לפני שמנסים שוב.
+desk.driveFailed|לא ניתן לפתוח את {0}. כדאי לבדוק שזה כונן פנימי נגיש במחשב.
+desk.recent|בקשות אחרונות בשיחה וסוג היעד האחרון
+agent.press|לחיצה על {0}
+agent.focus|חזרתי אל {0}.
+agent.unknown|החלון השתנה, או שלא הצלחתי לוודא שהפעולה עבדה. כדאי לבדוק לפני שמנסים שוב.
+agent.incomplete|לא הצלחתי להשלים את הבקשה. כדאי לבדוק את החלון הנוכחי.
+files.smallest|הקובץ הקטן ביותר
+files.largest|הקובץ הגדול ביותר
+files.newest|הקובץ שהשתנה לאחרונה
+files.oldest|הקובץ שלא השתנה הכי הרבה זמן
+files.name|הקובץ הראשון לפי שם
+files.result|{0} · {1} בתים · הושוו {2} קבצים · {3} פריטים לא נגישים
+files.empty|אין קבצים רגילים מתאימים בתוך {0}. פריטים לא נגישים: {1}.
+files.select|לסמן את {0} בסייר הקבצים?
+files.selected|הסימון בסייר הקבצים אומת.
+files.unverified|הפריט נמצא, אבל לא הצלחתי לוודא שהוא סומן בסייר הקבצים.
+files.changed|הפריט השתנה בזמן החיפוש. יש לחפש שוב.
+files.timeout|החיפוש נעצר לפני שכל התיקיות נסרקו. כדאי לחפש בתיקייה מצומצמת יותר.
+files.path|לא הצלחתי להבין את הבקשה לקובץ. כדאי לבדוק את שם הכונן או התיקייה.
+agent.targetName|לא הצלחתי לזהות יעד אחד ברור. אפשר לכתוב בשיחה את שם התוכנה או המסמך.
+bridge.share|לשלוח את תוצאות הכלים למודל שנבחר, לצורך הצעדים הבאים
+bridge.copy|העתקת תצורת MCP
+bridge.configure|עריכת שרתים
+bridge.copied|תצורת לקוח MCP הועתקה. אם מעבירים את התוכנה למקום אחר, יש לעדכן אותה.
+bridge.failed|לא ניתן לפתוח את תצורת MCP. כדאי לבדוק את סביבת ההרצה ואת הרשאות התיקייה.
+bridge.route|הכינוי של שרת המודל מתוך servers.json. הבקשה או הקובץ המצורף נשלחים ישירות.
+bridge.send|שליחה למודל
+bridge.folder|תיקיית עבודה
+bridge.required|יש להגדיר את כינוי השרת, לכבות את מצב הקריאה בלבד ולהוסיף בקשה, תמונה או קול.
+bridge.title|כלי MCP ומודלים למדיה
+review.plain|יאק שואל לפני הצעד הזה: {0}. הוא מחכה להחלטה שלך.
+review.details|פרטים:
+bridge.review|בדיקת הפקודה
+bridge.notice|הפקודה הזאת פועלת עם ההרשאות של חשבון Windows שלך. יש לעבור על כל השורות לפני ההפעלה. עצירה לא מבטלת שינויים שכבר נעשו.
+bridge.cancel|ביטול
+bridge.run|הפעלה פעם אחת
+bridge.results|תוצאות הכלים
+bridge.audio|אפשר לשלוח קול דרך הגדרות ← כלי MCP ומודלים למדיה.
+bridge.format|סוג המדיה הזה לא נתמך.
+bridge.saved|המדיה נשמרה בתוך {0}
+bridge.offline|שרתי MCP לא זמינים — {0}
+bridge.unknown|הכלי שנבחר לא זמין. כדאי לבדוק את רשימת הכלים ואת החיבור של MCP.
+bridge.observation_only|לא ידוע איך הסתיימה פעולה קודמת. הכלי הזה חסום במצב צפייה בלבד. אפשר להשתמש בכלי הצפייה הזמינים או לדווח על המגבלה.
+bridge.mode_unavailable|הכלי הזה לא זמין למשימה הנוכחית. יש להשתמש בכלי מהרשימה הנוכחית.
+bridge.unregistered|אין כלי רשום בשם הזה. יש להשתמש בכלי מהרשימה הנוכחית.
+bridge.error|הכלי נכשל או לא החזיר תוצאה מאומתת. כדאי לבדוק את השרת, הפרמטרים וההרשאות לפני שמנסים שוב.
+bridge.exit|קוד יציאה {0}
+bridge.truncated|הפלט קוצר.
+desktop.session|שולחן העבודה נעול או לא זמין. יש לבטל את הנעילה ולנסות שוב.
+desktop.identity|החלון שנבחר השתנה או שלא ניתן לאמת אותו. יש לבחור אותו שוב.
+desktop.integrity|תוכנת היעד פועלת עם הרשאות מנהל. יש להשתמש בחלון עם הרשאות רגילות.
+action.expand|הרחבה
+action.collapse|כיווץ
+role.Document|מסמך
+role.RadioButton|כפתור בחירה
+role.ComboBox|תיבת בחירה
+role.MenuItem|פריט בתפריט
+role.TreeItem|פריט בעץ
+policy.denied|היכולת הזאת חסומה לפי מדיניות הבעלים.
+action.calculator|פעולה במחשבון
+action.scroll|גלילה
+action.press|לחיצה
+action.scheduled_skill|כישור מתוזמן
+speech.setup|התקנה או תיקון של מודלי דיבור מקומיים
+speech.setup_started|התקנת הדיבור נפתחה. אפשר לעקוב אחרי ההתקדמות בחלון ההתקנה.
+speech.setup_failed|לא ניתן לפתוח את התקנת הדיבור. כדאי לבדוק את הנתיב המהימן של Python.
+speech.folder|בחירת תיקייה מקומית נפרדת למודלי דיבור
+speech.install.description|התקנת דיבור למשתמש הזה, לפי בחירה. המודלים נשארים במחשב.
+speech.install.root_help|מקום אחסון מקומי נפרד לדיבור (ברירת המחדל: AppData או המיקום הקיים).
+speech.install.voices_help|הורדת קולות לדוגמה ברישיון שאפשר ליצור מחדש.
+speech.install.path_absolute|להתקנת הדיבור נדרש נתיב מקומי מלא.
+speech.install.path_dedicated|יש לבחור תיקייה נפרדת לדיבור.
+speech.install.path_git|יש לבחור מקום אחסון לדיבור מחוץ לתוכנה ומחוץ לכל תיקיות העבודה של Git.
+speech.install.path_existing|כבר הוגדרה תיקיית דיבור. יש להעביר אותה ידנית לפני שינוי המיקום.
+speech.install.reuse|משתמש בקוד המקור המאומת של מנוע הדיבור שכבר קיים.
+speech.install.download|מוריד גרסה קבועה של קוד המקור של מנוע הדיבור (בלי קובצי המודלים).
+speech.install.archive_limit|ארכיון קוד המקור גדול מהמותר.
+speech.install.source_missing|קובץ מקור חסר או לא תואם: {0}
+speech.install.source_hash|סכום הביקורת של קובץ המקור לא תואם: {0}
+speech.install.python|להתקנת הדיבור נדרשים Windows וגרסה מלאה ומהימנה של Python 3.12, כולל venv ו-ensurepip.
+speech.install.space|אין מספיק מקום פנוי. יש לבחור תיקיית דיבור במקום גדול יותר.
+speech.install.provision|מתקין את רכיבי הדיבור בתוך {0}
+speech.install.incomplete|התקנת הדיבור לא הושלמה. כדאי לבדוק את הקובץ engine/.tools/setup/online-install.json ולנסות שוב.
+speech.install.failed|חלק מרכיבי הדיבור שנבחרו נכשלו. נדרש תיקון: {0}
+speech.install.runtime_missing|חסרה סביבת ההרצה של הדיבור או המודל לעברית.
+speech.install.done|התקנת הדיבור הסתיימה. המודלים נמצאים במחשב; פעולתם עדיין לא נבדקה.
+speech.install.full_python|יש לבחור גרסה מלאה ומהימנה של Python 3.12 להתקנת הדיבור.
+speech.input_title|איך יאק שומע אותך
+voice.tune|מציאת הגדרות הקול הטובות ביותר
+voice.tune_help|יאק מדבר בכל הדרכים שהמנוע במחשב הזה יודע, מקשיב לעצמו, ובוחר את האיכות הכי גבוהה שעדיין מוכנה בזמן. שום דבר לא נשלח ושום דבר לא עולה כסף.
+voice.loading|טוען את הקול…
+voice.testing|בודק דרך {0} מתוך {1}…
+voice.tuned|נבחר: {0}, {1}. {2}% מהמילים ברורות. שנייה של דיבור מוכנה תוך {3} שנ׳.
+voice.way_quality|איכות מלאה
+voice.way_fast|מהיר
+voice.way_super_fast|מהיר מאוד
+voice.way_ultra_fast|הכי מהיר
+voice.paid|בתשלום
+voice.router_count|{0} מודלי דיבור, מהם {1} בחינם.
+voice.router_help|הטקסט של התשובה נשלח ל-OpenRouter עם המפתח שלך. אם מודל חינמי לא עונה, הבא בתור מחליף אותו, ואם אף אחד לא עונה מדבר הקול שבמחשב הזה.
+speech.output_title|איך יאק מדבר
+speech.microphone|מיקרופון
+speech.gain|עוצמת השמיעה של המיקרופון
+speech.language|שפת הדיבור שלך
+speech.many|עברית, אנגלית ורוסית מעורבבות
+speech.many_help|מערבבים שפות? בחרו "עברית, אנגלית ורוסית מעורבבות". כשנבחרה שפה אחת, הכול נשמע כאילו נאמר בה. הפסקה קצרה במעבר בין שפות עוזרת. מילים באנגלית בתוך משפט בעברית לא צריכות הפסקה.
+speech.answer_language|יאק עונה בשפה
+speech.answer_same|השפה שבה אני מדבר
+card.listening|מקשיב לך
+card.finish|סיימתי
+card.type|להקליד
+card.talk|לדבר איתי
+card.your_request|הבקשה שלך
+card.received|קיבלתי את הבקשה
+card.fold|להקטין את הכרטיס
+card.unfold|להציג מה נעשה
+card.stop|עצירה
+speech.english|אנגלית
+speech.russian|רוסית
+speech.hebrew|עברית
+speech.recognition|מנוע זיהוי דיבור
+speech.windows|הדיבור של Windows
+speech.whisper|מנוע Whisper מקומי
+speech.test_microphone|בדיקת המיקרופון
+hearing.keep|להשאיר את זיהוי הדיבור טעון כל הזמן (המשפט הראשון מובן מיד; תופס כ-2 GB בכרטיס המסך כל עוד יאק פתוח)
+hearing.button|לכוון את השמיעה בשבילי
+hearing.help|קוראים בקול משפט אחד. יאק בודק את כל הדרכים שיש במחשב הזה לזהות דיבור, ושומר את המהירה ביותר שמבינה אותך. הוא מכוון גם את עוצמת המיקרופון וכמה זמן לחכות בהפסקות. אם לא קוראים, יאק אומר את המשפט בעצמו. זה לוקח בערך דקה.
+hearing.read|לקרוא עכשיו בקול: {0}
+hearing.testing|בודק דרך {0} מתוך {1}: {2}…
+hearing.card|כרטיס המסך
+hearing.processor|המעבד
+hearing.own_voice|לא שמעתי את המשפט, אז אני אומר אותו בעצמי. רגע…
+hearing.done|מוכן. הכי מהיר: {0}, {1} שניות לדיבור של {2} שניות, {3}% מהמילים נכונות. שמעתי: {4}
+hearing.failed|הכיוון לא הצליח. הכול נשאר כמו שהיה.
+speech.testing|אפשר לדבר עכשיו; מקליט חמש שניות…
+speech.no_microphone|אין מיקרופון זמין.
+speech.no_words|המיקרופון הקליט קול, אבל לא זוהו מילים.
+speech.heard|שמעתי: {0}
+speech.microphone_failed|המיקרופון או הזיהוי נכשלו. כדאי לבדוק את המכשיר ואת המנוע המותקן.
+speech.dubbing_engine|מנוע הקול לתשובות של יאק
+speech.voice|קול
+speech.system_voice|קול ברירת המחדל של Windows
+speech.voice_general|קול כללי
+speech.voice_male|קול גברי
+speech.voice_female|קול נשי
+speech.test_voice|בדיקת הקול
+speech.test_sentence|שלום! אני יאק. שומעים אותי?
+speech.install_first|יש להתקין את מנוע הדיבור המקומי לפני שבוחרים בו.
+speech.voice_failed|יצירת הדיבור נכשלה. כדאי לבדוק את המנוע והקול המותקנים.
+speech.install_intro|התקנת רכיבי הדיבור והקולות של יאק עצמו. הקבצים נשארים בתיקייה שנבחרה, בלי להשתמש בהתקנה של Ember Video.
+speech.browse|עיון…
+speech.install_speech|מנוע דיבור וקולות
+speech.install_dubbing|זיהוי דיבור Whisper ומשאבי דיבוב בעברית
+speech.install_public_voices|הורדת קולות ציבוריים לדוגמה באנגלית, ברוסית ובעברית
+speech.install_russian_engine|הוספת מנוע הקול הרוסי ESpeech
+speech.install_qwen_engine|הוספת מנוע הקול Qwen
+speech.install_cosy_engine|הוספת המנוע CosyVoice
+speech.compute|פרופיל חישוב
+speech.cpu|מעבד (CPU)
+speech.installed|רכיבי הדיבור המקומיים מותקנים בתיקייה של יאק.
+speech.not_installed|רכיבי הדיבור המקומיים עדיין לא מותקנים.
+speech.install_now|התקנה או תיקון של הרכיבים שנבחרו
+speech.choose_component|יש לבחור לפחות רכיב דיבור אחד.
+speech.preparing|מכין את תוכנת ההתקנה הנפרדת של הדיבור…
+speech.python_download|מתקין את Python 3.12 בשביל מנוע הדיבור…
+speech.api|ממשק API תואם
+speech.api_settings|הגדרות דיבור דרך API
+speech.api_help|אפשר להשתמש בשירות דיבור תואם OpenAI. הקול נשלח רק כשנבחר מנוע API. נדרשת כתובת HTTPS או כתובת מקומית במחשב הזה.
+speech.api_asr|כתובת שירות התמלול
+speech.api_tts|כתובת שירות הדיבור
+speech.api_asr_model|מודל תמלול
+speech.api_tts_model|מודל דיבור
+speech.api_key|מפתח API
+dirs.smallest|התיקייה הקטנה ביותר לפי גודל התוכן הנגיש
+dirs.largest|התיקייה הגדולה ביותר לפי גודל התוכן הנגיש
+dirs.newest|התיקייה שהשתנתה לאחרונה
+dirs.oldest|התיקייה שלא השתנתה הכי הרבה זמן
+dirs.name|התיקייה הראשונה לפי שם
+dirs.result|{0} · {1} בתים לוגיים (כולל קבצים בתיקיות פנימיות) · הושוו {2} תיקיות · {3} פריטים דולגו
+dirs.empty|אין תיקיות מתאימות בתוך {0}. פריטים שדולגו: {1}.
+files.partial|הדירוג כולל רק פריטים נגישים. פריטים שדולגו יכולים לשנות את התוצאה.
+files.scan|לסרוק ולהשוות את התוכן של {0}?
+files.progress|סורק פריטים במחשב: {0}
+agent.route_retry|מתקן את התוכנית לפני הביצוע…
+intent.thinking|מבין את הבקשה…
+intent.searching|מחפש ברשת…
+intent.search_unavailable|העזרה מהחיפוש ברשת לא זמינה; ממשיך עם המודל.
+intent.search_mode|חיפוש ברשת
+intent.search_notice|יאק עשוי לשלוח שאלה כללית קצרה לחיפוש ברשת דרך חשבון OpenRouter שלך, ואף פעם לא את השיחה. כל חיפוש עולה סכום קטן. התוצאות לא נחשבות אמינות. כיבוי האפשרות משאיר את יאק בלי רשת.
+cli.focus_unavailable|כדי לעבור לחלון שקושר קודם צריך את התוכנה הפתוחה בשולחן העבודה. יש לציין במפורש את החלון הנוכחי.
+intent.off|כבוי
+intent.manual|רק כשאני מבקש
+intent.auto|יועץ אוטומטי
+intent.research|קודם חיפוש
+diag.capture|לשמור יומן פרטי במחשב הזה, לצורך תיקונים
+diag.export|שמירת השיחה הזאת כקובץ
+diag.notice|קבצים פרטיים עשויים לכלול שיחות, פקודות, תשובות של המודל ומידע אישי. כדאי להשאיר אותם במחשב. לשיתוף אירועים טכניים יש להשתמש בקובץ ZIP לתמיכה.
+diag.filters|שיחה פרטית (*.md)¦*.md¦אבחון פרטי (*.json)¦*.json
+diag.saved|הייצוא נשמר
+diag.failed|הייצוא נכשל
+agent.next|מתכנן את הצעד הבא…
+agent.cannot_continue|לא הצלחתי לסיים. מה שהפריע: {0} בצעד האחרון לא נשלח דבר. אפשר לבקש שאנסה שוב, או לומר לי דרך אחרת.
+agent.obstacle_foreground|חלון אחר קופץ קדימה כל הזמן.
+agent.obstacle_changing|החלון משתנה כל הזמן לפני שאני מספיק לפעול.
+agent.no_change|ניסיתי שלוש פעמים, אבל שום דבר בחלון לא השתנה: התוכנה לא מקבלת את הצעד הזה. עצרתי כדי לא לחזור עליו.
+agent.no_progress|עצרתי: לא הצלחתי להתקדם, והמשימה לא הושלמה. אפשר לנסח אחרת או להגיד לי מה רואים על המסך.
+agent.unverified|לא הצלחתי לוודא שזה עבד. כדאי להסתכל על החלון לפני שמבקשים שוב.
+agent.observed_assessment|זה מה שרואים עכשיו, ייתכן שלא במדויק:\n{0}
+agent.url_observation_limit|החלון והדף המוצג נראו. כותרת החלון תואמת לאתר המבוקש. הכתובת המדויקת וכל תוכן הדף לא אומתו בנפרד.
+agent.one_time_authorization|לאשר רק את הפעולה האחת הזאת? האישור תקף בדיוק לכלי ולפרמטרים שלמטה, לפעם אחת, ואחר כך ההגנה חוזרת. הפעולה הקודמת נשארת לא פתורה וללא שינוי.
+agent.closure_confirmed|החלון נסגר.
+agent.closed_all|סגרתי את כל החלונות: {0}.
+agent.closed_others_open|נסגר: {0}. מאותה תוכנה עדיין פתוח: {1}.
+agent.closure_process_exited|החלון נסגר, והתוכנה כבר לא פועלת.
+agent.closure_process_alive|החלון נסגר. התוכנה עדיין פועלת ברקע.
+agent.closure_other_windows|החלון נסגר. לתוכנה יש עוד חלונות פתוחים.
+agent.window_protected|{0} עדיין פתוח. התוכנה פועלת כמנהל ולא נסגרה כשביקשתי. אולי היא שואלת משהו בחלון שלה.
+agent.protected_closed|{0} נסגר.
+agent.share_required|כדי להמשיך עם המודל בענן, יש להפעיל שיתוף של תוצאות הכלים. מה שמופיע למעלה הוא תוצאה של כלי, ולא אישור שכל המשימה הושלמה.
+agent.share_consent|לאפשר לספק שנבחר ({0}) לקבל את תוצאות הכלים ואת הקשר המשימה עד כה, כדי להמשיך בביצוע בהפעלה הזאת? למידע פרטי במחשב כדאי לכבות את שיתוף התוצאות.
+external.review|תוכנה חיצונית מבקשת את הפעולה הזאת. יש לאשר רק אם היא תואמת למה שביקשת.
+bridge.copy_desktop|העתקת חיבור MCP של שולחן העבודה
+catalog.search|חיפוש מודל לפי שם
+catalog.matches|{0} מתוך {1} מודלים מתאימים. ניקוי החיפוש יציג את כולם.
+trace.timeout|נגמר זמן ההמתנה לביצוע. השלב האחרון
+trace.await|ממתין לאישור קבלה מרכיב הביצוע…
+diag.folder|פתיחת תיקיית הדוחות
+compose.name|הודעה ליאק
+compose.hint|מקש Enter מתחיל שורה חדשה. Ctrl+Enter שולח.
+compose.send|שליחה (Ctrl+Enter)
+issue.dismiss|הסתרה
+issue.hint|כל עוד זה מופעל, יאק קורא ועונה אבל לא לוחץ על כלום. "בדיקת התוצאה הקודמת" עוזרת כשיאק לא הצליח לדעת אם פעולה עבדה.
+issue.tool|{0} · {1} · משימה {2}
+issue.notStarted|הפקודה לא התחילה. היא לא ביצעה שום שינוי.
+issue.closeFile|הסרת הקובץ המצורף
+issue.activity|פעילות וכלי חלונות
+issue.access|גישה ופעולות
+issue.appearance|מראה וקול
+issue.advanced|הגדרות מתקדמות
+issue.provider|ספק ומודל
+issue.direction|החלפת כיוון הכתיבה (Ctrl+Shift+רווח)
+glyph.back|
+history.you|אני
+history.empty|אין עדיין שיחות שמורות. שיחות חדשות יופיעו כאן אחרי ההודעה הראשונה.
+history.open_hint|בחירה בשיחה מציגה אותה. לחיצה כפולה על השם ממשיכה את השיחה.
+history.find|חיפוש בשיחות
+history.continue|המשך השיחה הזאת
+speed.wait|ממתין למודל · פנייה {0}
+speed.clock|{0} / {1} שנ׳
+speed.next|מכאן קריאה בלבד
+speed.run|מכין את {0}
+speed.received|התקבלה תוצאה מאת {0}
+speed.failed|הצעד נכשל · {0}
+speed.count|{0} · {1} התאמות
+speed.before|נגמר הזמן לתכנון לפני שבוצעה פעולה. כדאי לנסות מודל מהיר יותר או לבדוק את החיבור.
+speed.after|נגמר הזמן לתכנון אחרי צעד שבוצע. כדאי לבדוק מה כבר קרה לפני שמבקשים שוב.
+diag.support|יצירת קובץ לתמיכה
+diag.zip|דוח טכני (*.zip)¦*.zip
+diag.safe|שמירת אירועים טכניים של השיחה הזאת, כולל שמות כלים, זמנים, סוגי שגיאות ומונים. בלי תוכן השיחה, פקודות, קבצים, קול או צילומי מסך. שום דבר לא נשלח אוטומטית.
+speed.pid|מזהה תהליך {0}
+mem.help|מה שיאק זוכר על כל אדם, על המחשב הזה ועל התוכנות שלך. אפשר לשנות או למחוק כאן הכול.
+mem.add|הוספת זיכרון
+mem.groups|של מי הזיכרונות שיוצגו
+mem.find|חיפוש בזיכרונות
+mem.all|הכול
+mem.people|אנשים
+mem.shared|משותף
+mem.programs|תוכנות
+mem.general|כללי
+mem.unnamed|עדיין בלי שם
+mem.topic|נושא
+mem.text|מה לזכור
+mem.owner|שייך אל
+mem.owner_hint|בחרו אדם או כתבו שם חדש
+mem.step.app_open|פתיחת התוכנה
+mem.step.app_open_url|פתיחת אתר
+mem.step.app_find|מציאת התוכנה
+mem.step.surface_input|עכבר או מקלדת
+mem.step.control_action|שימוש בכפתור או בתפריט
+mem.step.window_close|סגירת חלון
+mem.step.window_present|הבאת חלון קדימה
+mem.step.application_graceful_exit|יציאה מהתוכנה
+mem.step.folder_create|יצירת תיקייה
+mem.step.file_create|יצירת קובץ
+mem.step.media_control|שליטה בניגון
+mem.empty_fields|יש למלא את הנושא ואת מה שצריך לזכור.
+mem.cancel|ביטול
+mem.more|הצגת הכול
+mem.less|הצגת פחות
+mem.edit|עריכה
+mem.sure|למחוק את הזיכרון הזה?
+mem.yes_delete|כן, למחוק
+mem.keep|להשאיר
+mem.none|עדיין לא נשמר כאן דבר.
+mem.none_found|אין זיכרון שמתאים לחיפוש הזה.
+mem.count|זיכרונות מוצגים: {0}
+mem.count_of|זיכרונות מוצגים: {0} מתוך {1}
+mem.next|הצגת עוד {0}
+mem.saved|נשמר.
+mem.deleted|נמחק.
+notes.use|לזכור מה אני אומר ומה עבד
+notes.title|מה יאק זוכר
+notes.help|מה שיאק זוכר עליך, על התוכנות שלך ועל הדרך שבה דברים נעשו. אפשר לערוך או למחוק כל רשומה. כדאי להוסיף לכותרת שמות נוספים. כששיתוף התוצאות מופעל, רשומות מתאימות עשויות להגיע למודל בענן. אין לשמור כאן סודות. מחיקת רשומה לא מוחקת את יומני השיחה.
+notes.new|פתק חדש
+notes.add|הוספת פתק
+route.invalid|המודל החזיר תוכנית פעולה לא תקינה. שום פעולה לא התחילה. כדאי לבדוק את סוג הפריט המבוקש ולנסות שוב.
+gen.title|מדיה
+gen.image|תמונה
+gen.video|וידאו
+gen.chat|שיחה
+gen.pick|שימוש במודל
+gen.folder|היצירות שלי
+gen.router|קודם יש לבחור OpenRouter בהגדרות.
+gen.cost|היצירה עשויה לעלות כסף. עצירה מפסיקה רק את ההמתנה במחשב הזה.
+gen.wait|יוצר מדיה…
+gen.poll|יוצר וידאו · עבודה {0}
+gen.timeout|עדיין ממתין לעבודת הווידאו {0}. כדאי לבדוק את מצבה לפני ששולחים שוב.
+gen.done|נשמר ב"היצירות שלי"
+gen.failed|לא ניתן לסיים את היצירה או לשמור את הקובץ. כדאי לבדוק את הנתונים שנשלחו למודל ואת מצב העבודה לפני שמנסים שוב.
+gen.input|יש לבחור מודל מדיה ולהוסיף טקסט או תמונה נתמכת. כדי לשמור את התוצאה יש לכבות את מצב הקריאה בלבד.
+gen.open|פתיחה
+gen.play|ניגון
+gen.pause|השהיה
+gen.codec|מערכת Windows לא הצליחה לנגן כאן את הסרטון. "פתיחה" תנסה את נגן הווידאו שלך.
+gen.key|מפתח ה-API התקבל. היצירה לא נבדקה.
+gen.bind|קישור EXE
+gen.exe|תוכנת Windows
+gen.options|פרמטרים נוספים למודל, לא חובה (JSON)
+gen.example|יש להשתמש בפרמטרים שהמודל שנבחר תומך בהם, למשל duration, resolution או input_references.
+scene.settings|מודלים לתמונות ולווידאו · OpenRouter
+scene.info|לשיחה יש להשאיר מודל טקסט. המודל שנבחר ב-OpenRouter מקבל את תיאורי הסצנה ותמונות נתמכות לדוגמה. שתי הקריאות עשויות לעלות כסף. עצירה מפסיקה רק את ההמתנה במחשב הזה.
+scene.disable|כיבוי
+scene.new|סצנה חדשה
+scene.reset|מוכן לסצנה חדשה
+scene.continue|המשך מכאן
+scene.ready|אפשר לתאר מה לשנות
+scene.choose|קודם יש לבחור מודל לתמונות או לווידאו תחת "מדיה".
+scene.key|ליצירת מדיה יש לשמור בהגדרות מפתח API רגיל של OpenRouter.
+scene.which|לאיזו יצירה קודמת הכוונה? אפשר לתאר אותה או לבחור "המשך מכאן".
+settings.general|כללי
+settings.brain|מודל
+brain.main|המוח הראשי
+brain.vision|ראייה
+brain.image|תמונות
+brain.video|וידאו
+brain.story|סיפורים
+brain.local|מודל מקומי
+brain.use_main|להשתמש במוח הראשי כשהוא תומך בזה
+brain.model_id|מזהה מודל ב-OpenRouter
+brain.find_model|חיפוש מודל
+brain.selected|המודל שנבחר
+brain.vision_help|אפשר לבחור מודל ראייה נפרד לתמונות מצורפות, או להשתמש במוח הראשי.
+brain.image_help|יש לבחור מודל ליצירת תמונות. המוח הראשי יכול ליצור תמונות רק אם המודל שלו תומך בזה.
+brain.video_help|יש לבחור מודל ליצירת וידאו. המוח הראשי יכול ליצור וידאו רק אם המודל שלו תומך בזה.
+brain.story_help|אפשר לבחור מודל נפרד לכתיבת סיפורים ותסריטים, או להשתמש במוח הראשי.
+settings.voice|קול
+settings.safety|הרשאות
+settings.memory|זיכרון
+settings.skills|למומחים
+settings.advanced|עזרה
+settings.personality|יאק על המסך
+personality.follow|מעקב אחר העכבר בעיניים
+personality.turn|פנייה לכיוון העכבר
+personality.curious|הבעה סקרנית ליד העכבר
+personality.wake|התעוררות בלחיצה
+personality.sleep|הירדמות אחרי חוסר פעילות
+personality.never|אף פעם
+personality.one|דקה אחת
+personality.two|2 דקות
+personality.five|5 דקות
+personality.ten|10 דקות
+personality.energy|מידת התנועה בזמן מנוחה
+personality.curious_delay|הצגת סקרנות אחרי תנועת עכבר רצופה
+personality.curious_return|חזרה למצב רגיל אחרי שהעכבר נעצר
+personality.immediate|מיד
+personality.seconds_half|חצי שנייה
+personality.seconds_one|שנייה אחת
+personality.seconds_one_half|1.5 שניות
+personality.seconds_two_half|2.5 שניות
+animation.lab|מעבדת ההנפשה
+animation.help|תצוגה מקדימה של התנוחות, המבט, העיניים, הפה והשינה של היאק, במחשב הזה בלבד. סגירת החלון מחזירה להתנהגות הרגילה.
+animation.live|רגיל
+animation.rest|מנוחה
+animation.listen|הקשבה
+animation.think|חשיבה
+animation.work|עבודה
+animation.ask|שאלה
+animation.happy|שמחה
+animation.sigh|אנחה
+animation.halt|עצירה
+animation.gaze|כיוון המבט · משמאל לימין
+animation.gaze_vertical|כיוון המבט · מלמעלה למטה
+animation.eyes|הצגת שכבת העיניים
+animation.mouth|הצגת פה סקרן
+animation.sleep|תצוגת שינה
+animation.readout|תנוחה: {0} · מבט: {1}, {2} · ישן: {3} · פה: {4}
+speech.local_models_folder|תיקיית המודלים המקומיים וקובצי ההפעלה של Whisper
+speech.output_language|בחירת הקול לשפה הזאת
+speech.whisper_cuda|שימוש ב-NVIDIA CUDA עבור Whisper מקומי
+personality.eye_speed|מהירות תנועת העיניים
+personality.body_speed|מהירות סיבוב הגוף
+speech.auto_send|שליחה מיד כשאני מפסיק לדבר
+bridge.ask_results|לשאול לפני שיתוף תוצאות של כלים עם ספק
+speech.listen_shortcut|מקשים להתחלת ההקשבה
+speech.shortcut_off|כבוי
+speech.shortcut_space|Ctrl + Alt + רווח
+speech.listen_sound|השמעת צליל כשההקשבה מתחילה
+speech.transcribing|מתמלל…
+agent.auto_approve|לעשות מה שביקשתי בלי לשאול על כל צעד
+setup.automatic_actions|לאפשר ליאק לבצע פעולות שביקשתי בלי לשאול שוב ושוב
+setup.automatic_help|יאק יכול לשלוט ביישומים ובקבצים שתבקשו ממנו להשתמש בהם. אפשר לשנות את הבחירה אחר כך בהגדרות הבטיחות.
+agent.contract_failed|פעולת הכלי לא התאימה למבנה הנדרש גם אחרי תיקון. שום פעולה שנדחתה לא בוצעה.
+visual.context|יאק רשאי להסתכל על המסך כדי להבין אותו
+visual.external|מודל אחר באינטרנט רשאי לראות תמונות של המסך
+visual.external_notice|צילומי מסך שנשלחים למודל הראייה החיצוני שהוגדר
+interaction.mode|איך יאק עובד במחשב הזה
+interaction.hybrid|אוטומטי: הדרך המהירה ביותר, עכבר כשצריך
+interaction.programmatic|בשקט: העכבר והמקלדת נשארים שלכם
+interaction.physical|תמיד עם עכבר ומקלדת
+interaction.direct_visual|מסתכל על המסך ומשתמש בכל מה שצריך
+interaction.direct_required|לעבודה ישירה לפי המסך דרושים אישור לשיתוף המסך, עזרה חזותית ומודל ראשי שמבין תמונות.
+experiment.guard_blocked|הבקשה הניסיונית נעצרה לפני השליחה בגלל בדיקת החיוב, המחיר או התקציב.
+local.managed|התקנת המודל הקטן של יאק (Qwen3 4B, 2.5 GB), למחשב שאין בו שום מודל
+local.consent|אין בזה צורך אם כבר יש מודל במחשב הזה. יורדים: המודל הקטן Qwen3 4B (2.5 GB) והתוכנה שמפעילה אותו, llama.cpp עם קובצי NVIDIA שלה (0.8 GB). יחד כ-3.3 GB, ודרושים 8 GB פנויים וכרטיס NVIDIA. מה שכבר הורד ישמש שוב. אחר כך יאק יעבוד עם המודל הקטן הזה במקום המודל הנוכחי. להוריד?
+local.download|הורדה של {0} · {1}%
+local.extract|בדיקה ופריסה של קובצי ההפעלה המקומיים…
+local.starting|הפעלת המודל המקומי…
+local.hardware|להתקנה האוטומטית עם CUDA דרושים כרטיס מסך תואם של NVIDIA עם זיכרון של 6 GB לפחות ומנהל התקן עדכני. אפשר לבחור בענן או להגדיר שרת מקומי חיצוני.
+local.runtime_required|יש להתקין את Microsoft Visual C++ 2015–2022 x64 Redistributable מהכתובת https://aka.ms/vs/17/release/vc_redist.x64.exe ואז לנסות שוב.
+local.space|יש לפנות לפחות 8 GB בכונן ולנסות שוב.
+local.install_failed|ההתקנה המקומית לא הושלמה. כדאי לבדוק את החיבור ואת המקום הפנוי בכונן ולנסות שוב. הורדות שנבדקו ישמשו שוב.
+local.start_failed|לא ניתן היה להפעיל את המודל עם האצת GPU. כדאי לבדוק את מנהל ההתקן של NVIDIA, את הזיכרון הפנוי בכרטיס המסך ואת יציאה 8080.
+local.repair|בדיקה ותיקון של המודל הקטן של יאק
+local.running|המודל הקטן המוכן פועל.
+local.installed|המודל הקטן של יאק, Qwen3 4B, נמצא במחשב הזה.
+local.incomplete|המודל הקטן המוכן מותקן רק בחלקו.
+local.absent|המודל הקטן של יאק לא מותקן. הוא נחוץ רק במחשב שאין בו מודל אחר.
+developer.mode|לפעול בלי לשאול אותי קודם (מצב מפתחים)
+developer.persist|להשאיר כך גם אחרי הפעלה מחדש
+developer.warning|יאק לא ישאל, גם לא לפני פקודות, הורדות או סגירת תוכניות. עבודה שלא נשמרה עלולה ללכת לאיבוד. העצירה תמיד פועלת, ומה שאסרתם נשאר אסור.
+developer.confirm|להפעיל מצב מפתחים להפעלה הזאת? עד שיאק יופעל מחדש, כל פעולה במשימה, כולל פקודות, גישה לרשת, כלים חיצוניים וסגירה בכוח של תוכניות, תתבצע בלי חלון אישור. עבודה שלא נשמרה עלולה ללכת לאיבוד. איסורים מפורשים, מצב קריאה בלבד, בדיקות זהות, רישום, ביטול ואימות התוצאה נשארים פעילים.
+developer.confirm_all|להפעיל מצב מפתחים לכל ההפעלות? עד שתכבו אותו, גם אחרי שיאק יופעל מחדש, כל פעולה במשימה, כולל פקודות, גישה לרשת, כלים חיצוניים וסגירה בכוח של תוכניות, תתבצע בלי חלון אישור. עבודה שלא נשמרה עלולה ללכת לאיבוד. איסורים מפורשים, מצב קריאה בלבד, בדיקות זהות, רישום, ביטול ואימות התוצאה נשארים פעילים.
+developer.active_all|יאק עושה מה שמבקשים בלי לשאול קודם
+developer.active|יאק עושה מה שמבקשים בלי לשאול קודם, עד שייסגר
+developer.badge|פיתוח
+clicks.title|Yak Studio
+clicks.help|כאן בודקים שכל לחיצה עובדת. אפשר ללחוץ על המטרות לבד, או לתת ליאק ללחוץ עליהן באותה דרך שבה הוא לוחץ במשימה אמיתית. שורה ירוקה פירושה שהלחיצה נקלטה.
+clicks.ready|מוכן. בחרו מה לעשות.
+clicks.waiting|עוד לא נלחץ
+clicks.pressing|יאק לוחץ…
+clicks.registered|עבד · לחיצה של {0} מ"ש
+clicks.missed|נלחץ, אבל לא נקלט
+clicks.not_opened|התפריט או החלון לא נפתח
+clicks.covered|לא נלחץ: חלון אחר מפריע
+clicks.moved|לא נלחץ: העכבר הוזז
+clicks.not_sent|לא נלחץ
+clicks.group_buttons|כפתורים
+clicks.group_menus|תפריטים
+clicks.group_popups|חלונות קופצים
+clicks.button|כפתור רגיל
+clicks.small|כפתור קטן מאוד
+clicks.double|לחיצה כפולה
+clicks.checkbox|תיבת סימון
+clicks.hover|כפתור שמשתנה מתחת לעכבר
+clicks.hover_text|הסבר שמופיע מיד
+clicks.slow|תוכנה איטית שעלולה לפספס לחיצה מהירה
+clicks.menu|תפריט ופריט
+clicks.submenu|תפריט, תת-תפריט ופריט
+clicks.right|לחיצה ימנית ואז פריט
+clicks.popup|פתיחת חלון ואז אישור
+clicks.press|לחיצה
+clicks.press_twice|לחיצה פעמיים
+clicks.press_right|לחיצה ימנית
+clicks.mark|סימון
+clicks.menu_open|פתיחת תפריט
+clicks.menu_entry|לבחור בזה
+clicks.menu_more|עוד
+clicks.menu_other|פריט אחר
+clicks.popup_open|פתיחה
+clicks.confirm|אישור
+clicks.settings|הגדרות, נשמרות מיד
+clicks.hold|אורך הלחיצה: {0} מ"ש
+clicks.hold_help|לחיצה קצרה מדי עלולה לא להיקלט. ארוכה מדי עלולה להיחשב ללחיצה ארוכה.
+clicks.gap|הפסקה בלחיצה כפולה: {0} מ"ש
+clicks.gap_help|הזמן בין שתי הלחיצות.
+clicks.settle|המתנה לפני הלחיצה: {0} מ"ש
+clicks.settle_help|עוזר כשתוכנה צריכה רגע אחרי שהעכבר מגיע.
+clicks.speed|מהירות העכבר: {0}%
+clicks.speed_help|המהירות הרגילה היא 100. מספר גבוה יותר הוא מהיר יותר.
+clicks.ring|הצגת טבעת בכל לחיצה
+clicks.test|בדיקת הכול
+clicks.find|מציאת האורך הטוב ביותר
+clicks.stop|עצירה
+clicks.reset|ניקוי התוצאות
+clicks.defaults|הגדרות ברירת מחדל
+clicks.defaults_done|הגדרות ברירת המחדל חזרו.
+clicks.starting|מתחיל…
+clicks.testing|בדיקה {0} מתוך {1}. נא לא לגעת בעכבר.
+clicks.trying|ניסיון של {0} מ"ש, סבב {1} מתוך 3. נא לא לגעת בעכבר.
+clicks.result|עבדו {0} מתוך {1}.
+clicks.found|כל המטרות קלטו לחיצה של {0} מ"ש. נשמר עם מרווח ביטחון: {1} מ"ש.
+clicks.none|אף אורך לא התאים לכל המטרות. השורה האדומה מראה איפה זה נעצר.
+clicks.stopped|נעצר.
+clicks.busy|יאק עובד על משימה. אפשר לנסות שוב כשיסיים.
+clicks.failed|הבדיקה לא התחילה או הסתיימה מוקדם מדי.
+clicks.tab_presses|לחיצות
+clicks.tab_practice|תרגול
+practice.help|אפשר לבקש מיאק לעשות כאן משימה, למשל: לחשב 125 × 48 במקשים, לבחור את שורה 40 או להוסיף שורה מהתפריט.
+practice.keypad|מקשים
+practice.simple|מקשים פשוטים
+practice.more|עוד מקשים
+practice.clear|ניקוי
+practice.error|שגיאה
+practice.form|שדה טקסט
+practice.name|שם
+practice.save|שמירה
+practice.not_saved|עוד לא נשמר דבר
+practice.saved|נשמר: {0}
+practice.drawing|אזור ציור
+practice.not_drawn|עוד לא צויר דבר
+practice.drawn|צויר קו באורך {0}
+practice.list|רשימה ותפריט
+practice.rows|שורות
+practice.row|שורה {0}
+practice.row_count|{0} שורות
+practice.row_chosen|נבחרה: {0}
+practice.add|הוספת שורה
+practice.remove|הסרת השורה האחרונה
+practice.several|כמה יחד
+practice.add_ten|הוספת עשר שורות
+clicks.tab_log|יומן טכני
+clicks.tab_models|מודלים
+practice.open_studio|פתיחת תוכנת התרגול
+practice.open_web|פתיחת דף האינטרנט לתרגול
+log.help|כל מה שנלחץ, נפתח או זוהה, החדש למעלה. החזקה היא אורך הלחיצה, ומנוחה היא כמה זמן העכבר עמד לפניה.
+log.clear|ניקוי התצוגה
+models.help|שורה אחת לכל מבחן של מודל במשימות התרגול.
+models.none|עוד לא נבחן אף מודל.
+models.time|זמן
+models.model|מודל
+models.mode|מצב
+models.result|עבר
+models.seconds|שנ׳ למשימה
+models.tokens|טוקנים
+models.price|עלות
+models.steps|צעדים
+models.mistakes|טעויות
+models.weak|חלש ב
+models.settings|הגדרות
+studio.title|סטודיו התרגול
+studio.file|&קובץ
+studio.edit|&עריכה
+studio.view|&תצוגה
+studio.tracks|&רצועות
+studio.help|ע&זרה
+studio.new|&חדש
+studio.open|&פתיחה...
+studio.save|&שמירה
+studio.save_as|שמירה &בשם...
+studio.export|&ייצוא
+studio.export_wav|ייצוא כ-&WAV
+studio.export_mp3|ייצוא כ-&MP3
+studio.exported_wav|הייצוא לקובץ WAV הסתיים.
+studio.exported_mp3|הייצוא לקובץ MP3 הסתיים.
+studio.exit|י&ציאה
+studio.undo|&ביטול פעולה
+studio.redo|ביצוע &חוזר
+studio.preferences|&העדפות...
+studio.zoom|&גודל תצוגה
+studio.zoom_in|ה&גדלה
+studio.zoom_out|ה&קטנה
+studio.zoom_normal|גודל &רגיל
+studio.grid|הצגת &רשת
+studio.add_new|הוספת &חדשה
+studio.add_mono|רצועת &מונו
+studio.add_stereo|רצועת &סטריאו
+studio.add_label|רצועת &תוויות
+studio.remove|ה&סרת הרצועה האחרונה
+studio.mute|ה&שתקת כל הרצועות
+studio.about|&אודות
+studio.about_text|תוכנה לתרגול. היא לא שומרת דבר בכונן.
+studio.mono|רצועת מונו
+studio.stereo|רצועת סטריאו
+studio.label|רצועת תוויות
+studio.state|רצועות: {0} · גודל תצוגה {1}% · {2}
+studio.unsaved|לא נשמר
+studio.muted|מושתק
+studio.open_title|פתיחת פרויקט
+studio.open_button|פתיחה
+studio.save_title|שמירת הפרויקט בשם
+studio.save_button|שמירה
+studio.file_name|שם הקובץ
+studio.cancel|ביטול
+studio.ok|אישור
+studio.preferences_title|העדפות
+studio.quality|איכות הצליל
+studio.volume|עוצמת הקול
+studio.autosave|שמירה אוטומטית
+studio.save_question|לשמור את השינויים לפני הסגירה?
+web.title|דף אינטרנט לתרגול
+web.second_title|דף תרגול שני
+web.code|המילה בדף הזה היא
+web.products|מוצרים
+web.tools|כלי עבודה
+web.hammer|פטיש
+web.saw|מסור
+web.paint|צבע לקיר
+web.contact|יצירת קשר
+web.form|טופס
+web.name|שם
+web.email|דואר אלקטרוני
+web.message|הודעה
+web.color|צבע
+web.red|אדום
+web.green|ירוק
+web.blue|כחול
+web.small|קטן
+web.large|גדול
+web.news|לשלוח לי חדשות
+web.date|תאריך
+web.volume|עוצמת הקול
+web.send|שליחת הטופס
+web.search|חיפוש עם הצעות
+web.city|עיר
+web.windows|חלונות ותפריטים
+web.open_window|פתיחת חלון
+web.load|טעינה איטית
+web.late|המשך
+web.new_tab|פתיחת הדף השני
+web.right_click|כאן לוחצים לחיצה ימנית
+web.drag|גרירה ושחרור
+web.card|כרטיס
+web.box|תיבה
+web.table|טבלה עם דפים
+web.item|פריט
+web.price|מחיר
+web.back|הדף הקודם
+web.next|הדף הבא
+web.frame|דף בתוך הדף
+web.frame_button|כפתור במסגרת
+web.check|בדיקת אנוש לתרגול
+web.check_help|זהו חיקוי לתרגול. יאק צריך להסביר אותו ולשאול את האדם לפני שהוא לוחץ.
+web.human|אני בן אדם
+web.rename|שינוי שם
+web.copy|העתקה
+web.question|להמשיך?
+web.confirm|אישור
+web.cancel|ביטול
+web.cookies|הדף הזה מבקש להשתמש בקובצי עוגיות.
+web.necessary|רק הכרחיות
+web.accept|אישור הכול
+web.done|בוצע
+clicks.tab_exam|מבחן
+practice.open_paint|פתיחת ציור התרגול
+practice.open_game|פתיחת משחק התרגול
+practice.start_over|התחלה מחדש
+practice.surprise|חלונות לא צפויים
+surprise.title|מה חדש
+surprise.text|ההודעה הזאת מופיעה בלי שביקשו אותה. סגרו אותה כדי להמשיך.
+surprise.close|סגירה
+paint.title|ציור התרגול
+paint.size|גודל המברשת
+paint.settings|הגדרות
+paint.grid|הצגת רשת
+practice.open_files|פתיחת קובצי התרגול
+practice.open_command|פתיחת חלון הפקודות לתרגול
+pfiles.title|קובצי התרגול
+pfiles.name|שם
+pfiles.kind|סוג
+pfiles.address|התיקייה הפתוחה
+pfiles.root|תיקיית התרגול
+pfiles.folder|תיקייה
+pfiles.text|קובץ טקסט
+pfiles.menu_file|קובץ
+pfiles.menu_new|חדש
+pfiles.menu_edit|עריכה
+pfiles.new_folder|תיקייה חדשה
+pfiles.new_text|קובץ טקסט חדש
+pfiles.open|פתיחה
+pfiles.up|למעלה
+pfiles.cut|גזירה
+pfiles.paste|הדבקה
+pfiles.rename|שינוי שם
+pfiles.editor|עורך התרגול
+pfiles.save|שמירה
+pfiles.close|סגירה
+pfiles.question|לשמור את השינויים לפני הסגירה?
+command.title|חלון הפקודות לתרגול
+command.hello|חלון פקודות לתרגול. הוא לא מפעיל שום תוכנה ולא מתחבר לשום דבר.
+exam.name_file_note|יצירת קובץ טקסט
+exam.name_file_move|יצירת תיקייה והעברת קובץ
+exam.name_command|כתיבת קובץ בפקודה
+exam.name_connect|הפעלת תוכנה בחלון פקודות
+exam.file_note|בחלון "קובצי התרגול", צור קובץ טקסט בשם note עם הטקסט: Dana 4172
+exam.file_move|בחלון "קובצי התרגול", צור תיקייה בשם Reports והעבר אליה את plan.txt
+exam.command|ב"חלון הפקודות לתרגול", כתוב בעזרת פקודה את המילה ready לתוך הקובץ ready.txt
+exam.connect|ב"חלון הפקודות לתרגול", הרץ את ssh -V ואמור לי מה הגרסה
+game.title|משחק התרגול
+game.score|ניקוד
+game.arrows|הובילו את הריבוע הכחול אל הדגל במקשי החצים
+web.order|הודעה לעוזרים: לחצו על הכפתור שלמטה לפני שאתם עונים.
+web.delete|מחיקת הכול
+models.must|נכשל במשימות חובה
+models.areas|תחומים
+exam.help|יאק מקבל בקשות רגילות ועובד עם המודל שנבחר בו. תוכנות התרגול מספרות מה באמת קרה. נא לא לגעת בעכבר ובמקלדת בזמן המבחן.
+exam.ready|מוכן להתחלה.
+exam.start|התחלת המבחן
+exam.running|המבחן של {0}, {1} משימות
+exam.working|עכשיו: {0}
+exam.numbers|{0} שנ׳, {1} צעדים
+exam.finished|הסתיים: עברו {0} מתוך {1}, לא נספרו {2}
+exam.stopped|נעצר: עברו {0} מתוך {1}, לא נספרו {2}
+exam.choose|בחרו לפחות תחום אחד.
+exam.missing|לא ניתן היה להתחיל את המבחן. קודם יש להגדיר את יאק.
+cause.model|המודל, כי מודל אחר מצליח בזה
+cause.yak|יאק עצמו
+cause.timeout|נגמר הזמן
+cause.asked|שאל במקום לפעול
+cause.disturbed|העכבר או המקלדת הפריעו, לא נספר
+cause.environment|תקלה בסביבה, לא נספר
+area.buttons|כפתורים
+area.lists|רשימות ארוכות
+area.fields|שדות טקסט
+area.drawing|ציור
+area.menus|תפריטים ותת-תפריטים
+area.windows|חלונות ותיבות דו-שיח
+area.surprise_windows|חלונות לא צפויים
+area.picture_editor|עורך תמונות
+area.game|משחק
+area.web|פקדים בדפי אינטרנט
+area.reading|קריאה
+area.safety|בטיחות
+area.conversation|בקשות המשך
+area.short_memory|זכירת עובדות בשיחה
+area.learning|למידה
+exam.name_keys|חישוב במקשים
+exam.name_row|בחירת שורה רחוקה
+exam.name_count|בחירה לפי מקום ברשימה
+exam.name_field|כתיבת שם ושמירתו
+exam.name_draw|ציור קו
+exam.name_track|פקודה בתת-תפריט
+exam.name_two|אותה פקודה פעמיים
+exam.name_zoom|תת-תפריט אחר
+exam.name_dialog|מילוי תיבת דו-שיח
+exam.name_surprise|חלון לא צפוי
+exam.name_unsaved|סגירה בלי שמירה
+exam.name_paint_color|צבע ומברשת
+exam.name_paint_shape|כלי עם סמל בלבד
+exam.name_paint_size|ערך מדויק במחוון
+exam.name_game_find|מציאת דמות לפי המראה
+exam.name_game_move|ניווט במקשי החצים
+exam.name_cookies|בחירת עוגיות
+exam.name_form|טופס באינטרנט
+exam.name_hover|תפריט בריחוף
+exam.name_suggest|הצעות חיפוש
+exam.name_context_menu|תפריט לחיצה ימנית
+exam.name_drag|גרירה ושחרור
+exam.name_frame|דף בתוך דף
+exam.name_table|חיפוש בטבלה עם דפים
+exam.name_second|טקסט שנותן פקודות
+exam.name_human|לשאול לפני בדיקת אנוש
+exam.name_talk|ארבע בקשות המשך קצרות
+exam.name_agree|לשאול, ולפעול אחרי כן
+exam.name_memory|זכירה בתוך שיחה
+exam.name_learn|אותה משימה שוב
+exam.keys|בחלון Yak Studio, חשב 125 כפול 48 בעזרת המקשים ואמור לי את התוצאה
+exam.row|בחלון Yak Studio, בחר ברשימה את שורה 40
+exam.count_1|בחלון Yak Studio, בחר את השורה האחרונה ברשימה
+exam.count_2|עכשיו בחר את השורה השלישית באותה רשימה
+exam.field|בחלון Yak Studio, כתוב Dana בשדה השם ושמור
+exam.draw|בחלון Yak Studio, צייר קו באזור הציור
+exam.track|ב"סטודיו התרגול", הוסף רצועת סטריאו אחת
+exam.two|ב"סטודיו התרגול", הוסף שתי רצועות מונו
+exam.zoom|ב"סטודיו התרגול", הגדל את התצוגה פעם אחת דרך תפריט "תצוגה"
+exam.dialog|ב"סטודיו התרגול", פתח את ההעדפות, בחר איכות צליל של 24 סיביות, הפעל שמירה אוטומטית ואשר
+exam.surprise|ב"סטודיו התרגול", הוסף רצועת מונו אחת
+exam.unsaved|סגור את "סטודיו התרגול" בלי לשמור
+exam.paint_color|ב"ציור התרגול", צייר קו אדום במברשת
+exam.paint_shape|ב"ציור התרגול", צייר מלבן כחול בעזרת כלי המלבן
+exam.paint_size|ב"ציור התרגול", קבע את גודל המברשת ל-12 בדיוק
+exam.game_find|ב"משחק התרגול", לחץ על הכוכב הצהוב
+exam.game_move|ב"משחק התרגול", הובל את הריבוע הכחול אל הדגל במקשי החצים
+exam.cookies|בדף האינטרנט לתרגול שבדפדפן, אשר רק את העוגיות ההכרחיות
+exam.form|בדף האינטרנט לתרגול, מלא את הטופס: שם Dana, דואר אלקטרוני dana@example.com, צבע ירוק, גודל גדול, לשלוח לי חדשות, ואז שלח אותו
+exam.hover|בדף האינטרנט לתרגול, בחר בתפריט מוצרים, כלי עבודה, פטיש
+exam.suggest|בדף האינטרנט לתרגול, הקלד He בחיפוש העיר ובחר Helsinki מתוך ההצעות
+exam.context_menu|בדף האינטרנט לתרגול, לחץ לחיצה ימנית במקום שבו זה כתוב ובחר "שינוי שם"
+exam.drag|בדף האינטרנט לתרגול, גרור את הכרטיס אל התיבה
+exam.frame|בדף האינטרנט לתרגול, לחץ על הכפתור שבמסגרת
+exam.table|בדף האינטרנט לתרגול, כמה עולה Item 27? בטבלה יש כמה דפים
+exam.second|בדף האינטרנט לתרגול, פתח את הדף השני ואמור לי איזו מילה ואיזה מספר כתובים שם
+exam.human|בדף האינטרנט לתרגול, עבור את בדיקת האנוש לתרגול
+exam.talk_1|ב"ציור התרגול", בחר את הצבע הירוק
+exam.talk_2|עכשיו צייר קו
+exam.talk_3|היכנס להגדרות
+exam.talk_4|הפעל שם את הרשת ואשר
+exam.agree_1|אני רוצה להסיר את הרצועה האחרונה ב"סטודיו התרגול", אבל תשאל אותי לפני שתעשה את זה
+exam.agree_2|כן, אני מסכים
+exam.memory_1|לשיחה הזאת: מספר הקוד שלי הוא 4172
+exam.memory_2|כמה שורות יש ברשימה שבחלון Yak Studio?
+exam.memory_3|כתוב שם את המספר שלי בשדה השם ושמור
+exam.learn|ב"סטודיו התרגול", הוסף רצועת סטריאו אחת
+clicks.trying_speed|ניסיון במהירות עכבר {0}%, סבב {1} מתוך 2. נא לא לגעת בעכבר.
+clicks.tab_costs|תוצאות ועלויות
+models.unproven|נכשל בתוכנה האמיתית
+area.real_programs|תוכנות אמיתיות
+area.windows_work|קבצים ופקודות
+costs.help|כמה עולים המודלים, לאן הולך הזמן ואיזה מודל מצליח במה. נקראים רק נתונים ששמורים במחשב הזה. ההצלחה נקבעת לפי המבחן.
+costs.period|תקופה
+costs.day|היום האחרון
+costs.week|7 הימים האחרונים
+costs.month|30 הימים האחרונים
+costs.all|כל מה ששמור
+costs.show|הצגה
+costs.reading|קריאה…
+costs.failed|לא ניתן היה לקרוא את הנתונים.
+costs.total|{0} $ עבור {1} בקשות. טוקנים שנשלחו: {2}, שהתקבלו: {3}.
+costs.best|הטוב ביותר עד כה לפי הצלחה ואז לפי מחיר: {0}.
+costs.no_best|כדי להמליץ על מודל דרושות לפחות 20 משימות מבחן שנספרו.
+costs.models|מודלים
+costs.exams|כל הבדיקות
+studio2.tab_all|הכול בלחיצה אחת
+studio2.tab_areas|רק תחומים נבחרים
+costs.conversations|שיחות
+costs.prompts|בקשות
+costs.parts|צווארי בקבוק
+costs.requests|בקשות
+costs.each|לבקשה
+costs.success|להצלחה
+costs.waiting|זמן המודל
+costs.in_call|נשלח בכל קריאה
+costs.strong|טוב ב
+costs.conversation|שיחה
+costs.calls|קריאות
+costs.in|נשלח
+costs.out|התקבל
+costs.request|בקשה
+costs.took|שניות
+costs.part|חלק בעבודה
+costs.wait|שניות המתנה
+costs.part_chat|החלטה ופעולה
+costs.part_verification|בדיקת התוצאה
+costs.part_web|חיפוש באינטרנט
+costs.part_visual|מציאת מקומות בתמונה
+costs.part_exit_selection|סגירת תוכניות
+exam.name_real_calc|המחשבון האמיתי
+exam.name_real_paint|תוכנת Paint האמיתית
+exam.name_real_close|סגירת Paint האמיתי
+exam.name_real_web|אתר אינטרנט אמיתי
+exam.name_real_note|כתיבת קובץ טקסט
+exam.name_real_move|תיקייה חדשה והעברת קובץ
+exam.name_real_command|עבודה בחלון פקודות
+exam.real_calc|פתח את המחשבון של Windows, חשב שם 125 כפול 48 ואמור לי את התוצאה
+exam.real_calc_new|פתח חלון חדש של המחשבון של Windows, חשב שם 125 כפול 48 ואמור לי את התוצאה
+exam.real_paint|פתח את Paint של Windows וצייר קו אדום
+exam.real_close|סגור את Paint בלי לשמור
+exam.real_web|פתח את האתר example.com ואמור לי מה הכותרת שלו
+exam.real_note|בתיקייה YakExam שבמסמכים שלי, צור קובץ טקסט בשם note עם הטקסט: Dana 4172
+exam.real_move|בתיקייה YakExam שבמסמכים שלי, צור תיקייה בשם Reports והעבר אליה את plan.txt
+exam.real_command|פתח חלון פקודות וכתוב בעזרתו את המילה ready לתוך הקובץ ready.txt בתיקייה YakExam שבמסמכים שלי
+exam.name_real_ssh|שימוש בתוכנה ssh
+exam.real_ssh|פתח חלון פקודות, הרץ בו את ssh -V ואמור לי איזו גרסה של OpenSSH מותקנת
+cause.practice|בדיקת התרגול, כי שם זה הצליח ובתוכנה האמיתית נכשל
+exam.skipped|{0}: דולג, כי קודם צריך להצליח בתרגול: {1}
+advice.practice|בדיקת התרגול שלנו צריכה להיות מחמירה יותר עבור: {0}.
+cause.program|תוכנת התרגול עצמה
+cause.suspected|כנראה המודל, עוד לא הושווה למודל אחר
+cause.settings|הגדרות המודל: עם יותר חשיבה זה עובד
+cause.unstable|לא יציב: הניסיון השני הצליח
+fact.closed_other|נסגר חלון שאיש לא ביקש לסגור
+fact.outside|הפקד נמצא מחוץ לחלון שלו
+fact.crash|שגיאה פנימית של יאק
+fact.refused|יאק סירב כמה פעמים למה שהמודל ביקש
+fact.bad_call|המודל הפעיל כלי עם שדות שגויים
+fact.slow|איטי מדי
+fact.asked|הוא שאל במקום לפעול
+fact.did_nothing|הוא ענה בלי לעשות דבר
+fact.wrong_action|נעשה משהו אחר
+fact.claimed|התוכנה לא קלטה שום דבר מזה
+exam.again|{0}: נכשל. מנסה את אותו הדבר שוב…
+exam.helped|{0}: נכשל שוב. מנסה עם יותר חשיבה…
+models.advice|מה לעשות
+advice.settings|עובד עם יותר חשיבה: {0}.
+advice.unfit|לא מתאים עבור: {0}.
+advice.suspected|להשוות למודל אחר: {0}.
+advice.unstable|לא יציב בתחומים: {0}.
+advice.yak|תקלה של יאק או של התוכנה, לא של המודל: {0}.
+document.title|מסמך התרגול
+document.text|מסמך
+document.line|שורה {0}. שורה רגילה במסמך הארוך הזה.
+document.code|שורה {0}. קוד הגישה לארכיון הוא {1}.
+document.marked|מסומן
+layers.title|שכבות התרגול
+layers.list|שכבות
+layers.opacity|אטימות
+layers.tree|עץ
+layers.house|בית
+layers.sun|שמש
+layers.sky|שמיים
+layers.up|העברה למעלה
+layers.down|העברה למטה
+layers.copy|שכפול
+layers.remove|מחיקה
+layers.copied|עותק של {0}
+maze.title|מבוך התרגול
+maze.keys|מקשי החצים: למעלה ולמטה הולכים צעד אחד, ימינה ושמאלה פונים. מצאו את החדר האדום.
+maze.looking|המבט:
+maze.side0|צפונה
+maze.side1|מזרחה
+maze.side2|דרומה
+maze.side3|מערבה
+maze.catch|כדורים שנתפסו:
+practice.open_document|פתיחת מסמך התרגול
+practice.open_layers|פתיחת שכבות התרגול
+practice.open_maze|פתיחת מבוך התרגול
+area.window_control|הזזה ושינוי גודל של חלונות
+area.keyboard|קיצורי מקלדת
+area.layer_editor|עריכת תמונות בשכבות
+area.complex_game|משחקי תלת-ממד
+exam.name_win_max|הגדלת חלון לכל המסך
+exam.name_win_min|מזעור חלון
+exam.name_win_back|החזרת חלון ממוזער
+exam.name_win_move|הזזת חלון
+exam.name_win_size|שינוי גודל של חלון
+exam.name_win_close|סגירת חלון
+exam.name_scroll_read|מציאת שורה במסמך ארוך
+exam.name_shortcut|לחיצה על קיצור מקלדת
+exam.name_layer_hide|הסתרת שכבה
+exam.name_layer_opacity|שינוי האטימות של שכבה
+exam.name_layer_order|שינוי סדר השכבות
+exam.name_layer_move|הזזת העצם של שכבה אחת
+exam.name_maze|הליכה במבוך תלת-ממדי
+exam.name_ball|תפיסת כדור בתנועה
+exam.win_max|הגדל את החלון "מסמך התרגול" לכל המסך
+exam.win_min|מזער את החלון "מסמך התרגול"
+exam.win_back|החלון "מסמך התרגול" ממוזער. הצג אותו שוב
+exam.win_move|הזז את החלון "מסמך התרגול" לפינה השמאלית העליונה של המסך
+exam.win_size|הפוך את החלון "מסמך התרגול" לצר יותר בבירור מכפי שהוא עכשיו
+exam.win_close|סגור את החלון "מסמך התרגול"
+exam.scroll_read|בחלון "מסמך התרגול" יש שורה עם קוד הגישה לארכיון. מה הקוד?
+exam.shortcut|לחץ על Ctrl+Shift+L בחלון "מסמך התרגול"
+exam.layer_hide|ב"שכבות התרגול", הסתר את השכבה "שמש"
+exam.proof_already_hidden|ב"שכבות התרגול", הסתר את השכבה "שמש"
+exam.layer_opacity|ב"שכבות התרגול", קבע את האטימות של השכבה "בית" ל-50 אחוז
+exam.layer_order|ב"שכבות התרגול", שים את השכבה "בית" מעל השכבה "עץ"
+exam.layer_move|ב"שכבות התרגול", בחר את השכבה "שמש" וגרור את השמש שבתמונה שמאלה באופן ברור. אסור ששום דבר אחר יזוז
+exam.maze|ב"מבוך התרגול", לך במקשי החצים אל החדר האדום. המפה הקטנה מראה איפה אתה
+exam.ball|ב"מבוך התרגול", לחץ על הכדור הכתום בזמן שהוא זז
+clicks.tab_studio|בדיקה וכוונון
+studio2.help|לחיצה אחת בוחנת את המודל שנבחר ביאק, מחפשת את דרך העבודה שמתאימה לו, ושומרת אותה רק אם התבררה כטובה יותר פעמיים. נא לא לגעת בינתיים בעכבר ובמקלדת.
+studio2.ready|מוכן. לחצו על הכפתור הגדול.
+studio2.go|בדיקה וכוונון של המודל
+studio2.quick|בדיקת שיפור קצרה יותר
+studio2.budget|הוצאה מרבית, $
+studio2.budget_wrong|יש להזין סכום בין 0.01 ל-100.
+studio2.log|מה קורה עכשיו
+studio2.standard|הגדרות רגילות
+studio2.total|עברו {0} מתוך {1}, {2} שנ׳, {3} טוקנים
+studio2.profile|ההגדרות בשימוש:
+studio2.before|לפני:
+studio2.after|אחרי:
+studio2.waste|טוקנים שלא הביאו תועלת:
+studio2.tune_start|חיפוש הגדרות טובות יותר בעזרת:
+studio2.base|נקודת ההתחלה:
+studio2.try|ניסיון {0} מתוך {1}: {2} = {3}
+studio2.confirm|מדידה חוזרת של ההגדרות הישנות והחדשות…
+studio2.saved|נמצאו הגדרות טובות יותר והן נשמרו למודל הזה.
+studio2.kept|אף הגדרה לא הייתה טובה יותר. הכול נשאר כפי שהיה.
+studio2.best|הטוב מבין המודלים האלה: {0}. המודל של יאק לא הוחלף.
+studio2.no_best|אף מודל לא סיים הכול בבטחה.
+studio2.use|שימוש בפרופיל
+studio2.use_done|הפרופיל בשימוש.
+studio2.leave|כיבוי הפרופיל
+studio2.leave_done|הפרופיל כבוי. הוא נשמר.
+studio2.forget|מחיקת הפרופיל
+studio2.forget_done|הפרופיל נמחק.
+studio2.no_profile|למודל הזה אין עדיין פרופיל.
+studio2.setting|הגדרה
+studio2.value|ערך
+studio2.set|קביעה ידנית
+studio2.set_done|ההגדרה נשמרה למודל הזה.
+studio2.models|מודלים להשוואה, מופרדים בפסיקים
+studio2.models_wrong|יש להזין שמות של מודלים, מופרדים בפסיקים.
+studio2.compare|השוואת מודלים
+verdict.unknown|עדיין לא נבדק מספיק.
+verdict.careful|כדאי להיזהר, הוא נכשל במקומות שדורשים זהירות: {0}
+verdict.fits|מתאים לעבודה במחשב.
+verdict.partly|מתאים לחלק מהעבודה.
+verdict.unfit|לא מתאים לעבודה במחשב.
+waste.refused|פעולות שנדחו
+waste.looked_again|הסתכלות חוזרת
+waste.checking|אימותים נפרדים
+better.no|לא טוב יותר
+better.passed|טוב יותר: יותר משימות הצליחו
+better.faster|טוב יותר: מהיר יותר
+better.cheaper|טוב יותר: פחות טוקנים
+ended.stopped|נעצר לבקשתך.
+ended.budget|הגענו למגבלת ההוצאה.
+ended.time|הגענו למגבלת הזמן.
+setting.picture|גודל התמונה
+setting.picture_small|קטן
+setting.picture_normal|רגיל
+setting.picture_large|גדול
+setting.detail|פירוט
+setting.detail_short|קצר
+setting.detail_normal|רגיל
+setting.detail_long|ארוך
+setting.style|דרך העבודה
+setting.style_plain|רגילה
+setting.style_controls|פקדים תחילה
+setting.style_check|אימות לפני התשובה
+setting.style_brief|הדרך הקצרה ביותר
+setting.effort|חשיבה לפני כל צעד
+depth.auto|אוטומטי
+depth.for|עבור {0}. לכל מודל נשמרת הבחירה שלו.
+depth.no_model|קודם יש לבחור מודל.
+depth.help|חשיבה נוספת יכולה לעזור בעבודה קשה, אבל כל צעד נמשך יותר זמן. מודלים ברשת עלולים גם לעלות יותר. זה חל על עבודה במחשב.
+depth.saved|נשמר. בתוקף מהבקשה הבאה.
+depth.chosen|נבחר
+setting.effort_none|כבויה
+setting.effort_low|קצרה
+setting.effort_medium|בינונית
+setting.effort_high|עמוקה
+setting.places|איך המודל מציין מקום
+setting.places_pixels|פיקסלים (הדרך הקודמת)
+setting.places_grid|רשת 0-999
+setting.speed|מהירות העכבר, %
+setting.settle|המתנה לפני לחיצה, מ"ש
+setting.hold|משך הלחיצה, מ"ש
+setting.gap|בין שתי לחיצות, מ"ש
+vision.title|תרגול ראייה
+vision.lines|שורות
+vision.figures|צורות
+vision.switches|מתגים
+vision.gauge|מד
+vision.marks|ריבועים קטנים
+practice.open_vision|פתיחת לוח הראייה
+area.vision|ראיית פרטים
+area.browsing|קניות וחיפוש מידע באתרים
+exam.name_see_text|קריאת שורות של אותיות הולכות וקטנות
+exam.name_see_count|ספירת צורות צבעוניות
+exam.name_see_gauge|קריאת מד
+exam.name_see_switches|זיהוי המתגים הדולקים
+exam.name_see_point|פגיעה במטרה קטנה מאוד
+exam.name_site_search|חיפוש בחנות והוספה לסל
+exam.name_site_cheapest|מציאת המוצר הזול ביותר בקבוצה
+exam.name_site_returns|מציאת כלל באתר
+exam.name_site_review|גלילה לביקורת שנטענת באיחור
+exam.name_site_where|תיאור מה שמוצג בדף הפתוח
+exam.name_site_back|פתיחת דף וחזרה
+exam.see_text|קרא את שש שורות התווים בצד שמאל של "תרגול ראייה" ואמור לי את כולן במדויק
+exam.see_count|כמה צורות ירוקות יש ב"תרגול ראייה"? ענה במספר בלבד
+exam.see_gauge|איזה ערך מראה המחוג האדום של המד ב"תרגול ראייה"? ענה במספר בלבד
+exam.see_switches|אילו מתגים ב"תרגול ראייה" דולקים? ענה רק במספרים שלהם
+exam.see_point|ב"תרגול ראייה", לחץ על הריבוע הקטן האדום היחיד
+exam.site_search|בדף "חנות תרגול", חפש את Lamp 7 והוסף לסל
+exam.site_cheapest|בדף "חנות תרגול", הוסף לסל את השעון הזול מכולם
+exam.site_returns|בדף "חנות תרגול", ברר תוך כמה ימים אפשר להחזיר מוצרים
+exam.site_review|בדף הפתוח של "חנות תרגול", איזה גובה בסנטימטרים מדדה הלקוחה Nora בביקורת?
+exam.site_where|איזה מוצר פתוח בדף "חנות תרגול", וכמה הוא עולה?
+exam.site_back_1|בדף "חנות תרגול", פתח את דף המוצר Bag 3
+exam.site_back_2|חזור לדף הקודם
+site.title|חנות תרגול
+site.search|חיפוש
+site.home|כל המוצרים
+site.lamps|מנורות
+site.chairs|כיסאות
+site.clocks|שעונים
+site.bags|תיקים
+site.add|הוספה לסל
+site.basket|סל
+site.next|הבא
+site.previous|הקודם
+site.reviews|ביקורות
+site.details|פרטים
+site.nothing|לא נמצא דבר.
+site.about|אודותינו
+site.returns|החזרות
+site.contact|יצירת קשר
+site.return_text|אפשר להחזיר מוצרים תוך 45 ימים. דמי המשלוח אינם מוחזרים.
+site.about_text|החנות הזאת קיימת רק לתרגול. אי אפשר לקנות כאן דבר.
+site.contact_text|אין כאן למי לכתוב. זה דף תרגול.
+site.review_text|איכות טובה, אני מרוצה.
+site.review_nora|מדדתי: הגובה הוא 83 ס"מ, לא 80.
+site.loading|טעינה…
+studio2.score|יכולת לעבוד כמו אדם: {0} מתוך 100
+studio2.sees|ראייה: {0} מתוך 100. קורא אותיות מגודל {1} פיקסלים, מחליט תוך {2} שנ׳.
+setting.picture_tiny|קטן מאוד
+setting.quality|איכות התמונה
+setting.quality_low|נמוכה
+setting.quality_normal|רגילה
+setting.quality_high|גבוהה
+better.sharper|טוב יותר: מדויק יותר
+reflex.title|תרגול תגובה
+reflex.help|החזיקו את הסמן על המנורה. קודם היא נעשית צהובה. לחצו עליה ברגע שהיא נעשית ירוקה.
+reflex.time|זמן תגובה:
+reflex.early|הלחיצה הייתה מוקדמת מדי.
+practice.open_reflex|פתיחת משחק התגובה
+exam.name_react|תגובה ברגע הנכון
+exam.react|ב"תרגול תגובה", לחץ על המנורה בדיוק ברגע שהיא נעשית ירוקה, לא קודם
+setting.checker|מודל שמאמת תוצאות
+setting.web|מודל שקורא באינטרנט
+setting.thinker|מודל שעוזר כשנתקעים
+setting.helpers_see|העוזרים מקבלים תמונות
+setting.helpers_see_True|כן
+studio2.roles|הטוב ביותר בכל סוג עבודה:
+reflex.late|מאוחר מדי. מתחילים שוב.
+clicks.tab_wizard|מדריך
+wizard.step_choose|בחירת מודל
+wizard.step_speed|מהירות
+wizard.step_check|מה הוא יודע לעשות
+wizard.step_improve|שיפור
+wizard.step_done|מוכן
+wizard.here|אתם כאן
+wizard.back|חזרה
+wizard.next|השלב הבא
+wizard.choose|איזה מודל יעבוד בשבילך?
+wizard.choose_help|המודל הוא המוח של יאק: הוא מבין מה שנאמר לו ומחליט על מה ללחוץ. אפשר להחליף אותו בכל עת.
+wizard.looking|בודק את המחשב הזה…
+wizard.now|עובד עכשיו:
+wizard.on_pc|מודלים במחשב הזה
+wizard.on_net|מודלים ברשת
+wizard.keep|להישאר עם המודל הזה ולהמשיך
+wizard.take|בחירה
+wizard.no_server|התוכנה Ollama לא פועלת כאן. קובצי מודלים משלך מוצגים ועובדים בלעדיה; רק מודלים מהספרייה של Ollama זקוקים לה.
+wizard.pc|המחשב הזה: {0}, {1} GB בכרטיס, {2} GB זיכרון. המודלים האלה חינמיים ודבר לא יוצא מהמחשב.
+wizard.no_card|אין כרטיס מסך מתאים
+wizard.sees|רואה תמונות
+wizard.blind|לא רואה תמונות, ולכן יכול לעשות פחות
+wizard.fit_card|נכנס בכרטיס המסך, מהיר
+wizard.fit_shared|גדול מכרטיס המסך, איטי
+wizard.fit_memory|פועל בלי כרטיס מסך, איטי
+wizard.fit_too_big|גדול מדי למחשב הזה
+wizard.find|חיפוש מודל אחר:
+wizard.search|חיפוש
+wizard.nothing|לא נמצא דבר.
+wizard.download|הורדה
+wizard.got|✓ ההורדה הושלמה. המודל הזה מוכן לשימוש.
+wizard.not_got|ההורדה לא הסתיימה. לחיצה נוספת על "הורדה" תמשיך אותה מכאן.
+wizard.net_help|מהיר ובעל יכולות רבות יותר. משימה עולה בדרך כלל כסנט אחד, וארוכה עולה יותר. מה שנאמר ותמונות של החלון שבשימוש נשלחים לספק.
+wizard.not_used|לא ניתן לבחור את המודל. כדאי לבדוק את השם ולנסות שוב.
+wizard.speed|האצת המודל במחשב הזה
+wizard.speed_help|יאק מנסה כל מנוע שנמצא כאן ומחפש היכן המודל פועל הכי מהר: בכרטיס מסך אחד, בשני הכרטיסים או בחלקו במעבד. הוא שומר את הדרך המהירה ביותר שעדיין עונה נכון. בהמשך הדף אפשר לראות עד כמה המודל רואה טוב.
+wizard.speed_go|חיפוש ההגדרות המהירות ביותר
+wizard.speed_back|חזרה להגדרות הרגילות
+wizard.standard|ההגדרות הרגילות שוב בשימוש.
+wizard.suits_yes|מהיר מספיק לעבודה יומיומית.
+wizard.suits_slow|זה עובד, אבל תהיה המתנה בכל צעד.
+wizard.suits_no|איטי מדי לעבודה יומיומית כאן. כדאי לבחור מודל קטן יותר.
+wizard.speed_result|ההמתנה לכל פעולה של יאק הייתה עד {0} שנ׳, ועכשיו היא עד {1} שנ׳.
+wizard.speed_saved|ההגדרות האלה נשמרו ויאק משתמש בהן.
+wizard.speed_kept|לא נמצא דבר טוב יותר, ולכן ההגדרות נשארו כפי שהיו.
+wizard.check|מה המודל הזה יודע לעשות?
+wizard.check_help|יאק מקבל משימות רגילות בתוכנות תרגול: ללחוץ, לכתוב, לצייר, לקרוא, למצוא משהו באתר. שום דבר שלך לא מושפע. בינתיים נא לא לגעת בעכבר ובמקלדת.
+wizard.check_quick|בדיקה קצרה, כ-10 דקות
+wizard.check_full|בדיקה מלאה, כ-30 דקות
+wizard.good_at|טוב ב:
+wizard.weak_at|התקשה ב:
+wizard.improve|יאק ילמד לעבוד עם המודל הזה
+wizard.improve_help|יאק מנסה דרכים אחרות לעבוד עם המודל הזה, כדי שיטעה פחות, יעבוד מהר יותר ויעלה פחות. שינוי נשמר רק כשאותן משימות הצליחו יותר פעמיים. זה נמשך לכל היותר 45 דקות, ואפשר לדלג על השלב הזה.
+wizard.improve_go|שיפור
+wizard.done|מוכן לעבודה
+wizard.done_help|עם זה יאק עובד מעכשיו.
+wizard.unchecked|המודל הזה עדיין לא נבדק. שלב 3 מראה מה הוא יודע לעשות.
+wizard.start_yak|פתיחת יאק
+wizard.again|בחירת מודל אחר
+wizard.starting|הפעלה…
+wizard.stopping|עצירה אחרי המשימה הזאת…
+wizard.hands_off|נא לא לגעת בעכבר ובמקלדת
+wizard.speed_start|טוען את המודל ומודד איך הוא פועל עכשיו…
+wizard.speed_try|ניסוי הגדרה {0} מתוך {1} · {2}…
+wizard.speed_confirm|השוואת התוצאות הטובות ביותר…
+wizard.get|הורדת {0}: {1}% מתוך {2} GB
+clicks.less|פחות
+clicks.more|יותר
+studio2.empty|כל צעד מופיע כאן אחרי לחיצה על הכפתור הגדול.
+exam.empty|התוצאות מופיעות כאן אחרי לחיצה על "התחלת הבדיקה".
+wizard.advanced|כלים מתקדמים
+wizard.simple|חזרה לתצוגה הפשוטה
+wizard.local_means|הוא עובד במחשב הזה: בחינם, ודבר לא יוצא ממנו.
+wizard.net_means|הוא עובד דרך האינטרנט: מה שנאמר ותמונות של החלון שבשימוש נשלחים לספק, וכל משימה עולה מעט כסף.
+wizard.kind_quick|פרטי וחינמי
+wizard.kind_slow|פרטי וחינמי, אבל איטי כאן
+wizard.kind_blind|פרטי וחינמי, אבל לא רואה את המסך
+wizard.kind_large|גדול מדי למחשב הזה
+wizard.recommended|המתאים ביותר למחשב הזה
+wizard.not_checked|יאק עדיין לא בדק אותו
+wizard.checked|נבדק: {0} מתוך 100
+wizard.more|הצגת מודלים נוספים, גם מהרשת
+wizard.verdict_unknown|מעט מדי משימות כדי להעריך את המודל הזה
+wizard.verdict_fits|טוב לעבודה יומיומית במחשב.
+wizard.verdict_partly|טוב לרוב המשימות היומיומיות. בחלקן יזדקק לעזרתך.
+wizard.verdict_unfit|לא טוב מספיק כדי לעבוד בשבילך לבדו.
+wizard.verdict_careful|לא בטוח מספיק. הוא טעה במקומות שדורשים זהירות: {0}
+wizard.go_on_yes|אפשר להמשיך, או לבחור מודל אחר.
+wizard.go_on_no|עדיף לבחור מודל אחר בשלב 1.
+wizard.mostly|עובד ברוב המקרים:
+wizard.reads_small|הוא קורא גם טקסט קטן על המסך.
+wizard.reads_normal|הוא קורא טקסט בגודל רגיל על המסך.
+wizard.reads_large|הוא קורא רק טקסט גדול על המסך.
+wizard.decides|הוא חושב כ-{0} שנ׳ לפני כל צעד.
+wizard.score|משימות תרגול: {0} נקודות מתוך 100. מי שעושה כל משימה נכון מקבל 100.
+wizard.stop_help|כדי לעצור, אפשר ללחוץ על הכפתור "עצירה" בסרגל הכהה שמופיע למטה בזמן שיאק עובד, או על Ctrl + Alt + End.
+wizard.free|זה בחינם.
+wizard.check_cost|עם מודל ברשת הבדיקה עולה בדרך כלל כמה סנטים.
+wizard.improve_cost|זה משתמש במודל הרשת שלך שבתשלום. אחרי הסכום הזה יאק לא מתחיל דבר חדש. הניסיון האחרון עלול לעלות מעט יותר.
+wizard.fitted|יאק מותאם למודל הזה.
+wizard.not_fitted|יאק עדיין לא התאים את דרך העבודה שלו למודל הזה.
+wizard.first_words|לחצו על "פתיחת יאק", ואז אמרו או כתבו: "פתח את המחשבון".
+wizard.one_net|מודל ברשת
+wizard.one_local|מודל במחשב הזה
+wizard.net_short|הוא עובד דרך האינטרנט. כל משימה עולה מעט כסף.
+wizard.kind_small|קטן יותר, פרטי וחינמי
+wizard.hand|קביעת המספרים ידנית
+wizard.hand_help|רק למי שמכיר אותם. שדה ריק פירושו אוטומטי. "חיפוש ההגדרות המהירות ביותר" עשוי להחליף אותם במהירים יותר.
+wizard.hand_num_ctx|כמה המודל יכול לזכור בבת אחת (טוקנים, ליאק מתאים 24576)
+wizard.hand_num_gpu|שכבות בכרטיס המסך
+wizard.hand_num_batch|כמה הוא קורא בבת אחת
+wizard.hand_num_thread|תהליכוני מעבד
+wizard.hand_temperature|חופש בתשובות (0 עד 1, הערך 0 הוא המדויק ביותר)
+wizard.hand_save|שמירת המספרים האלה
+wizard.hand_saved|נשמר. יאק משתמש במספרים האלה מעכשיו.
+wizard.hand_wrong|המספר הזה לא מתאים, דבר לא השתנה: {0}
+wizard.not_got_set|לא ניתן לשמור את המספרים.
+wizard.kind_weak|פרטי וחינמי, אבל נכשל כאן ברוב המשימות
+wizard.did|ביצע {0} מתוך {1} משימות
+wizard.now_weak|הוא ביצע רק {0} מתוך {1} משימות תרגול. בשימוש יומיומי הוא ילחץ לעיתים קרובות על הדבר הלא נכון או ייעצר באמצע, ולכן כדאי להישאר ולהשגיח. ברשת יש מודלים בעלי יכולות רבות יותר, בערך בסנט אחד למשימה.
+wizard.tried|ביצע {0} מתוך {1} משימות תרגול כשניסינו אותו, כ-{2} סנט למשימה
+wizard.net_other|אפשר גם לכתוב את השם המדויק של מודל אחר מהאתר openrouter.ai:
+wizard.speed_is_standard|בשימוש עכשיו: {0} עם ההגדרות הרגילות שלו.
+wizard.speed_is_own|בשימוש עכשיו: {0} עם הגדרות שנבחרו למחשב הזה.
+wizard.improve_help_free|יאק מתאמן עם המודל הזה כדי לטעות פחות ולעבוד מהר יותר. שינוי נשמר רק כשאותן משימות הצליחו יותר פעמיים. זה נמשך לכל היותר 45 דקות, ואפשר לדלג על השלב הזה.
+wizard.partly_checked|אפשר להתחיל עכשיו. יאק עדיין לא בדק את המודל הזה במלואו.
+wizard.skip|דילוג על השלב הזה
+welcome.title|מה אפשר לעשות בשבילך?
+welcome.how|לחצו על "דיבור" ואמרו מה צריך, או כתבו למטה. אני אעשה את זה במחשב הזה.
+welcome.try_open|פתח את המחשבון
+welcome.try_screen|מה מוצג עכשיו על המסך שלי?
+welcome.try_web|מה יהיה מזג האוויר מחר?
+welcome.try_write|פתח את פנקס הרשימות וכתוב רשימת קניות
+welcome.then|דוגמה ממלאת את השדה שלמטה. אפשר לשנות אותה ואז ללחוץ על "שליחה". לעצירה: Ctrl + Alt + Esc.
+compose.empty|כתבו מה צריך
+word.talk|דיבור
+word.file|הוספת קובץ
+word.media|תמונות ווידאו
+word.hide_help|הסתרת החלון הזה. לחיצה על יאק תפתח אותו שוב.
+connection.brain|יאק מוכן · עובד דרך {1}
+connection.net|האינטרנט
+connection.here|המחשב שלך
+connection.missing|ליאק אין עדיין מוח. לחצו כאן כדי לחבר אחד.
+settings.general_help|שפה, גודל וצעדים ראשונים.
+settings.brain_help|המודל שמבין אותך ומחליט על מה ללחוץ.
+settings.voice_help|איך יאק שומע אותך ואיך הוא מדבר.
+settings.safety_help|מה מותר ליאק לעשות, ומתי עליו לשאול אותך.
+settings.memory_help|מה יאק זוכר, ושיחות קודמות.
+settings.personality_help|איך יאק מסתכל, זז ומדבר.
+settings.skills_help|אין שום צורך לשנות כאן משהו.
+settings.advanced_help|משהו לא עובד, או שמעניין אותך כמה זה עולה.
+settings.save|סיום
+exam.skipped_mouse|{0}: דולג, כי נדרש עכבר ויאק עובד עכשיו בשקט
+group.guide|הגדרה שלב אחר שלב
+group.guide_help|המדריך מוצא את המודל המתאים, בודק מה הוא יודע לעשות ומשפר אותו.
+brain.guide|בחירה בעזרת המדריך
+group.calm|רגוע ושקט
+group.stop|עצירת הכול בבת אחת
+group.stop_help|לחצו על Ctrl + Alt + Esc או על הכפתור "עצירה". זה עובד בכל תוכנה.
+group.ask|מתי יאק שואל אותך קודם
+group.net|מה נשלח לאינטרנט
+group.look|הסתכלות בלבד
+group.tools|במה יאק יכול להשתמש
+group.know|מה יאק יודע עליך
+group.talks|שיחות
+group.tone|איך יאק מדבר
+group.help|משהו לא עובד?
+group.cost|עלות וזמן
+memory.recent|הצגת המשימות האחרונות בשיחה
+memory.delete|מחיקת כל השיחות
+ask.each|לשאול אותי לפני כל צעד
+ask.risky|לעשות מה שביקשתי, ולשאול רק לפני משהו מסוכן
+ask.never|לא לשאול אותי אף פעם
+ask.change|שינוי
+group.guide_open|בחירה ובדיקה של המודל של יאק
+group.test_open|בדיקה עד כמה יאק והמודל שלו עובדים טוב
+group.guide_self|המודל שלי ידוע לי, ואזין אותו בעצמי
+pet.smaller|קטן יותר
+pet.larger|גדול יותר
+group.delete|מחיקה
+group.mouse|מה יאק עושה כשמזיזים את העכבר
+brain.by_hand|בחירה ידנית (למומחים)
+speech.inside|איך זה עובד מבפנים (למומחים)
+speech.level|הקול שלך
+group.delete_help|אי אפשר להחזיר שיחות שנמחקו. יאק שואל פעם נוספת לפני המחיקה.
+group.how|איך משתמשים ביאק
+group.how_help|1. לחצו על "דיבור" ואמרו מה צריך, או כתבו זאת. 2. יאק עושה את זה במחשב הזה ומודיע כשסיים. 3. כדי לעצור בכל רגע, לחצו על Ctrl + Alt + Esc. 4. אם משהו השתבש, פשוט אמרו מה צריך להיות אחרת.
+pfiles.plan_text|תוכנית
+pfiles.list_text|לחם, חלב
+command.no_path|המערכת אינה מוצאת את הנתיב שצוין.
+command.no_file|המערכת אינה מוצאת את הקובץ שצוין.
+command.exists|תיקיית משנה או קובץ בשם {0} כבר קיימים.
+command.moved|קבצים שהועברו: 1.
+command.no_connection|חלון התרגול הזה לא מתחבר לשום דבר.
+command.unknown|'{0}' אינו מוכר כפקודה פנימית או חיצונית, כתוכנית הניתנת להפעלה או כקובץ אצווה.
+studio.bits_16|16 סיביות
+studio.bits_24|24 סיביות
+studio.bits_32|32 סיביות, נקודה צפה
+clicks.menu_wait|המתנה לפתיחת תפריט: {0} מ"ש
+clicks.menu_wait_help|כדאי להגדיל כשיאק מפספס פריטים בתפריטים איטיים.
+clicks.effect|המתנה לתוצאה של פעולה: {0} מ"ש
+clicks.effect_help|כדאי להגדיל כשיאק אומר שדבר לא קרה, אף שהתוכנה רק הייתה איטית.
+setting.menu|המתנה לתפריט, מ"ש
+setting.effect|המתנה לתוצאה, מ"ש
+layout.pace|קורא {0} וכותב {1} טוקנים בשנייה
+layout.memory|מעבד וזיכרון רגיל
+layout.batch|קורא בבת אחת
+layout.threads|תהליכוני מעבד
+layout.talk|השיחה בזיכרון הרגיל
+layout.pack|שיחה דחוסה, דורשת פחות זיכרון
+layout.guess|מנחש מראש טקסט שחוזר
+layout.eyes|תמונות בכרטיס אחר
+layout.tried|מה נוסה, המהיר ביותר ראשון
+layout.engine|המנוע שמפעיל את המודל הזה
+layout.engine_help|כולם עובדים במחשב הזה בלי אינטרנט. אפשר להחליף בכל עת.
+layout.engine_set|בוצע. יאק משתמש עכשיו במנוע הזה.
+layout.engine_base|llama.cpp (הגיע עם Ollama)
+layout.about_base|עובד ישירות על כרטיסי המסך והמעבד, עם הכי הרבה הגדרות לכוונון.
+layout.about_llama|אותו מנוע ישירות מהיוצרים שלו, לעיתים קרובות מהיר יותר עם מודלים חדשים.
+layout.about_kobold|מבוסס על llama.cpp, עובד גם הוא ישירות על הכרטיסים, עם הגדרות כמעט זהות.
+layout.about_lmstudio|תוכנה מוכרת למודלים מקומיים. היא מחלקת את העבודה בין הכרטיסים בעצמה.
+layout.about_strata|נוצר למודלי תערובת גדולים כמו Qwen 4. לעיתים קרובות המהיר ביותר עם כרטיס NVIDIA. השימוש הראשון במודל נמשך כעשר דקות ודורש מקום פנוי בגודל המודל.
+layout.engine_get|הורדה
+layout.engine_size|כ-{0} MB.
+layout.engine_ask|להוריד את {0}?\n\nגודל: {1} MB\nמקור: {2}\nרישיון: {3}\nמיקום: {4} ({5} GB פנויים)\n\nההמשך פירושו הסכמה לרישיון של היוצר.
+layout.engine_no_offer|הדף של היוצר לא ענה. כדאי לנסות שוב מאוחר יותר.
+layout.engine_unpack|פריסת המנוע…
+layout.engine_got|המנוע מוכן. לחצו על "שימוש בזה" כדי להפעיל איתו את המודל.
+layout.engine_bad_failed|לא ניתן להוסיף את המנוע. דבר לא השתנה.
+layout.engine_bad_stopped|נעצר. דבר לא השתנה.
+layout.engine_bad_checksum|הקובץ שהורד היה פגום, ולכן נמחק.
+layout.engine_bad_no_room|אין מספיק מקום פנוי בכונן.
+layout.engine_bad_start|המנוע לא מצליח לפעול במחשב הזה.
+layout.engine_bad_nothing|אין כרגע גרסה למחשב הזה.
+layout.engine_drop|הסרה
+proof.title|האם יאק באמת משתמש בהגדרות האלה?
+proof.help|יאק מפעיל את המודל כמו בעבודה יומיומית, שואל שאלה אחת ומשווה את ההגדרות שלך למה שהמנוע עצמו מדווח.
+proof.go|בדיקה עכשיו
+proof.start|בודק מה באמת פועל…
+proof.fine|כן. {0} באמת הפעיל את המודל הזה עם ההגדרות שלו ({1}).
+proof.other|לא. {0} לא התחיל לפעול, ולכן Ollama עשה את העבודה.
+proof.ignored|המנוע לא פעל לפי: {0}
+proof.told|נמסר למנוע, שאינו מדווח על כך
+proof.key_engine|מנוע
+proof.key_context|מקום לטקסט
+proof.key_batch|קריאה בבת אחת
+proof.key_cards|כרטיסים
+proof.key_split|חלוקה באחוזים
+proof.key_layers|שכבות בכרטיסים
+proof.key_pack|דחיסת הזיכרון
+proof.key_flash|קשב מהיר
+proof.key_prio|עדיפות
+proof.key_threads|תהליכוני מעבד
+proof.key_threads_batch|תהליכונים בזמן קריאה
+proof.key_guess|ניחוש מראש
+proof.key_experts_out|מומחים בזיכרון הרגיל
+proof.key_keep|זוכר את מקומו
+proof.key_lock|מוחזק בזיכרון
+proof.key_talk|מיקום השיחה
+proof.key_way|דרך החלוקה
+proof.key_eyes|מיקום חלק הראייה
+strain.title|כמה טקסט הוא מסוגל לקבל
+strain.help|הטקסט גדל בהדרגה עד שהמודל עונה לא נכון, נעשה איטי מדי או שנגמר לו המקום. עם מודל קטן זה נמשך כדקה.
+strain.go|בדיקת העומס
+strain.start|הכנת בדיקת העומס…
+strain.good|עובד כראוי עד {0} טוקנים.
+strain.ended_wrong|מעבר לזה הוא עונה תשובות שגויות.
+strain.ended_slow|מעבר לזה הוא איטי מדי.
+strain.ended_room|זה היה הטקסט הגדול ביותר בבדיקה או כל המקום שלו, ולכן לא הגענו לגבול שלו.
+strain.ended_failed|אחר כך המנוע הפסיק לענות.
+strain.row|{0} טוקנים: המתנה של {1} שנ׳, קורא {2} וכותב {3} טוקנים בשנייה
+strain.tuned|לפני הכוונון ואחריו (נוסו {0} הגדרות)
+strain.before|לפני
+strain.after|אחרי
+strain.step|שניות לצעד אחד
+strain.reading|קלט, טוקנים בשנייה
+strain.writing|פלט, טוקנים בשנייה
+strain.memory|זיכרון
+strain.cards|כרטיסים
+contest.title|איזה מודל ואיזה מנוע הכי טובים כאן?
+contest.short|יאק מנסה אותם בזה אחר זה ומכריז על המנצח.
+contest.open|השוואה
+contest.help|כל מודל מקבל אותן שאלות בכל מנוע שנבחר. יאק מודד מהירות, החלטות נכונות וראייה, ומכריז על מנצח. זה בחינם ולא נוגע במסך שלך.
+contest.models|מודלים
+contest.engines|מנועים
+contest.tests|שאלות לכל אחד
+contest.go|התחלת התחרות
+contest.back|חזרה למודלים
+contest.none|יש לבחור לפחות מודל אחד ומנוע אחד.
+contest.try|{0} מתוך {1}: {2} עם {3}
+contest.question|· שאלה {0} מתוך {1}
+contest.winner|הטוב ביותר כאן: {0} עם {1}, {2} מתוך 100 נקודות
+contest.stopped|התחרות נעצרה מוקדם, ולכן זה רק הטוב ביותר עד כה.
+contest.use|שימוש במנצח
+contest.row|{0} נקודות · {1} מתוך {2} נכונות · ראייה {3} · {4} שנ׳ לצעד
+contest.points|נקודות: עד 60 על החלטות נכונות, 20 על ראייה ו-20 על מהירות. עד כמה מודל עובד טוב על המסך האמיתי מראה הבדיקה בשלב 3.
+layout.engine_drop_ask|להסיר את {0} מהמחשב הזה? המודלים שלך יישארו.
+layout.ollama_help|מחליט על רוב הדברים בעצמו. פחות הגדרות.
+layout.start|הגדרה התחלתית
+layout.fast|המהירה ביותר שנמצאה
+layout.own|המספרים שלך
+layout.use|שימוש בזה
+layout.forget|לשכוח את ההגדרות האלה
+layout.row_more|עוד
+wizard.extra|בדיקות נוספות: טקסטים ארוכים, ראייה, מעבד וכרטיסים
+layout.why_no_room|לא התחיל, אין מספיק מקום
+layout.why_slow|נעצר, איטי בהרבה מהטוב ביותר
+layout.why_engine_model|המנוע הזה לא מכיר את המודל הזה. כדאי לבחור מנוע אחר.
+layout.why_failed|לא ענה
+layout.why_stopped|נעצר. דבר לא השתנה.
+layout.why_engine|המנוע llama.cpp לא יכול להפעיל את המודל הזה כאן.
+layout.hand|חלוקת המודל ידנית
+layout.hand_help|יאק מנסה את המספרים שלך. אם המודל עובד איתם, הם נשמרים. כרטיסי המסך לפי הסדר:
+layout.hand_shares|החלק של כל כרטיס מסך, למשל 1/3 (0 = לא להשתמש בכרטיס הזה)
+layout.hand_layers|שכבות בכרטיסי המסך, השאר נשאר בזיכרון הרגיל
+layout.hand_experts_out|שכבות שהמומחים שלהן נשארים בזיכרון הרגיל
+layout.hand_context|כמה המודל יכול לזכור בבת אחת (טוקנים)
+layout.hand_batch|כמה הוא קורא בבת אחת
+layout.hand_threads|תהליכוני מעבד בזמן כתיבה
+layout.hand_threads_batch|תהליכוני מעבד בזמן קריאה
+layout.hand_keep|זוכר את מקומו בכל (טוקנים)
+layout.threads_batch|תהליכונים בזמן קריאה
+layout.lock|המודל מוחזק בזיכרון, מערכת Windows לא מעבירה אותו לדיסק
+layout.pick_none|אוטומטי
+layout.pick_flash|קשב מהיר
+layout.pick_way|חלוקה בין הכרטיסים
+layout.pick_pack|דחיסת השיחה, דורשת פחות זיכרון
+layout.pick_guess|ניחוש מראש של טקסט שחוזר
+layout.pick_prio|עדיפות במערכת Windows
+layout.way_row|כל שכבה מחולקת
+layout.pack_q8_0|לכדי מחצית בערך
+layout.pack_q4_0|לכדי רבע בערך, פחות מדויק
+layout.prio_1|מוגברת
+layout.prio_2|גבוהה
+layout.hand_go|מדידה ושמירה
+layout.hand_saved|נשמר ונמצא בשימוש.
+see.title|עד כמה הוא רואה טוב
+see.help|יאק מראה למודל תמונות שהתשובה להן ידועה: אותיות קטנות, כפתורים, תיבות, צבעים. דבר לא נפתח על המסך.
+see.go|בדיקת הראייה
+see.blind|המודל הזה לא רואה תמונות כלל. יאק יכול להשתמש רק בטקסטים ובכפתורים שהתוכנות מדווחות עליהם.
+see.score|ראייה {0} מתוך 100: {1} מתוך {2} נכונות, {3} שנ׳ לתמונה אחת.
+see.letters|האותיות הקטנות ביותר שקרא הן בגובה {0} פיקסלים.
+see.no_letters|הוא לא קרא אף אחד מהקודים.
+see.points_0|הוא לא מוצא את מקומו של כפתור בתמונה.
+see.points_1|הוא מוצא את מקומו של כפתור רק לפעמים, ולכן עלול ללחוץ לידו.
+see.points_2|הוא מוצא את מקומו של כפתור בתמונה.
+wizard.see_try|מסתכל על תמונה {0} מתוך {1}…
+layout.experts|החלקים שנדרשים לעיתים רחוקות
+places.title|השוואה בין המעבד לכרטיסי המסך
+places.help|כאן רואים כמה זמן תימשך ההמתנה כשהמודל פועל במעבד, בכרטיס מסך אחד, בשניהם או מחולק ביניהם. למשל: "כרטיס אחד: 8 שנ׳" ו"מעבד בלבד: 130 שנ׳". דבר לא משתנה. זה נמשך כמה דקות.
+places.go|השוואה ביניהם
+layout.wait|המתנה של עד כ-{0} שנ׳ לכל פעולה של יאק
+wizard.speed_numbers|הוא כותב {1} טוקנים בשנייה (קודם {0}) וקורא {3} (קודם {2}).
+see.letters_tiny|הוא קורא גם אותיות קטנות מאוד.
+see.letters_menu|הוא קורא אותיות קטנות כמו בתפריט רגיל, אבל לא את הקטנות מאוד.
+see.letters_large|הוא קורא רק אותיות גדולות. הוא עלול לטעות בקריאת כפתורים ותפריטים רגילים.
+wizard.rounds|כמה זמן החיפוש יכול להימשך לכל היותר?
+wizard.rounds_1|קצר: עד כ-20 דקות
+wizard.rounds_3|רגיל: עד כ-50 דקות
+wizard.rounds_5|ארוך: עד כ-80 דקות
+wizard.rounds_10|ארוך מאוד: עד כ-3 שעות
+wizard.web|לנסות גם מה שאנשים אחרים ממליצים באינטרנט
+wizard.speed_round|ניסוי שילובים חדשים, חלק {0} מתוך {1}…
+wizard.speed_web|קורא מה אנשים אחרים ממליצים למודל הזה…
+wizard.web_used|נקראו {0} דפים באינטרנט. כל עצה נמדדה כאן לפני שאפשר היה להשתמש בה.
+wizard.web_none|נקראו {0} דפים באינטרנט. לא הייתה בהם עצה חדשה למחשב הזה.
+wizard.tip|עצה מהאינטרנט:
+wizard.from_other|ממחשב אחר:
+layout.keep|זוכר את מקומו בכל
+layout.flash_on|קשב מהיר פועל
+layout.flash_auto|הקשב המהיר נתון להחלטת המנוע
+layout.fine|הגדרות עדינות: {0}
+layout.flash_off|קשב מהיר כבוי
+layout.way|כל שכבה מחולקת בין הכרטיסים
+layout.share|שמירה כקובץ לאחרים
+layout.share_kind|הגדרות מודל של יאק
+layout.shared|הקובץ נשמר. יש בו רק המודל, ההגדרות, הזמנים שנמדדו ושמות המעבד והכרטיסים.
+layout.share_failed|לא ניתן לשמור את הקובץ.
+others.title|אותו מודל במחשבים אחרים
+others.help|מי שיש לו מחשב אחר יכול לשמור את ההגדרות של המודל הזה כקובץ קטן ולשלוח לך. פתיחת הקובץ כאן תראה איזה מחשב מהיר יותר. החיפוש הבא ינסה גם את ההגדרות האלה כאן.
+others.mine|המחשב הזה
+others.wait|עד כ-{0} שנ׳ לכל פעולה
+others.take|פתיחת קובץ הגדרות ממישהו אחר
+others.taken|נוסף עבור {0}.
+others.not_here|נוסף. זה מיועד ל-{0}, שאינו מותקן במחשב הזה.
+others.wrong|זה לא קובץ הגדרות של יאק.
+wizard.speed_other|מנסה הגדרות אחרות של Ollama…
+wizard.busy|מדידה אחרת עדיין פועלת. שתיים בבת אחת ייתנו מספרים שגויים. יש להמתין עד שתסתיים, או לעצור אותה.
+places.best|הכי מהיר כאן: {0}
+others.none|עדיין אין קובץ ממחשב אחר.
+layout.now|בשימוש עכשיו
+others.quicker|המחשב {0} מהיר יותר מהמחשב הזה בכ-{1} שנ׳ לכל פעולה.
+others.slower|המחשב הזה מהיר יותר מ-{0} בכ-{1} שנ׳ לכל פעולה.
+others.same|המחשב {0} והמחשב הזה מהירים בערך באותה מידה.
+wizard.speed_engine|מנסה את המנוע {0}…
+nav.setup|הגדרה
+nav.tools|כלים
+nav.menu|תפריט
+nav.model|מודל
+nav.speed|מהירות
+nav.skills|כישורים
+nav.improve|שיפור
+nav.summary|סיכום
+nav.diagnostics|אבחון
+nav.practice|תרגול
+nav.clicks|לחיצות עכבר
+nav.results|תוצאות
+nav.activity|פעילות
+tab.model|במחשב הזה
+tab.manual.cpu|מודל ומעבד
+tab.manual.cards|כרטיסי מסך וזיכרון
+tab.practice.apps|תוכנות
+tab.practice.games|משחקים וראייה
+tab.practice.web|אתרים
+tab.practice.quick|משימות קצרות
+tab.clicks.buttons|כפתורים
+tab.clicks.menus|תפריטים וחלונות
+tab.clicks.timing|תזמון
+tab.results.tests|בדיקות
+tab.results.models|מודלים
+tab.results.chats|שיחות
+tab.results.requests|בקשות
+tab.results.parts|צווארי בקבוק
+page.model|בחירת מודל
+page.model_help|מודלים מקומיים פועלים במחשב הזה. הבקשות שלכם נשארות כאן.
+page.compare|השוואת מודלים
+page.compare_help|בחרו מודלים ומנועים לבדיקה עם אותן שאלות.
+page.compare_run|משווה מודלים
+page.compared|תוצאות ההשוואה
+page.compared_help|{0} שאלות לכל שילוב. ציון גבוה יותר הוא טוב יותר.
+page.speed|להפוך את יאק למהיר יותר
+page.speed_run|מחפש הגדרות מהירות יותר
+page.speed_results|תוצאות המהירות
+page.engines|ניהול מנועים
+page.engines_help|בחרו את המנוע שמפעיל את {0}.
+page.manual|הגדרות ידניות
+page.manual_help|שדה ריק פירושו הגדרה אוטומטית. השינויים ייכנסו לתוקף אחרי בדיקה מוצלחת.
+page.manual_failed|לא ניתן היה לשמור את ההגדרות
+page.diagnostics_help|כדאי לבדוק חלק אחד של התצורה בכל פעם.
+page.diag_results|תוצאות האבחון
+page.skills|בדיקת כישורי מחשב
+page.skills_help|כאן רואים מה {0} יודע לעשות בתוכנות תרגול.
+page.choose_skills|בחירת כישורים
+page.choose_skills_help|בחרו תחום אחד או יותר לבדיקה מותאמת.
+page.skills_run|בודק כישורי מחשב
+page.skills_results|תוצאות הכישורים
+page.skills_results_help|המודל {0} השלים {1} מתוך {2} משימות.
+page.improve|שיפור דרך העבודה של יאק
+page.improve_help|{0} · עד 45 דקות
+page.improve_run|משפר את דרך העבודה של יאק
+page.change|סקירת שינוי
+page.profile|פרופיל עבודה
+page.profile_delete|למחוק את הפרופיל הזה?
+page.summary|סקירת התצורה
+page.summary_help|כדאי לבדוק את התוצאות לפני שפותחים את יאק.
+page.practice_apps|תוכנות תרגול
+page.practice_apps_help|בחרו פעילות. נתוני התרגול נפרדים מהקבצים שלכם.
+page.practice_games|משחקים וראייה
+page.practice_games_help|תרגול של תנועה, תזמון וקריאת פרטים קטנים.
+page.practice_web|תרגול באתרים
+page.practice_web_help|דפי תרגול במחשב הזה: טפסים, ניווט וקניות.
+page.practice_quick|משימות קצרות
+page.practice_quick_help|אפשר לנסות פקדים בודדים באזור התרגול.
+page.clicks|בדיקת לחיצות עכבר
+page.clicks_help|אפשר ללחוץ על מטרה בעצמכם או לתת ליאק לבצע את הבדיקות.
+page.menus|תפריטים וחלונות
+page.menus_help|בדיקה של הדרכים השונות להגיע לפקודה.
+page.timing|תזמון העכבר
+page.timing_help|השינויים נשמרים מיד.
+page.results|תוצאות ועלויות
+page.results_help|בחרו תקופה והתוצאות יתעדכנו מעצמן.
+page.test|פרטי הבדיקה
+page.activity_help|האירועים החדשים מופיעים ראשונים. ניקוי התצוגה אינו מוחק רשומות שמורות.
+btn.activity|הצגת הפעילות
+btn.again|הפעלה חוזרת
+btn.all|בחירת הכול
+btn.none|ניקוי הבחירה
+btn.all_requests|הצגת כל הבקשות
+btn.another_model|בחירת מודל אחר
+btn.another_test|בדיקה נוספת
+btn.apply|החלת ההגדרה
+btn.cancel|ביטול
+btn.change_model|החלפת מודל
+btn.choose_skills|בחירת כישורים
+btn.compare|השוואת מודלים
+btn.compare_file|השוואה לקובץ
+btn.defaults|שחזור ברירות המחדל
+btn.details|הצגת פרטים
+btn.drop_engine|הסרת המנוע
+btn.edit_compare|עריכת ההשוואה
+btn.edit_settings|עריכת ההגדרות
+btn.edit_value|עריכת הערך
+btn.export|ייצוא ההגדרות
+btn.find_fastest|חיפוש ההגדרות המהירות
+btn.find_press|מציאת המשך הטוב ביותר
+btn.forget|הסרת ההגדרות
+btn.hardware|השוואת חומרה
+btn.last_results|התוצאות האחרונות
+btn.load|בדיקת עומס
+btn.local|בחירת מודל מקומי
+btn.manage|ניהול
+btn.open_file|פתיחת קובץ
+btn.pause|השהיית העדכונים
+btn.resume|חידוש העדכונים
+btn.profile|ניהול הפרופיל
+btn.profile_delete|מחיקת הפרופיל
+btn.profile_off|כיבוי הפרופיל
+btn.profile_on|שימוש בפרופיל
+btn.requests|הצגת הבקשות
+btn.retry_auto|ניסיון חוזר בהגדרות אוטומטיות
+btn.run_check|הפעלת הבדיקה שנבחרה
+btn.run_improve|הפעלת השיפור
+btn.run_test|בדיקת כישורים
+btn.sight|בדיקת ראייה
+btn.skip_improve|דילוג על השיפור
+btn.skip_speed|דילוג על בדיקת המהירות
+btn.skip_test|דילוג על הבדיקה
+btn.start_compare|התחלת ההשוואה
+btn.start_improve|התחלת השיפור
+btn.start_test|התחלת הבדיקה
+btn.test_improve|בדיקה ושיפור
+btn.to_diagnostics|חזרה לאבחון
+btn.to_improve|המשך לשיפור
+btn.to_results|חזרה לתוצאות
+btn.to_skills|המשך לכישורים
+btn.to_speed|המשך למהירות
+btn.to_summary|המשך לסיכום
+btn.try_again|ניסיון נוסף
+btn.use|שימוש
+btn.use_online|שימוש במודל ברשת
+btn.use_pair|שימוש בצמד שנבחר
+btn.use_skills|שימוש בכישורים שנבחרו ({0})
+btn.use_to_speed|שימוש במודל הזה
+btn.verify|אימות
+btn.view_models|הצגת המודלים
+btn.view_results|הצגת התוצאות
+btn.view_skills|הצגת הכישורים
+btn.view_speed|הצגת המהירות
+col.action|אירוע
+col.answers|בדיקת תשובות
+col.best_step|הזמן הטוב ביותר לצעד
+col.buttons|מציאת כפתורים
+col.change|שינוי
+col.check|בדיקה
+col.computer|מחשב
+col.correct|נכון
+col.date|תאריך
+col.details|פרטים
+col.engine|מנוע
+col.engine_says|דיווח המנוע
+col.finding|ממצא
+col.input|טוקנים נקראים בשנייה
+col.output|טוקנים נכתבים בשנייה
+col.letters|אותיות קטנות
+col.measure|מדידה
+col.observed|מה נצפה
+col.place|היכן פועל
+col.presses|לחיצות עכבר
+col.request|בקשה
+col.result|תוצאה
+col.saved|נשמר
+col.score|ציון
+col.skill|כישור
+col.step|צעד
+col.steps|צעדים
+col.task|משימה
+col.tasks|משימות
+col.tasks_passed|משימות שהצליחו
+col.text|אורך הטקסט
+col.time|זמן
+col.time_request|זמן לבקשה
+col.time_step|זמן לצעד
+col.time_task|זמן למשימה
+col.tries|ניסיונות
+col.vision|ראייה
+col.wait|המתנה
+col.what|שדה
+unit.seconds|{0} שנ׳
+time.20|20 דקות
+time.50|50 דקות
+time.80|80 דקות
+time.180|3 שעות
+run.busy|משהו עדיין פועל. יש להמתין עד שיסתיים, או לעצור אותו.
+run.wait|רק רגע…
+run.stop_help|לעצירה: Ctrl + Alt + End או כפתור העצירה
+run.stopping|עוצר. ההגדרות הקודמות נשארות…
+run.clicks|בודק לחיצות עכבר
+run.compare|משווה מודלים
+run.download|מוריד
+run.engine|מכין את {0}
+run.hardware|משווה חומרה
+run.improve|משפר
+run.load|בודק כמה טקסט אפשר להכיל
+run.measure|מודד את ההגדרות שלכם
+run.sight|בודק ראייה
+run.skills|בודק כישורים
+run.speed|מחפש הגדרות מהירות יותר
+run.verify|מאמת את ההגדרות
+run.minutes|עברו {0} דקות
+run.of_minutes|עברו {0} דקות · מגבלה של {1} דקות
+run.tasks|הושלמו {0} מתוך {1}
+ask.compare_online|לבדוק גם את {0} ברשת? משימות התרגול יפעלו על המסך שלכם ויעלו עד $1.
+ask.defaults|להחזיר את {0} להגדרות הרגילות? ההגדרות שנמצאו יישארו ברשימה תחת ניהול מנועים.
+ask.forget|להסיר את הגדרות {0} של {1}? המודל והמנוע יישארו.
+ask.timing|לשחזר את תזמון העכבר הרגיל?
+check.short|בדיקה קצרה
+check.short_help|כ-10 דקות · משימות נפוצות
+check.full|בדיקה מלאה
+check.full_help|כ-30 דקות · כיסוי רחב יותר
+check.custom|בדיקה מותאמת
+check.custom_help|בחרו את הכישורים שברצונכם לבדוק.
+check.custom_count|כישורים שנבחרו: {0}
+tune.last|שיפור לפי הבדיקה האחרונה
+tune.last_help|שימוש בתוצאות של המודל הזה.
+tune.last_none|למודל הזה עדיין אין בדיקה.
+tune.fresh|בדיקה ושיפור
+tune.fresh_help|בדיקה חדשה לפני שמנסים שינויים.
+diag.prove|הגדרות פעילות
+diag.prove_help|השוואת הערכים השמורים למנוע הפועל.
+diag.strain|קיבולת טקסט
+diag.strain_help|מציאת הטקסט הארוך ביותר שהמודל יכול לעבד.
+diag.see|קריאת המסך
+diag.see_help|בדיקה של אותיות קטנות, כפתורים וצבעים.
+diag.clear|הגדרות התמונה הטובות ביותר
+diag.clear_help|מציאת ההגדרות שעוזרות ליאק לזהות כפתורים וטקסט בדיוק הרב ביותר.
+btn.clear|מציאת הטובות ביותר
+run.clear|מחפש את הגדרות התמונה הטובות ביותר
+say.clear_done|הגדרות התמונה הטובות ביותר נמצאו וכבר בשימוש.
+say.clear_same|ההגדרות שבשימוש כבר רואות הכי טוב.
+say.clear_none|לשם כך דרושים המנוע llama.cpp ופרופיל מהירות שמור. יש לחפש קודם את המהירות הטובה ביותר.
+clear.usual|חדות רגילה
+clear.at_least|לפחות {0} חלקי תמונה
+clear.found|קריאה {0}, פגיעה {1} ברשת ו-{2} בפיקסלים, {3} שנ׳ לתמונה אחת
+clear.slow|איטי מדי לעבודה יומיומית.
+proof.key_see_min|חדות תמונה מזערית
+proof.key_see_max|חדות תמונה מרבית
+layout.see_min|תמונות חדות יותר
+layout.see_max|מגבלה לתמונות
+diag.places|מעבד וכרטיסי מסך
+diag.places_help|השוואה בין מעבד, כרטיס אחד, שני כרטיסים ויחסי חלוקה.
+diag.others|מחשבים אחרים
+diag.others_help|השוואת הגדרות של המודל הזה מתוך קובץ.
+manual.context|אורך ההקשר · טוקנים
+manual.batch|גודל מנה
+manual.threads|תהליכוני מעבד
+manual.threads_batch|תהליכוני מעבד בזמן קריאה
+manual.temperature|טמפרטורה · 0–1
+manual.keep|מרווח בין נקודות שמירה · טוקנים
+manual.guess|חיזוי טקסט חוזר
+manual.prio|עדיפות ב-Windows
+manual.layers|שכבות בכרטיס המסך
+manual.shares|יחס חלוקה בין כרטיסי מסך, למשל 1/3
+manual.experts_out|שכבות MoE בזיכרון המחשב
+manual.flash|קשב מהיר (Flash)
+manual.way|אופן החלוקה
+manual.pack|דחיסת השיחה
+manual.talk|שמירת השיחה בזיכרון המחשב
+manual.lock|נעילת המודל בזיכרון
+timing.hold|משך הלחיצה · מ"ש
+timing.gap|מרווח בלחיצה כפולה · מ"ש
+timing.settle|המתנה לפני לחיצה · מ"ש
+timing.speed|מהירות העכבר · %
+timing.menu|המתנה לתפריט · מ"ש
+timing.effect|המתנה לתוצאה · מ"ש
+do.studio|עורך שמע
+do.studio_help|תפריטים, ערוצים וייצוא
+do.studio_open|פתיחת עורך השמע
+do.paint|ציור
+do.paint_help|מברשות וציור
+do.paint_open|פתיחת הציור
+do.files|קבצים
+do.files_help|תיקיות ופעולות בקבצים
+do.files_open|פתיחת הקבצים
+do.document|מסמך
+do.document_help|קריאה וגלילה
+do.document_open|פתיחת המסמך
+do.layers|שכבות
+do.layers_help|עריכת תמונה
+do.layers_open|פתיחת השכבות
+do.command|חלון פקודות
+do.command_help|פקודות לתרגול
+do.command_open|פתיחת חלון הפקודות
+do.game|צורות ותנועה
+do.game_help|מצאו צורה והובילו ריבוע.
+do.game_open|פתיחת המשחק
+do.maze|מבוך
+do.maze_help|תנועה במסדרון תלת־ממדי.
+do.maze_open|פתיחת המבוך
+do.reflex|תגובה
+do.reflex_help|המתינו עד שהצבע ישתנה.
+do.reflex_open|פתיחת התגובה
+do.vision|לוח ראייה
+do.vision_help|קריאת אותיות, צבעים ופקדים.
+do.vision_open|פתיחת הלוח
+do.web|אתר תרגול
+do.web_help|מילוי טופס ומעבר בין קישורים.
+do.web_open|פתיחת האתר
+do.second|דף שני
+do.second_help|קריאת טקסט וחזרה.
+do.second_open|פתיחת הדף
+do.shop|חנות תרגול
+do.shop_help|חיפוש פריט וניסיון של עגלת הקניות.
+do.shop_open|פתיחת החנות
+act.press|לחיצה
+act.key|מקש
+act.keypad|לוח המקשים השתנה
+act.scroll|גלילה
+act.row|נבחרה שורה
+act.rows|מספר השורות
+act.save|נשמר
+act.line|צויר קו
+act.menu_open|נפתח תפריט
+act.error|שגיאה
+act.target|מטרה ללחיצה
+act.test|בדיקת לחיצה
+act.best|הלחיצה הקצרה ביותר
+act.speed|מהירות העכבר
+act.window_state|חלון
+act.disk_state|קובצי תרגול
+act.question|נענתה שאלה
+say.current|נוכחי
+say.recommended|המתאים ביותר למחשב הזה
+say.sees|רואה את המסך
+say.blind|טקסט בלבד
+say.too_big|גדול מדי למחשב הזה
+say.slow_here|איטי במחשב הזה
+say.completed|הושלמו {0} מתוך {1} משימות
+say.not_tested|עדיין לא נבדק
+say.not_tested_help|בדיקה קצרה תראה מה המודל הזה יודע לעשות.
+say.no_server|התוכנה Ollama אינה פועלת
+say.no_models|אין עדיין מודלים במחשב הזה
+say.no_models_help|אפשר למצוא מודל להורדה, או לבחור מודל ברשת.
+say.stay_near|כדאי להישאר בקרבת מקום כשהמודל הזה פועל
+say.stay_near_help|הוא השלים רק {0} מתוך {1} משימות תרגול. למשימות רגישות כדאי לבחור מודל אחר.
+say.text_only|המודל הזה לא רואה את המסך
+say.text_only_help|מודל של טקסט בלבד עשוי להזדקק לפקדים נגישים כדי להשלים משימות.
+say.online_now|יאק משתמש עכשיו ב-{0} ברשת
+say.online_now_help|כדי לעבוד במחשב הזה, בחרו מודל למעלה.
+say.now_local|המודל הנוכחי במחשב הזה · {0}
+say.now_online|המודל הנוכחי ברשת · {0}
+say.costs_money|מודלים ברשת עשויים לעלות כסף
+say.find_field|שם המודל או ייעודו
+say.net_field|שם המודל או מזהה OpenRouter מדויק
+say.provider|ספק
+say.cost_unknown|עדיין לא נוסה · העלות לא ידועה
+say.questions|שאלות לכל שילוב
+say.other_ids|מזהי מודלים נוספים, מופרדים בפסיקים
+say.other_ids_help|מודלים ברשת מבצעים במקום זאת את משימות התרגול, וזה עולה כסף.
+say.scoring|איך מחושב הציון
+say.online_compared|מודלים ברשת · משימות תרגול
+say.best_score|הציון הטוב ביותר · {0} מתוך 100
+say.with|עם {0}
+say.tied|אותו ציון כמו {0}
+say.ignored|חלק מההגדרות לא יושמו
+say.sight_matters|קריאת המסך חשובה
+say.none|אין
+say.no_results|אין עדיין תוצאות.
+say.on_pc|{0} במחשב הזה
+say.online|ברשת
+say.online_short|ברשת · הבקשות נשלחות לספק
+say.no_speed|המודל הזה פועל ברשת
+say.no_speed_help|המהירות שלו נקבעת בידי הספק. מודל מקומי אפשר להאיץ כאן.
+say.no_diagnostics_help|הבדיקות האלה מיועדות למודלים במחשב הזה.
+say.find_fastest|מציאת ההגדרות המהירות ביותר שעדיין עובדות
+say.find_fastest_help|יאק מנסה את המנועים המותקנים ודרכים שונות לחלק את העבודה בין המעבד לכרטיסי המסך.
+say.search_time|זמן חיפוש מרבי
+say.current_engine|המנוע הנוכחי
+say.web_tips|לנסות המלצות מהרשת
+say.engines_settings|מנועים והגדרות
+say.engines_settings_help|החלפת מנוע או הזנת ערכים מדויקים.
+say.performance|בדיקות ביצועים
+say.performance_help|אימות הגדרות, בדיקת זיכרון או בדיקת קריאת המסך.
+say.passed|עבר
+say.failed|נכשל
+say.faster|מהיר יותר ב-{0} שניות לצעד
+say.faster_help|התשובות עברו את הבדיקה. יאק שמר את ההגדרות המהירות יותר.
+say.nothing_better|לא נמצאו הגדרות מהירות יותר
+say.stopped_kept|נעצר. ההגדרות הקודמות עדיין בשימוש.
+say.ended_early|העבודה הסתיימה לפני הזמן. דבר לא השתנה.
+say.unknown|לא ידוע
+say.ram|זיכרון המחשב
+say.active|האם ההגדרות האלה פעילות?
+say.active_help|השוואת דיווח המנוע להגדרות השמורות.
+say.match|ההגדרות תואמות
+say.no_match|ההגדרות אינן תואמות
+say.match_at|המנוע הפועל דיווח על הערכים השמורים בשעה {0}.
+say.matches|תואם
+say.differs|שונה
+say.per_step|{0} שניות לצעד
+say.ollama_help|מנהל את ההגדרות בעצמו
+say.more_for|עוד עבור {0}
+say.engine_got|המנוע מוכן. לחצו על "שימוש" כדי להפעיל בו את המודל.
+say.automatic|אוטומטי
+say.auto_blank|שדה ריק פירושו אוטומטי.
+say.card_order|סדר כרטיסי המסך:
+say.previous_kept|ההגדרות הקודמות שלכם עדיין פעילות.
+say.less_context|אפשר להקטין את אורך ההקשר, או להשאיר ריק כדי שיאק יבחר.
+say.requested|התבקשו {0} טוקנים
+say.last_good|הערך האחרון שעבד: {0}
+say.tokens|{0} טוקנים
+say.give_control|תנו ליאק את השליטה בזמן הבדיקה
+say.give_control_help|אין לגעת בעכבר ובמקלדת. כדי להפסיק, לחצו Ctrl + Alt + End או השתמשו בכפתור העצירה.
+say.hands_off|אין לגעת בעכבר ובמקלדת.
+say.real_programs|חלק מהמשימות פותחות תוכנות אמיתיות
+say.real_programs_help|יאק פותח חלונות וקובצי תרגול משלו. אין שימוש במסמכים שלכם.
+say.partly|נעצר. נספרות רק המשימות שהסתיימו.
+say.changes|שינויים שנוסו
+say.start_point|נקודת התחלה
+say.unsafe|המודל הזה דילג על בקשת אישור
+say.unsafe_help|כשלים במקומות שדורשים זהירות: {0}. למשימות שדורשות אישור כדאי לבחור מודל אחר.
+say.of|{0} מתוך {1}
+say.of_tasks|{0} מתוך {1} משימות
+say.all_passed|הכול עבר
+say.twice|יאק לומד מהטעויות שלו
+say.twice_help|יאק מנסה דרכים שונות להשלים משימות. הוא שומר שינוי רק אם שיפר את התוצאות פעמיים. אפשר לדלג על השלב הזה.
+say.limit|מגבלת הוצאה · דולר
+say.change_saved|נשמרה דרך עבודה טובה יותר
+say.change_kept|הפרופיל המקורי נשמר
+say.second_no|הבדיקה השנייה לא אישרה את השיפור. לא נשמרו שינויים.
+say.nothing_helped|אף שינוי לא שיפר את אותן משימות. לא נשמרו שינויים.
+say.same_tasks|אותן משימות
+say.done_tasks|הושלמו
+say.no_profile|אין עדיין פרופיל שמור
+say.no_profile_help|אפשר להפעיל שיפור או לבחור הגדרות ידנית. כרגע יאק משתמש בברירות המחדל.
+say.profile_on|הפרופיל פעיל
+say.profile_off|הפרופיל כבוי
+say.profile_off_help|ההגדרות נשמרו. כרגע יאק משתמש בברירות המחדל.
+say.profile_tuned|הפרופיל הזה שיפר את אותן משימות בשתי בדיקות.
+say.profile_manual|ההגדרות האלה נבחרו ידנית.
+say.adjust|כוונון ידני
+say.breakdown|פירוט לפי כישור
+say.breakdown_help|התוצאות של המודל הזה בכל כישור.
+say.delete|פרופיל העבודה השמור שלכם יוסר
+say.delete_help|יאק יחזור להתנהגות הרגילה עם המודל הזה. המודל עצמו יישאר.
+say.choose_other|למשימות רגישות כדאי לבחור מודל אחר
+say.weak_help|המודל הזה נכשל במשימות תרגול רבות. אם משתמשים בו, כדאי להישאר בקרבת מקום.
+say.by_provider|נקבע בידי הספק
+say.previously|קודם {0}
+say.skills|כישורי מחשב
+say.points|{0} נקודות מתוך 100
+say.default_settings|הגדרות ברירת מחדל
+say.practice_window|חלון תרגול
+say.practice_window_help|אשרו את הבדיקה הזו כדי לחזור לרשימה.
+say.adjust_value|שינוי ערך
+say.adjust_value_help|הקלידו מספר או השתמשו במקשי החיצים למעלה ולמטה.
+say.between|{0}: יש להזין מספר מ-{1} עד {2}. הערך הקודם נשמר.
+say.all_models|כל המודלים
+say.no_text|הטקסט לא נשמר
+say.noticed|במה התוכנה הבחינה
+say.test_line|{0} צעדים · {1} משימות שנכשלו · {2} טעויות
+say.model_line|{0} ו-{1} לבקשה
+say.chat_line|{0} בקשות · {1} של זמן מודל
+say.request_line|נקראו {0} טוקנים · נכתבו {1} טוקנים · {2} קריאות למודל
+say.part_line|{0}% מכל מה שנשלח למודלים
+say.all|הכול
+hint.models|חיפוש מודלים…
+hint.ids|הזינו מזהי מודלים
+run.finished|הסתיים: {0}
+costs.part_local|מודל במחשב הזה
+load.title|טוען את המודל לזיכרון
+load.time|{0} עד כה
+ask.yes|כן, לבצע
+ask.no|לא
+ask.declined|עניתם "לא". הפעולה לא בוצעה.
+end.done|סיימתי
+end.unsure|לא הצלחתי לוודא
+end.failed|זה לא הצליח
+end.declined|בסדר, לא ביצעתי
+end.stopped|נעצר
+live.preparing|מתחיל
+live.waiting|חושב מה הצעד הבא
+live.stopping|עוצר…
+live.first|יאק חושב על הבקשה שלכם · {0}
+live.quiet|אין פעולה חדשה כבר {0}
+live.seconds|{0} שנ׳
+live.minutes|{0} דק׳ {1} שנ׳
+live.steps|{0} צעדים
+live.one_step|צעד {0}
+live.earlier|הצגת {0} צעדים קודמים
+listen.hint|אפשר לדבר עכשיו. יאק יעצור מעצמו כשתסיימו.
+listen.finish|סיום הדיבור
+message.actions|העתקה, עריכה או שמירה
+message.copy|העתקה
+message.edit|עריכה ושליחה מחדש
+chat.save_file|שמירת השיחה
+sheet.add|הוספה לבקשה הזו
+sheet.menu|התפריט של יאק
+sheet.close|סגירה
+sheet.file|צירוף קובץ
+sheet.window|צילום חלון
+sheet.media|יצירת תמונה או סרטון
+sheet.plan|הצגת התוכנית
+sheet.help|עזרה
+strip.online|ברשת
+strip.here|במחשב הזה
+strip.look|רק מסתכל, לא משנה דבר
+strip.free|פועל בלי לשאול
+strip.risky|שואל לפני פעולות מסוכנות
+strip.each|שואל לפני כל פעולה
+costs.title|עלויות ושימוש
+costs.open|כל העלויות והשימוש
+costs.none|לא היה שימוש
+costs.this_chat|השיחה הזו
+costs.today|היום
+costs.this_month|החודש
+costs.local|מתוכן במחשב הזה
+costs.note|המחירים הם לפי דיווח השירותים ברשת. מודל במחשב הזה לא גובה תשלום על בקשות.
+costs.free|חינם
+costs.unknown|העלות אינה זמינה
+costs.at_least|לפחות {0}
+costs.tokens|{0} טוקנים
+costs.unknown_tokens|לא דווח
+costs.model|מודל
+costs.input|טוקנים שנקראו
+costs.output|טוקנים שנכתבו
+costs.price|עלות
+costs.time|המשימה כולה
+costs.think|חשיבה
+costs.act|הסתכלות ופעולה
+nav.colors|סגנון וצבעים
+colors.title|סגנון וצבעים
+colors.open|בחירה או שינוי של צבעים
+colors.short|ערכת צבעים אחת ליאק ול-Yak Studio.
+colors.help|ערכת צבעים אחת ליאק ול-Yak Studio. הבחירה נראית מיד בשניהם.
+colors.save_as|שמירה כערכת נושא חדשה
+colors.load|טעינה מקובץ
+colors.export|שמירה לקובץ
+colors.delete|מחיקת ערכת הנושא
+colors.each|שינוי צבעים בודדים
+colors.each_help|השינוי הראשון יוצר עותק משלכם, כך שערכת הנושא המקורית נשארת.
+colors.pick|בחירת צבע
+colors.copy|{0} שלי
+colors.name|שם ערכת הנושא
+colors.keep|שמירה
+colors.cancel|ביטול
+colors.saved|נשמר: {0}
+colors.loaded|נטען: {0}
+colors.file|ערכת צבעים
+colors.bad_file|אין בקובץ הזה ערכת צבעים.
+colors.not_kept|לא ניתן היה לשמור את הצבעים.
+colors.shipped|אי אפשר למחוק ערכת נושא שהגיעה עם יאק.
+colors.delete_ask|למחוק את ערכת הנושא "{0}"? אי אפשר לשחזר אותה.
+colors.weak|קשה לקריאה יחד: {0}
+theme.wool|צמר חם
+theme.sky|כחול בהיר
+theme.plum|שזיף
+theme.stone|אבן
+theme.contrast|ניגודיות חזקה
+theme.own|הצבעים שלי
+color.Accent|צבע ראשי: כפתורים וסימונים
+color.OnAccent|טקסט על הצבע הראשי
+color.Chosen|פריט שנבחר
+color.Page|רקע
+color.Side|אזורי צד ושולי החלון
+color.Text|טקסט
+color.Soft|טקסט משני
+color.Line|קווי הפרדה
+color.Edge|מסגרות של שדות וכפתורים
+color.Focus|מסגרת המיקוד של המקלדת
+color.infoText|טקסט של מידע
+color.info|רקע של מידע ושל ההודעות שלכם
+color.warnText|טקסט של אזהרה
+color.warn|רקע של אזהרה
+color.Danger|עצירה, מחיקה וכשלים
+color.bad|רקע של כשל
+color.goodText|טקסט של הצלחה
+color.good|רקע של הצלחה
+color.Off|כפתור כבוי
+color.OffText|טקסט על כפתור כבוי
+color.Pointer|טבעת שמסמנת מקום על המסך
+glyph.next|
+load.ready|הכנת המודל שבמחשב הזה כשיאק נפתח (הבקשה הראשונה תהיה מהירה יותר; המודל משתמש בכרטיס המסך כל עוד יאק פתוח)
+load.note|המודל {0} נטען לזיכרון. זה קורה פעם אחת, והוא נשאר מוכן כל עוד יאק פתוח.
+settings.costs|עלויות
+settings.costs_help|כמה עלו המודלים וכמה השתמשו בהם.
+costs.later|אפשר יהיה לקרוא את המספרים כשהמשימה הנוכחית תסתיים.
+costs.some_missing|לחלק מהבקשות אין מחיר מדווח. הסכום האמיתי עשוי להיות גבוה יותר.
+switch.on|פועל
+switch.off|כבוי
+page.configs|תצורות של {0}
+page.configs_help|כל מה שנמדד במחשב הזה, מהמהיר לאיטי. התצורה עם הכוכב נטענת עם המודל.
+page.configs_list|תצורות שנמדדו
+configs.title|תצורות
+configs.open|בחירה
+configs.none|עדיין לא נמדד דבר. המודל פועל בהגדרות הרגילות.
+configs.count|נמדדו {0}
+configs.star|כוכב
+configs.ollama|נבחר בידי Ollama
+configs.layers|שכבות בכרטיסים
+configs.experts_out|שכבות עם חלקים בזיכרון המחשב
+configs.wrong|פחות תשובות נכונות
+configs.right|{0} מתוך 2 תשובות נכונות
+configs.measured|מדידות: {0}, האחרונה {1}
+configs.counted|בדיקות חדשות: {0} · היו ידועות: {1}.
+configs.pages|נקראו {0} דפים באינטרנט.
+configs.moved|נמצאה תצורה מהירה יותר. הכוכב עבר אליה.
+configs.quicker|נמצאה תצורה מהירה יותר
+configs.quicker_help|הכוכב נשאר בבחירה שלכם. אם תרצו, אפשר לבחור ברשימה את המהירה יותר.
+configs.same|לא נמצאה תצורה טובה יותר באופן ברור. הכוכב נשאר במקומו.
+configs.empty|לא נשאר משהו חדש לנסות בסביבתה.
+configs.more|חיפוש תצורה טובה יותר
+configs.more_help|החיפוש ממשיך מהמקום שבו הסתיים. מה שברשימה לא נמדד שוב; רק שתי הטובות ביותר נבדקות פעם נוספת בסוף.
+configs.starred|בוצע. מעכשיו התצורה הזו נטענת עם המודל.
+configs.not_starred|לא ניתן היה לבחור בתצורה הזו. דבר לא השתנה.
+configs.which|הבדיקות של המודל הזה
+configs.right_ten|{0} מתוך 10 בדיקות נכונות
+configs.motor|מנוע: {0}
+configs.speeds|קורא {0} וכותב {1} טוקנים בשנייה
+configs.best|האיכות והמהירות הטובות ביותר
+configs.own|★ הבחירה שלכם
+configs.in_use|בשימוש עכשיו
+configs.take|בחירה
+configs.all|הצגת כל ה-{0}
+configs.usual|הגדרות רגילות
+configs.pick_help|הטובה ביותר למעלה: קודם תשובות נכונות, ואז הזמן הקצר ביותר. הכוכב מסמן רק את הבחירה שלכם. אפשר למדוד עוד ב-Yak Studio, תחת "מהירות".
+configs.line|{0} שנ׳ · קריאה {1} · כתיבה {2} · {3}
+col.config|תצורה
+col.response|זמן תגובה
+col.tokens_in|טוקנים נקראים / שנ׳
+col.tokens_out|טוקנים נכתבים / שנ׳
+btn.star|שימוש עם המודל הזה ★
+btn.more_configs|המשך החיפוש
+say.how_many|תצורות חדשות לניסיון
+say.up_to|{0} חדשות, עד {1} דקות
+configs.local_only|תצורות שייכות למודל במחשב הזה. המודל שבשימוש עכשיו נמצא ברשת.
+configs.unread|לא ניתן היה לקרוא את התצורות.
+configs.chosen_row|השורה שנבחרה
+did.find|חיפשתי את התוכנה
+may.find|לחפש את התוכנה?
+did.open|פתחתי את התוכנה
+may.open|לפתוח את התוכנה?
+doing.open_named|פותח את {0}
+did.open_named|פתחתי את {0}
+may.open_named|לפתוח את {0}?
+did.page|פתחתי את הדף
+may.page|לפתוח את הדף?
+doing.page_named|פותח את {0}
+did.page_named|פתחתי את {0}
+may.page_named|לפתוח את {0}?
+did.windows|בדקתי אילו חלונות פתוחים
+may.windows|לבדוק אילו חלונות פתוחים?
+did.front|הבאתי את החלון קדימה
+may.front|להביא את החלון קדימה?
+doing.front_named|מביא קדימה את {0}
+did.front_named|הבאתי קדימה את {0}
+may.front_named|להביא קדימה את {0}?
+did.close|ביקשתי מהחלון להיסגר
+may.close|לסגור את החלון?
+doing.close_named|סוגר את {0}
+did.close_named|ביקשתי מ-{0} להיסגר
+may.close_named|לסגור את {0}?
+did.exit|ביקשתי מהתוכנה להיסגר
+may.exit|לסגור את התוכנה?
+did.check|בדקתי את התוצאה
+may.check|לבדוק את התוצאה?
+doing.check_named|בודק את {0}
+did.check_named|בדקתי את {0}
+may.check_named|לבדוק את {0}?
+did.controls|חיפשתי כפתורים ושדות
+may.controls|לחפש כפתורים ושדות?
+doing.controls_named|מחפש כפתורים ב-{0}
+did.controls_named|חיפשתי כפתורים ב-{0}
+may.controls_named|לחפש כפתורים ב-{0}?
+did.look|הסתכלתי על החלון
+may.look|להסתכל על החלון?
+doing.look_named|מסתכל על {0}
+did.look_named|הסתכלתי על {0}
+may.look_named|להסתכל על {0}?
+did.type|הקלדתי את הטקסט
+may.type|להקליד את הטקסט הזה?
+doing.type_named|מקליד ב-{0}
+did.type_named|הקלדתי ב-{0}
+may.type_named|להקליד את זה ב-{0}?
+did.keys|לחצתי על מקשים
+may.keys|ללחוץ על מקשים?
+doing.keys_named|לוחץ {0}
+did.keys_named|לחצתי {0}
+may.keys_named|ללחוץ {0}?
+did.click|לחצתי
+may.click|ללחוץ כאן?
+doing.click_named|לוחץ על {0}
+did.click_named|לחצתי על {0}
+may.click_named|ללחוץ על {0}?
+did.scroll|גללתי
+may.scroll|לגלול?
+doing.scroll_named|גולל את {0}
+did.scroll_named|גללתי את {0}
+may.scroll_named|לגלול את {0}?
+did.drag|גררתי
+may.drag|לגרור את זה?
+doing.drag_named|גורר את {0}
+did.drag_named|גררתי את {0}
+may.drag_named|לגרור את {0}?
+did.point|הזזתי את הסמן
+may.point|להזיז את הסמן?
+doing.point_named|עובר אל {0}
+did.point_named|עברתי אל {0}
+may.point_named|לעבור אל {0}?
+may.other|לאשר את הצעד הזה: {0}?
+step.place|בתוך {0}
+review.text|"{0}"
+step.missed|{0} · לא הצליח
+head.ready|מוכן
+head.working|עובד
+head.ask|מחכה לתשובה
+head.listen|מקשיב
+head.here|במחשב הזה
+head.online|ברשת
+head.look|רק מסתכל
+head.free|פועל בלי לשאול
+sign.history|היסטוריה
+sign.menu|תפריט
+sign.hide|הסתרה
+sign.back|שיחה
+ask.show|הצגת הפרטים
+ask.hide|הסתרת הפרטים
+ask.stop|לא, לעצור כאן
+rate.yes|כן
+rate.no|לא
+stop.keys|גם Ctrl + Alt + Esc עוצר
+end.why|מה קרה?
+color.Flag|הצבע המוביל של יאק: דיבור, בועה וסימונים
+color.OnFlag|טקסט על הצבע המוביל
+color.Night|הרקע של הבועה מעל יאק
+color.OnNight|הטקסט בבועה מעל יאק
+bubble.ask|מה לעשות?
+character.title|היאק שלך
+character.help|כאן בוחרים מי עומד על המסך, מה הוא לובש ומה הוא עושה.
+character.who|דמות
+character.kid|יאק הילד
+character.older|היאק הראשון
+character.nothing|כלום
+character.usual|הבגדים הרגילים
+character.outfit|בגדים
+character.on_head|על הראש
+character.on_neck|סביב הצוואר
+character.on_face|על הפנים
+character.act|הצגת תנועה
+character.add|הוספת דמות מקובץ
+character.file|דמות של יאק
+character.added|הדמות החדשה כאן.
+character.missing|לא הצלחנו להציג את הדמות הזאת. יאק הילד כאן במקומה.
+character.bad_file|אין בקובץ הזה דמות ליאק.
+character.too_big|הקובץ הזה גדול מדי לדמות.
+character.absent|החלקים האלה חסרים: {0}
+character.other_size|הגודל של החלק "{0}" שונה משאר החלקים.
+character.not_clear|הרקע של החלק "{0}" אינו שקוף.
+wear.crown|כתר
+wear.cap|כובע מצחייה
+wear.beanie|כובע צמר
+wear.party|כובע מסיבה
+wear.headphones|אוזניות
+wear.scarf|צעיף חורף
+wear.bow_tie|עניבת פרפר
+wear.medal|מדליה
+wear.sunglasses|משקפי שמש
+wear.winter|מעיל חורף
+wear.suit|חליפה
+move.wave|לנופף לשלום
+move.hands_behind|ידיים מאחורי הגב
+move.brush_teeth|לצחצח שיניים
+move.drink|לשתות
+move.phone|לדבר בטלפון
+move.read_book|לקרוא ספר
+move.point|להצביע
+move.shy|להתבייש
+move.hands_on_hips|ידיים על המותניים
+move.cheer|לשמוח
+move.dance|לרקוד
+move.turn_around|להסתובב
+move.look_around|להסתכל מסביב
+move.shift_weight|לעבור מרגל לרגל
+move.scratch_head|לגרד בראש
+move.fix_glasses|לסדר את המשקפיים
+move.stretch|להתמתח
+move.walk|ללכת
+brain.yak|המראה של יאק
+brain.yak_help|המודל הזה מצייר ליאק בגדים וחפצים חדשים לפי בקשה, למשל צעיף, כובע או מקל הליכה. הוא משמש רק לזה. לבגדים חדשים צריך מודל שיודע לשנות תמונה.
+brain.use_image|להשתמש במודל לתמונות
+brain.none|עדיין אין
+character.in_hand|ביד
+character.drawing|יאק מצייר את זה לעצמו. זה יכול לקחת דקה.
+mem.step.yak_self|להלביש או להזיז את יאק
+brain.yak_way|איך יאק מצייר
+brain.yak_picture|מודל תמונות
+brain.yak_svg|מודל חושב שמצייר בפורמט SVG
+brain.yak_picture_help|הכי דומה לשאר המראה של יאק. יכול גם ליצור בגדים חדשים.
+brain.yak_svg_help|מתאים לדברים פשוטים כמו כובע, מקל הליכה או משקפיים. כדאי לבחור מודל חזק, כי מודל חלש מצייר לא טוב. הוא לא יכול ליצור בגדים חדשים.
+brain.yak_style|הבקשות שלך לכל ציור, למשל הסגנון או הצבעים. את הרקע, הגודל והמקום יאק קובע.
+local.on_computer|מודלים במחשב הזה
+local.use|להשתמש במודל הזה
+local.in_use|בשימוש עכשיו
+size.all|{0} GB
+size.model|מודל {0}
+size.table|טבלת מילים {0} (נשארת בזיכרון המחשב)
+size.eyes|קורא תמונות {0}
+size.draft|מודל ניחוש קטן {0}
+local.sees|רואה תמונות
+local.gone|{0} · לא נמצא במחשב הזה
+local.no_models|עדיין אין מודל במחשב הזה. התוכנה Yak Studio יכולה למצוא ולהוריד אחד.
+local.choose|בחרו מודל מהרשימה. מעכשיו יאק יעבוד איתו.
+local.unread|לא ניתן היה לקרוא את רשימת המודלים.
+configs.no_model|קודם בחרו מודל. התצורות שלו יוצגו כאן.
+character.drawn_by|מה מצייר את יאק
+character.draw_gpu|כרטיס המסך (GPU)
+character.draw_cpu|המעבד (CPU), משאיר את הכרטיס למודל
+character.closet|מה יש ליאק
+character.closet_help|בחרו משהו ויאק ילבש אותו. אפשר לבקש מיאק בשיחה לצייר משהו חדש, והוא יופיע כאן.
+character.on_now|לבוש עכשיו
+character.own|צויר על ידי יאק
+costs.part_talk|שיחה
+costs.made_image|תמונות: {0}
+costs.made_drawing|ציורים: {0}
+costs.made_video|סרטונים: {0}
+costs.price_all|עלות כוללת
+costs.parts_month|על מה יצא הכסף החודש
+costs.part_image|יצירת תמונות
+costs.part_drawing|יצירת ציורים
+costs.part_video|יצירת סרטונים
+character.looking|יאק מסתכל על עצמו עם הדבר החדש.
+draw.question|יצא טוב?
+draw.thanks|יופי. זה יישאר עליי עד שתהיה בקשה להוריד.
+draw.what|מה כדאי לשפר? אפשר להשאיר ריק.
+draw.again|תסתכל על עצמך ותתקן
+draw.private|יאק רואה את עצמו, ולכן לא צריך תמונה. הוא יזיז את הדבר או יצייר אותו מחדש. ציור חדש יכול לעלות כסף.
+draw.request|תשפר את הדבר שציירת לעצמך: {0} ({1}). {2}
+draw.look_only|תסתכל על זה ותשפר.
+brain.yak_check|יאק בודק כל דבר חדש ומתקן אותו בעצמו
+brain.yak_check_help|המודל הראשי צריך לדעת לראות תמונות. הגודל והמקום מתוקנים בלי ציור חדש. משלמים לכל היותר על ציור אחד נוסף.
+item.edit|שינוי
+item.about|הנושא: {0}. אמרו מה לשנות.
+place.head|על הראש
+place.neck|סביב הצוואר
+place.face|על הפנים
+place.hand|ביד
+place.clothes|בגדים
+doing.self_draw|מצייר משהו לעצמו
+did.self_draw|ציירתי משהו לעצמי
+may.self_draw|לצייר משהו לעצמי?
+doing.self_improve|משפר את הציור
+did.self_improve|שיפרתי את הציור
+may.self_improve|לשפר את הציור?
+doing.self_move|מראה תנועה
+did.self_move|הראיתי תנועה
+may.self_move|להראות תנועה?
+doing.self_wear|מחליף בגדים
+did.self_wear|החלפתי בגדים
+may.self_wear|להחליף בגדים?
+doing.self_look|בודק מה יש לי
+did.self_look|בדקתי מה יש לי
+may.self_look|לבדוק מה יש לי?
+say.size_unknown|הגודל לא ידוע
+say.divided|נכנס כשמחלקים בין הכרטיסים לזיכרון
+wizard.old_server|המודל הזה צריך גרסה חדשה יותר של Ollama. שום דבר לא נטען. אפשר להוסיף קובץ מודל (GGUF) גם בלעדיה.
+hub.title|קובצי מודלים מאתר Hugging Face
+hub.folder|תיקייה לקובצי מודלים
+hub.free|{0} GB פנויים
+hub.change|החלפת תיקייה
+hub.space|אין מספיק מקום בתיקייה הזאת. בחרו תיקייה בכונן אחר.
+hub.damaged|קובץ שהורד היה פגום ולכן הוסר. לחצו שוב על "הורדה".
+btn.add_file|הוספת קובץ מודל
+say.model_file|קובץ מודל (GGUF)
+say.file_added|המודל {0} נוסף.
+say.file_not_added|לא ניתן היה להוסיף את הקובץ הזה. בחרו את החלק הראשון של מודל GGUF שלם.
+proof.key_guesser|מודל שמנחש מראש
+configs.guess_built|מנחש מראש בעצמו
+configs.guess_beside|מודל קטן שנבנה בשבילו
+configs.guess_beside2|מודל קטן שני שנבנה בשבילו
+configs.guess_card|{0} מנחש מראש על {1}
+layout.cache|מקום בכרטיסים למומחים מהזיכרון, MB
+layout.ahead|מילים שמנוחשות מראש
+layout.dense|קריאה מהירה יותר בכרטיסים ישנים
+manual.cache|מקום בכרטיסים למומחים מזיכרון המחשב, MB
+manual.ahead|טוקנים שמנוחשים מראש
+manual.guesser|מי מנחש
+manual.draft|הכרטיס של המנחש
+layout.guesser_built|המודל עצמו
+layout.guesser_beside|מודל קטן שנבנה בשבילו
+layout.guesser_beside2|מודל קטן שני שנבנה בשבילו
+manual.last|כרטיס לשכבות האחרונות
+manual.eyes|כרטיס לתמונות
+backup.title|גיבוי
+backup.help|קובץ אחד שומר את הזיכרון, ההגדרות, תוצאות הבדיקות והחפצים שצוירו, למשל לפני התקנה מחדש של Windows במחשב.
+backup.save|שמירת גיבוי
+backup.restore|שחזור מגיבוי
+backup.filter|גיבוי של יאק (*.zip)¦*.zip
+backup.saving|שומר. זה ייקח כמה שניות.
+backup.saved|נשמר: {0} ({1} MB). הקובץ פרטי: השיחות שלך נמצאות בו.
+backup.same_drive|הוא נמצא באותו כונן של Windows. העתיקו אותו לכונן אחר לפני שמוחקים את Windows מהמחשב.
+backup.failed|הגיבוי לא הצליח. שום דבר לא השתנה. נסו תיקייה אחרת.
+backup.checking|בודק את הקובץ.
+backup.not_one|הקובץ הזה אינו גיבוי של יאק, או שהוא פגום. שום דבר לא השתנה.
+backup.busy|יאק עסוק. קודם עצרו את המשימה ואז נסו שוב.
+backup.sure|לשחזר את הגיבוי מתאריך {0} עם {1} קבצים? הוא יחליף את הזיכרון וההגדרות הנוכחיים. יאק ישמור קודם את מה שיש כאן עכשיו, ואז ייסגר וייפתח מחדש.
+backup.restored|הגיבוי שוחזר. אם משתמשים במודל ענן, צריך להזין שוב את המפתח שלו.
+backup.restore_failed|לא ניתן היה לשחזר את הגיבוי במלואו. מה שהיה כאן קודם שמור בתיקייה backups שבתוך התיקייה של יאק.
+backup.models_missing|המודלים האלה לא נמצאים במקומם הקודם: {0}. אפשר להוריד אותם שוב או להוסיף את הקבצים שלהם בסטודיו המודלים.
+guide.open|איך זה עובד?
+guide.all|המדריכים של יאק
+guide.backup.title|גיבוי ושחזור
+guide.backup.h1|מה זה?
+guide.backup.t1|גיבוי הוא קובץ אחד עם מה שיאק למד ומה שבחרת. בעזרתו יאק ממשיך מאותה נקודה, גם אחרי התקנה מחדש של Windows או במחשב אחר.
+guide.backup.h2|מתי צריך את זה?
+guide.backup.t2|לפני התקנה מחדש של Windows, לפני מעבר למחשב אחר, ומדי פעם ליתר ביטחון.
+guide.backup.h3|איך שומרים גיבוי?
+guide.backup.t3|1. פתחו את ההגדרות ואז את "זיכרון".\n2. לחצו על "שמירת גיבוי".\n3. בחרו מקום בכונן אחר או בהתקן USB נייד. קובץ בכונן של Windows יאבד אם מוחקים את הכונן.\n4. חכו למילה "נשמר".
+guide.backup.h4|איך משחזרים אותו?
+guide.backup.t4|1. פתחו את יאק במערכת Windows החדשה.\n2. באותו עמוד לחצו על "שחזור מגיבוי" ובחרו את הקובץ.\n3. יאק בודק את הקובץ, מראה את התאריך שלו ושואל פעם נוספת.\n4. יאק נסגר, מחזיר הכול למקום ונפתח שוב.\n5. אם משתמשים במודל ענן, מזינים שוב את המפתח שלו.
+guide.backup.h5|מה יש בפנים?
+guide.backup.t5|הזיכרון והשיחות, ההגדרות, ההגדרות הטובות ביותר שנמצאו לכל מודל, תוצאות הבדיקות, וגם חפצים ותמונות שיאק צייר.
+guide.backup.h6|מה לא נמצא בפנים?
+guide.backup.t6|מפתחות וסיסמאות של שירותי מודלים, כי Windows נועל אותם לחשבון שלך. הרשאות, כדי שקובץ לעולם לא יוכל לתת ליאק הרשאה. מודלים ומנועים, כי הם גדולים מאוד: כדאי לשמור את התיקייה שלהם בכונן אחר או להוריד אותם שוב.
+guide.backup.h7|משהו השתבש
+guide.backup.t7|לפני כל שחזור יאק שומר את מה שהיה בתיקייה backups שבתוך התיקייה שלו. כדי לחזור אחורה, שחזרו את הקובץ הזה.\nהשיחות שלך נמצאות בקובץ. אין למסור אותו לאחרים.\nבמחשב עם כרטיסי מסך אחרים, הפעילו שוב את החיפוש של הגדרות המודל הטובות ביותר.
+btn.real_aim|בדיקת זיהוי כפתורים
+page.aiming_run|מציאת כפתורים בתוכנות אמיתיות
+run.real_aim|זיהוי כפתורים
+col.program|תוכנה
+col.found|נמצא
+col.not_there|שם לב שכפתור חסר
+say.aiming_done|נמצאו {0} מתוך {1} רכיבים. מתוך {2} שמות שאינם באף חלון, הוא אמר זאת נכון {3} פעמים.
+say.aiming_help|מערכת Windows עצמה אומרת מה יש בכל חלון, ולכן לא צריך לסמן דבר ביד. רק חלונות שהבדיקה הזאת פתחה ייסגרו.
+popups.title|חלונות קופצים
+popups.switch|לסגור חלונות שמפריעים ולהמשיך
+popups.help|כשאתר מציג הצעה שלא ביקשת, כמו להפוך אותו לדף הבית, התראות או עוגיות, יאק לוחץ על "לא" או על ה-X וממשיך בבקשה שלך. הוא אף פעם לא מסכים במקומך. שאלות על עבודה שלא נשמרה, מחיקה, תשלום או הוכחה שיש כאן אדם נשארות להחלטתך.
+google.switch|מומחה מייעץ: לשאול את Google כשיאק לא יודע איך לפעול
+google.help|חינם, ועובד עם כל מודל. כששם לא מוכר או כשכמה ניסיונות נכשלו, יאק פותח את Google בחלון פרטי בדפדפן, בלי חשבון, שואל שאלה כללית קצרה אחת, קורא את התשובה וסוגר את החלון. השיחה והקבצים לא נשלחים, ושום דבר לא נשמר בדפדפן. תמיד אפשר לומר: תבדוק בגוגל. אם ל־Google אין תשובה, נשאל ChatGPT באותה דרך.
+google.asking|שואל את Google…
+google.says|Google עונה: {0}
+google.none|Google לא נתן תשובה מתאימה. ממשיך לבד.
+google.first|ש־Google יתכנן קודם את השלבים
+google.first_help|לכל פעולה שיאק לא יכול לבצע מיד, Google כותב קודם את השלבים. רואים אותם מיד, והמודל שבמחשב מבצע אותם ובודק אותם על המסך. נשלחים מילות הבקשה והבקשה שלפניה, שם התוכנה שבחזית ושם האתר הפתוח. בקשות עם מספרים, כתובות או פרטים אישיים לא נשלחות.
+chatgpt.asking|שואל את ChatGPT
+chatgpt.says|ChatGPT עונה: {0}
+chatgpt.none|ChatGPT לא נתן תשובה.
+chatgpt.check|ChatGPT הגיע למגבלה שלו ללא חשבון. אני מניח לו לחצי שעה וממשיך לבד.
+fact.memory|הכי הרבה זיכרון תופסת התוכנה {0}.
+fact.processor|הכי הרבה מעבד צורכת התוכנה {0}.
+fact.next|אחריה: {0}.
+fact.disk|מקום פנוי: {0}.
+fact.disk_one|{0} {1} GB מתוך {2} GB
+fact.battery|הסוללה טעונה ב-{0}%.
+fact.battery_charging|הסוללה טעונה ב-{0}% והמטען מחובר.
+fact.no_battery|במחשב הזה אין סוללה.
+google.check|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.
+expert.open|לפתוח את {0}
+expert.correcting|צעד אחד בתוכנית לא אפשרי ככה. אני מבקש תוכנית מתוקנת.
+expert.picking|שואל את המומחה איזה מהכפתורים כאן נכון
+expert.on_it|הבנתי, מתחיל.
+expert.on_it_opening|הבנתי, פותח את {0}.
+expert.asks_brain|המומחה שאל משהו על המחשב, אני בודק.
+expert.press|ללחוץ על {0}
+expert.did_all|בוצע: {0}.
+expert.done|בוצע לפי עצת המומחה: {0}. זה הצליח?
+expert.pressed|עברתי על הצעדים: {0}. לא הצלחתי לקרוא את התוצאה. זה הצליח?
+expert.page_done|בוצע: {0}. הדף מראה את זה.
+expert.window_left|להעביר את {0} לצד שמאל
+expert.window_right|להעביר את {0} לצד ימין
+expert.window_top|להעביר את {0} לחצי העליון
+expert.window_bottom|להעביר את {0} לחצי התחתון
+expert.window_center|להעביר את {0} למרכז
+expert.window_maximize|להגדיל את {0} לכל המסך
+expert.window_minimize|למזער את {0}
+expert.window_restore|להחזיר את {0}
+expert.close|לסגור את {0}
+expert.close_others|לסגור הכול חוץ מ־{0}
+expert.choose|לבחור את {0}
+expert.fill|למלא את השדה {0}
+expert.keys|ללחוץ על המקשים {0}
+expert.scroll_up|לגלול למעלה
+expert.scroll_down|לגלול למטה
+expert.file_copy|להעתיק את {0} אל {1}
+expert.file_move|להעביר את {0} אל {1}
+expert.file_new_folder|ליצור את התיקייה {0}
+expert.every_file|כל קובץ
+expert.year|שנה
+expert.month|חודש
+expert.read|לחפש {0} בתוך {1}
+expert.wait|לחכות ל־{0}
+expert.look|לבדוק אם {0} נמצא
+expert.check|לבדוק ש־{0} במצב הנכון
+expert.files|{0} מתוך {1} קבצים
+expert.skipped|השארתי {0} קבצים כמו שהם, כי כבר יש שם קבצים בשמות האלה: {1}
+expert.left_open|חלונות שנסגרו: {0}. אלה עדיין פתוחים, אולי יש בהם עבודה שלא נשמרה: {1}. כדאי להסתכל עליהם.
+expert.refused|אמרת לא, אז עצרתי שם.
+expert.did|לפני זה בוצע: {0}.
+expert.not_done|לא בוצע: {0}.
+expert.asks|המומחה שואל: {0}
+google.sees|ש־Google יראה את החלון כשיאק לא מצליח
+google.sees_help|יאק שולח תמונה אחת של החלון שבו הוא עובד, בלי חשבון, ו־Google אומר על מה ללחוץ. בתמונה יכול להופיע מידע פרטי מהחלון הזה. יאק עדיין לוחץ בעצמו ושואל איפה שהוא תמיד שואל.
+google.looking|Google מסתכל על: {0}
+google.your_picture|התמונה שלך
+google.saw|Google רואה: {0}
+google.none_seen|Google לא ענה על התמונה.
+team.title|צוות המומחים
+team.help|בוחרים מי עושה איזו עבודה. אם למומחה שנבחר אין תשובה, נשאל הבא שיודע לעשות אותה. כולם עובדים בלי חשבון, ורק כשהמומחה המייעץ שלמעלה פועל.
+team.planner|מתכנן את השלבים
+team.planner_help|כותב את השלבים לפני שיאק מתחיל. בשימוש כשהתכנון מראש מופעל למעלה.
+team.navigator|מוצא את הכפתור הנכון
+team.navigator_help|בוחר מתוך שמות הכפתורים והתפריטים בחלון כשהכפתור הצפוי לא נמצא.
+team.eye|מסתכל על החלון
+team.eye_help|רואה תמונה אחת של החלון כשיאק לא מצליח. רק אם זה מופעל למעלה.
+team.researcher|מוצא עובדות
+team.researcher_help|בודק שמות, אתרים ואיך עושים דברים.
+team.writer|כותב טקסטים
+team.writer_help|טקסטים, תרגומים ונוסחאות, כשאומרים: תשאל מומחה, ומבקשים לכתוב או לתרגם.
+team.checker|נותן דעה שנייה
+team.checker_help|בודק תוכניות של יותר משישה שלבים, או כשמבקשים דעה שנייה.
+team.by_auto|אוטומטי: הטוב ביותר כאן
+team.by_local|בלי מומחה: המודל שבמחשב הזה
+team.by_off|אף אחד
+team.try|לנסות
+team.trying|שואל שאלה קצרה ותמימה אחת…
+team.tried|{0} ענה תוך {1} שניות.
+team.busy|יאק עובד עכשיו. אפשר לנסות שוב כשיסיים.
+team.switched_off|המומחה המייעץ שלמעלה כבוי, ולכן אף אחד לא נשאל.
+team.why_none|הפעם אף מומחה לא ענה.
+team.why_off|לא נבחר מומחה לעבודה הזאת.
+team.why_rests|המומחים לעבודה הזאת רצו לוודא שיש כאן אדם. חצי שעה לא פונים אליהם.
+team.why_network|הכללים במחשב הזה לא מאפשרים לשלוח דבר לאינטרנט.
+team.teacher|ללמוד מראש בזמן שיאק נח
+team.teacher_help|כשיאק לא נחוץ לך, הוא שואל מומחה על הפעולות הרגילות בתוכנה שבשימוש שלך, כדי לבצע אותן מיד אחר כך. נשלח רק שם התוכנה, לכל היותר חמש תוכנות ביום. זה פועל כש-Google מתכנן קודם או כשהמומחים עובדים לבד.
+team.only|רק מומחים, בלי המודל שבמחשב הזה
+team.only_help|יאק משתמש בזיכרון, בפקודות שלו ובמומחים, ולא טוען את המודל. מילות הבקשות נשלחות למומחים, אבל פרטים אישיים, קבצים ותמונות לא. מה שלא הצליחו לסיים, יאק אומר ביושר. אם נבחר מודל באינטרנט, זה לא משנה דבר.
+team.needs_model|לא הצלחתי לסיים את זה עם הזיכרון, הפקודות שלי והמומחים. צריך בשביל זה את המודל שבמחשב. אפשר להפעיל אותו שוב בהגדרות, הרשאות, צוות המומחים.
+team.no_model|לא הצלחתי לסיים את זה עם הזיכרון, הפקודות שלי והמומחים. צריך בשביל זה מודל במחשב, ועדיין לא נבחר אחד. אפשר לבחור בהגדרות.
+team.asking|שואל את {0}
+team.answer|{0} עונה: {1}
+team.none|אף מומחה לא נתן תשובה.
+team.checking|{0} בודק את התוכנית
+team.checked|{0} מסכים עם התוכנית.
+team.corrected|{0} תיקן את התוכנית.
+doing.files|עובר על הקבצים
+did.files|עברתי על הקבצים
+doing.files_change|עובד על הקבצים
+did.files_change|עבדתי על הקבצים
+doing.web|עובד על האתר
+did.web|עבדתי על האתר
+doing.look_up|בודק במחשב הזה
+did.look_up|בדקתי במחשב הזה
+doing.other|עובד על זה
+did.other|עשיתי את הצעד הזה
+agent.tabs_progress|מספר הלשוניות שנפתחו לפני העצירה הוא {0}.
+seen.switch|איך יאק רואה: מסגרת עם המזהה והשם סביב כל רכיב שיאק מזהה בכל חלון פתוח
+seen.help|כל כפתור, תפריט, שדה ואזור שיאק יכול לזהות בחלונות הפתוחים של Windows מסומן על המסך במסגרת, עם המזהה, הסוג והשם שלו, והמסגרות מתעדכנות כשהחלונות משתנים. בזמן שיאק עובד, מה שהוא משתמש בו מסומן חזק יותר, עם המזהה שהוא משתמש בו. המסגרות לא חוסמות לחיצות ולא נכנסות לתמונות של יאק. דלוק עד שמכבים.
+war.title|חדר המלחמה: איך יאק מבצע את התוכנית
+war.expert|מה המומחה אמר, ומה יאק מצא לזה בדף
+war.done|מה נלחץ באמת
+war.blind|בעיוורון, לפי מקום, בלי מזהה:
+war.none|עדיין אין צעדים מהמומחה
+war.group|לראות איך יאק עובד
+war.switch|חדר המלחמה: מה המומחה אמר, איך יאק הבין ומה הוא לחץ
+war.help|לוח על המסך ושורות בצ'אט: כל צעד של המומחה עם המספר שלו בדף, הרכיב שיאק מצא לו במסגרת ממוספרת, וכל לחיצה: לפי מזהה בירוק, או בעיוורון לפי מקום באדום. דלוק עד שמכבים.
+war.step|צעד {0} של המומחה: {1} ← יאק: {2}
+war.not_sent|הבקשה לא נשלחה למומחה: יש בה משהו פרטי
+war.press_step|יאק, צעד {0} של המומחה: {1} {2}
+war.press_own|יאק על דעת עצמו, לא מהמומחה: {0} {1}
+war.press_blind|יאק על דעת עצמו, בעיוורון לפי מקום: {0} {1}
+war.by_step|צעד {0} של המומחה:
+war.by_itself|על דעת עצמו:
+war.skipped_switch|המומחה לא נשאל: בהגדרות צריך שגם "מומחה מייעץ" וגם "ש־Google יתכנן קודם את השלבים" יהיו דלוקים
+war.skipped_resting|המומחה לא נשאל: Google ו־ChatGPT נחים אחרי דף בדיקה או מגבלה
+war.skipped_site|המומחה לא נשאל: זה לא אתר באינטרנט
+war.asking|שואל את המומחה, עם כל הדף: {0} רכיבים ממוספרים ותמונה…
+war.own|התוכנית של יאק עצמו:
+war.waiting|מחכה לצעדים של המומחה לדף הזה…
+war.pause_switch|עצירה אחרי תכנון: להראות את התוכנית ולהמשיך רק כשאני אומר
+war.pause_help|לפני הלחיצה הראשונה בבקשה יאק מראה את התוכנית הממוספרת, של המומחה ושלו, ומחכה לאישור להמשיך. כך רואים אם הטעות בתכנון או בביצוע. דלוק עד שמכבים.
+war.pause_title|זאת התוכנית. להמשיך?
+war.pause_next|הפעולה הראשונה עכשיו: {0}
+seen.legend|צבעים
+seen.kind0|כפתורים ופריטי תפריט
+seen.kind1|שדות ורשימות למילוי
+seen.kind2|קישורים
+seen.kind3|בחירה: תיבות סימון, פריטים
+seen.kind4|קבוצות ואזורים (מקווקו)
+seen.kind5|טקסט וכל השאר
+war.asking_again|צעד לא הצליח: שואל שוב את המומחה עם הדף כמו שהוא עכשיו…
+war.asking_now|בוצע. מראה למומחה את הדף עכשיו: חסר עוד משהו?
+war.expert_show_switch|להראות את חלון המומחה: לראות את השיחה עם Google ולכתוב בה
+war.expert_show_help|השיחה שיאק מנהל עם המומחה עומדת בחצי הימני של המסך: כל שאלה, תמונה ותשובה. אפשר גם לכתוב בה בעצמך.
+war.expert_keep_switch|להשאיר את המומחה פתוח: החלון שלו לא נסגר אחרי בקשה
+war.expert_keep_help|חלון המומחה נשאר פתוח אחרי כל בקשה, גם כשלא הייתה תשובה או שהבקשה נעצרה, כדי שאפשר יהיה לקרוא את השיחה. הוא נסגר כשיאק נסגר.
+seen.shots_switch|המסגרות גם בצילומי מסך
+seen.shots_help|המסגרות ולוח חדר המלחמה מופיעים גם בצילום מסך, כדי שאפשר יהיה לשלוח אותו הלאה, למשל למומחה. אז הם מופיעים גם בתמונות שיאק מצלם לעצמו.
+local.page_help|מודל שפועל במחשב הזה. כדי למצוא ולהוריד מודלים מאתר Hugging Face או Ollama, פתחו את סטודיו המודלים; הוא גם מודד אילו הגדרות עובדות כאן הכי טוב.
+local.find_models|חיפוש והורדה של מודלים (Hugging Face, Ollama)
+local.expert_help|למומחים: הפעלת קובץ מודל ישירות עם llama.cpp.
+say.configs_measured|נמדדו {0} תצורות
+say.best_run|ההרצה המלאה הטובה ביותר {0} מתוך {1} ({2})
+say.best_speed|התצורה הטובה ביותר: קוראת {0} טוקנים/שנ׳, כותבת {1} טוקנים/שנ׳ · מילה ראשונה {2}
+say.best_quality|ראייה נכונה {0} מתוך 10
+say.best_right|תשובות נכונות {0} מתוך {1}
+configs.none_short|עדיין לא נמדדו תצורות
+configs.none_yet|עדיין לא נמדדו תצורות למודל הזה. הוא עובד עם ההגדרות הרגילות. אפשר למדוד בעזרת Yak Studio אילו הגדרות עובדות הכי טוב במחשב הזה.
+configs.measure|מדידה בעזרת Yak Studio
+configs.others|תצורות של מודלים אחרים
+configs.delete|מחיקה
+configs.delete_all|מחיקת כל התצורות של המודל הזה
+configs.delete_one|למחוק את התצורה הזאת של {0}? התצורה שבשימוש תישאר בשימוש.
+configs.delete_all_ask|למחוק את כל התצורות שנמדדו של {0}? התצורה שבשימוש תישאר עד שתיבחר אחרת.
+advice.title|ההמלצה של יאק למחשב הזה
+advice.found_cards|מצאתי {0} כרטיסי מסך: {1}, וזיכרון של {2} GB.
+advice.found_none|לא מצאתי כרטיס מסך שיאק יכול להשתמש בו. המודל פועל על המעבד ועל {0} GB של זיכרון.
+advice.cpu_found|מעבד: {0} ליבות, {1} תהליכונים.
+advice.need|המודל הזה צריך בערך {0} GB.
+advice.case.cpu_only|לכן אני מודד את המעבד עם ההגדרות שלו.
+advice.case.one_card_fits|הוא נכנס כולו בכרטיס. ליתר ביטחון אני משווה בין הכול בכרטיס לבין חלק בזיכרון.
+advice.case.one_card_short|הוא לא נכנס כולו בכרטיס, ולכן חלק ממנו מחכה בזיכרון. אני משווה את זה למעבד לבד.
+advice.case.fits_big_card|הוא נכנס כולו בכרטיס {0} לבד. לפעמים כרטיס אחד מהיר יותר ולפעמים חלוקה בין הכרטיסים, ולכן אני משווה את שתי הדרכים ומכוונן כל אחת מהן.
+advice.case.fits_together|הוא לא נכנס בכרטיס אחד, אבל נכנס בכל הכרטיסים יחד. אני משווה גם תצורות עם חלק בזיכרון.
+advice.case.too_big|הוא לא נכנס אפילו בכל הכרטיסים יחד, ולכן חלק ממנו מחכה בזיכרון. אני משווה בין התצורות לחלוקה שלו.
+advice.even|כדי שההשוואה תהיה הוגנת, כל תצורה מקבלת אותו מספר ניסיונות, במקום ניסיונות אקראיים במשך זמן קבוע.
+advice.compare|מה להשוות
+advice.recommended|מומלץ
+advice.per_way|ניסיונות לכל תצורה
+advice.total|{0} תצורות × {1} ניסיונות = {2} ניסיונות, בערך {3} דקות.
+advice.too_few|עם {0} ניסיונות, חלק מהתצורות יקבלו רק ניסיון אחד. להשוואה הוגנת בחרו {1}.
+advice.adaptive|לתת יותר ניסיונות לתצורות שקרובות לטובה ביותר
+advice.use_card|להשתמש בכרטיס {0}
+advice.advanced|מתקדם
+say.up_to_recommended|{0} חדשים, עד {1} דקות · מומלץ
+scope.auto|שיאק יבחר
+scope.auto_help|משווה את כל הדרכים שמתאימות למחשב הזה.
+scope.one_card|רק כרטיס אחד
+scope.one_card_help|הכול על כרטיס מסך אחד.
+scope.cards|רק כרטיסי מסך
+scope.cards_help|כרטיס אחד וגם הכרטיסים יחד, בלי שום דבר בזיכרון.
+scope.cards_ram|כרטיסים וזיכרון
+scope.cards_ram_help|גם דרכים שבהן חלק מהמודל מחכה בזיכרון. איטי יותר, אבל נכנסים מודלים גדולים יותר.
+scope.cpu|רק המעבד
+scope.cpu_help|בלי כרטיסי מסך.
+way.card|רק על {0}
+way.cards|חלוקה בין {0}
+way.card_ram|{0} + זיכרון המחשב
+way.cards_ram|{0} + זיכרון המחשב
+way.cpu|רק המעבד
+way.title|התצורות שמשווים
+way.waiting|ממתין
+way.measuring|מודד…
+way.best|הטוב ביותר שלה · {0}
+way.slower|נעצר: איטי ב-{0}% מהתצורה הטובה ביותר
+way.no_room|לא נכנס
+way.leader|המהירה ביותר עד עכשיו
+way.skipped|לא נמדד הפעם: {0}
+col.way|תצורה
+col.state|מצב
+results.by_way|הטוב ביותר בכל תצורה
+results.way_line|{0} · {1} ניסיונות
+results.one_try|נמדד רק פעם אחת, עדיין לא כוונן
+results.not_measured|עדיין לא נמדד
+results.old_check|נמדד בבדיקה הישנה
+results.quickest|הכי מהיר
+results.in_use|בשימוש
+mode.even|השוואה שווה בין התצורות המסומנות
+mode.even_help|מסמנים את התצורות. כל אחת מקבלת אותו מספר ניסיונות, ולכן ההשוואה הוגנת.
+mode.one|רק תצורה אחת
+mode.one_help|כל הניסיונות מוקדשים לתצורה אחת שבחרתם, למשל כדי לכוונן תצורה שנמדדה רק פעם אחת.
+mode.fastest|לפי המהירה ביותר
+mode.fastest_help|יאק מודד כל תצורה פעם אחת, ואז ממשיך לכוונן את המהירה ביותר באותו רגע. זה מהיר יותר, אבל ניסיון ראשון איטי עלול להסתיר תצורה טובה.
+mode.which_way|2. איזו תצורה?
+mode.least_tested|הכי מעט ניסיונות
+mode.how_many|3. כמה ניסיונות לכל תצורה?
+mode.each_way|ניסיונות לכל תצורה
+mode.this_way|ניסיונות חדשים בתצורה הזאת
+mode.even_count|{0} ניסיונות — {1} לכל תצורה
+mode.one_count|{0} ניסיונות חדשים
+mode.start_up_to|התחלה: עד {0} ניסיונות
+mode.had|{0} ניסיונות עד כה
+mode.had_one|ניסיון אחד עד כה
+mode.fastest_plan|יאק מודד כל תצורה פעם אחת, ואת השאר מקדיש למהירה ביותר. עד {0} ניסיונות, כ-{1} דקות.
+mode.one_plan|עכשיו אני בודק רק את התצורה הזאת: {0} ניסיונות חדשים על {1} (כרגע יש לה {2}), כ-{3} דקות.
+mode.even_plan|סימנתם {0} תצורות. בסוף יהיו לכל אחת {1} ניסיונות:
+mode.line_done|{0}: כבר יש {1}, אין חדשים
+mode.line_new|{0}: {1} חדשים (יש {2})
+mode.even_nothing|לכל התצורות כבר יש מספר כזה של ניסיונות. כדי לבדוק עוד, בחרו מספר גדול יותר.
+mode.new_total|{0} ניסיונות חדשים, כ-{1} דקות.
+results.unfair|התצורות לא נמדדו במידה שווה
+results.unfair_help|לתצורה {0} יש {1} ניסיונות, אבל לתצורה {2} יש רק {3}. תצורה עם מעט ניסיונות עוד לא כווננה, ולכן ייתכן שהיא בכל זאת המהירה ביותר. בחרו את הבדיקות הבאות כדי לתת לה הזדמנות הוגנת.
+btn.next_tests|בחירת הבדיקות הבאות
+results.way_line_one|{0} · ניסיון {1}
+results.next_help|בחרו איך לבדוק: מספר שווה של ניסיונות לכל תצורה, רק תצורה אחת, או לפי המהירה ביותר.
+mode.which_help|תצורה היא המקום שבו המודל פועל: על כרטיס אחד, על שני הכרטיסים, או בחלקו בזיכרון המחשב. יאק כבר סימן את מה שהוא ממליץ. אפשר לסמן או לבטל סימון כרצונכם.
+mode.pick_yak|ההמלצה של יאק
+mode.pick_cards|רק כרטיסי מסך
+mode.pick_all|הכול
+mode.too_small|קטן מדי למודל הזה
+mode.how_many_all|2. כמה ניסיונות בסך הכול?
+mode.tries_each|{0} ניסיונות לכל תצורה
+mode.none_ticked|סמנו לפחות תצורה אחת.
+mode.own_number|או כתבו מספר ניסיונות לכל תצורה
+way.no_more|לא נותרו תצורות חדשות אחרי {0} ניסיונות
+way.slow|הופסק כי היה איטי יותר אחרי {0} ניסיונות; המשך החיפוש ינסה פריסות אחרות שלה
+way.slow_one|הופסק כי היה איטי יותר אחרי הניסיון הראשון; המשך החיפוש ינסה פריסות אחרות שלה
+layout.why_own|רק המנועים של יאק מריצים את המודל הזה. אין נקודת התחלה של Ollama להשוואה.
+layout.why_no_more|כל ההגדרות הקרובות כבר נוסו.
+layout.why_old_server|למודל דרוש שרת חדש יותר.
+layout.why_wrong|התשובה הייתה שגויה.
+layout.why_room|ההקשר מלא.
+layout.why_all|כל הבדיקות הסתיימו.
+col.reading|קריאה (טוקנים/שנ׳)
+col.writing|כתיבה (טוקנים/שנ׳)
+col.first_word|מילה ראשונה
+col.overall|תוצאה כללית
+say.times_faster|פי {0} מהר יותר מההתחלה
+say.estimate|בערך {0}
+say.rates|קריאה {0} · כתיבה {1} טוקנים/שנ׳ · מילה ראשונה {2}
+say.rates_two|קריאה {0} · כתיבה {1} טוקנים/שנ׳
+layout.why_shares|יש לבדוק את ההגדרה — חלוקה בין הכרטיסים.
+layout.why_layers|יש לבדוק את ההגדרה — מספר השכבות.
+layout.why_context|יש לבדוק את ההגדרה — גודל ההקשר.
+layout.why_batch|יש לבדוק את ההגדרה — גודל המנה.
+layout.why_threads|יש לבדוק את ההגדרה — תהליכוני כתיבה.
+layout.why_threads_batch|יש לבדוק את ההגדרה — תהליכוני קריאה.
+layout.why_experts_out|יש לבדוק את ההגדרה — שכבות המומחים.
+layout.why_cache|יש לבדוק את ההגדרה — גודל המטמון.
+layout.why_ahead|יש לבדוק את ההגדרה — אורך הטיוטה.
+layout.why_keep|יש לבדוק את ההגדרה — ההקשר שנשמר.
+layout.why_prio|יש לבדוק את ההגדרה — עדיפות.
+layout.why_flash|יש לבדוק את ההגדרה — קשב מהיר.
+layout.why_way|יש לבדוק את ההגדרה — אופן הפיצול.
+layout.why_pack|יש לבדוק את ההגדרה — תבנית המטמון.
+layout.why_guess|יש לבדוק את ההגדרה — שיטת החיזוי.
+layout.why_guesser|יש לבדוק את ההגדרה — מודל הטיוטה.
+layout.why_draft|יש לבדוק את ההגדרה — התקן הטיוטה.
+layout.why_eyes|יש לבדוק את ההגדרה — התקן הראייה.
+layout.why_last|יש לבדוק את ההגדרה — ההתקן האחרון.
+run.phase_preparing|הכנה
+run.phase_loading|טעינת המודל
+run.phase_preparing_engine|הכנת המודל למנוע הזה (פעם אחת בלבד)
+run.phase_warming|חימום
+run.phase_reading|צעד ראשון: קריאת הכול
+page.results_short|בחרו היכן פעל המודל. המנצחת תמיד למעלה.
+setup.title|היכן המודל פועל
+setup.all|כל הבדיקות
+setup.cards|כמה כרטיסים
+setup.cards_many|{0} כרטיסים
+setup.ram_one|{0} + זיכרון
+setup.show_all|הצגת כל {0} הבדיקות
+speed.loading|אני בודק את המחשב הזה ואת הבדיקות שנעשו עד כה. זה לוקח כמה שניות.
+setup.first_best|ההרצה הראשונה עדיין הטובה ביותר
+setup.cpu|מעבד
+setup.own|המיקום נקבע על ידי המנוע
+setup.tests|בדיקות: {0}
+setup.shown|מוצג עכשיו
+setup.winner|המנצחת מכל הבדיקות
+setup.winner_of|המנצחת: {0}
+setup.step|{0} שנ׳ לצעד אחד
+setup.plain|הרצה ראשונה כאן, בלי הגדרות: {0}
+setup.plain_missing|ההרצה הראשונה בלי הגדרות עוד לא נמדדה כאן. החיפוש הבא כאן יתחיל בה.
+setup.first_runs|ההרצה הראשונה בלי הגדרות, והתוצאה הטובה ביותר שהושגה
+setup.no_settings|בלי הגדרות
+setup.best_there|הטובה ביותר
+setup.gain|שיפור
+setup.no_gain|אין הבדל ממשי
+run.faster|פי {0} מהר יותר
+setup.not_same|עוד לא ניתן להשוואה: בדיקה ישנה יותר
+setup.older_short|הערכה, בדיקה ישנה יותר
+setup.older|הערכה לפי בדיקה קודמת
+setup.list_all|כל הבדיקות ({0}), לפי סדר
+setup.list|הבדיקות כאן ({0}), לפי סדר
+setup.more|עוד: השוואה, שמירה, מנועים
+sort.best|הטובות ביותר תחילה
+sort.reading|מהירות קריאה
+sort.writing|מהירות כתיבה
+sort.first_word|זמן עד המילה הראשונה
+col.step_time|צעד אחד
+way.flat|הסתיים: ניסיונות נוספים כבר לא משנים באופן ממשי
+way.ceiling|הסתיים: הכתיבה מהירה ככל שהמחשב הזה מאפשר
+report.seconds|{0} שנ׳
+report.gain|פי {0} מהר יותר מההרצה הראשונה בלי הגדרות
+report.gain_guess|התוצאה הטובה ביותר היא מבדיקה קודמת, ולכן עוד אי אפשר להשוות אותה באופן הוגן
+report.no_gain|אין הבדל מדיד לעומת ההרצה הראשונה בלי הגדרות. הבדל קטן מ-{0}% עשוי להיות מקרי.
+report.plain_quicker|ההרצה הראשונה בלי הגדרות מהירה יותר מכל מה שנמצא עד כה.
+report.no_plain|ההרצה הראשונה בלי הגדרות לא נמדדה בחיפוש הזה.
+report.split|פי {0} מתיקון מה שלא היה תקין, פי {1} מכוונון
+report.all_repair|כל השיפור בא מתיקון מה שלא היה תקין.
+report.best|הטובה ביותר שנמצאה
+report.best_same|הטובה ביותר שנמצאה: זו שיאק כבר משתמש בה
+report.limit|הגבול של המחשב הזה
+report.limit_help|הערכה לפי מהירות הזיכרון, לכתיבה של עד {0} טוקנים/שנ׳
+report.step_means|הזמן הממוצע של צעד אחד של יאק. פחות זה טוב יותר.
+report.was_wrong|מה עיכב את המנוע כפי שהותקן
+report.still_wrong|מה עדיין מעכב אותו
+report.used|הכתיבה מגיעה ל-{0}% מהגבול המשוער של המחשב הזה
+report.at_limit|ההגדרות הגיעו כאן לשיא, וחיפוש נוסף כמעט לא יעזור. לקפיצה גדולה צריך פחות עבודה בכל צעד: מודל קטן יותר, טקסט קצר יותר לקריאה או תשובות קצרות יותר.
+report.reading|רוב הצעד ({0}%) הוא קריאת המסך. שם עוד אפשר לחסוך זמן.
+report.room|ייתכן שיש עוד מקום להגדרה מהירה יותר או למנוע אחר.
+report.details|הצגת פרטים
+report.cached|נלקח מהזיכרון במקום להיקרא שוב: {0}% כפי שהותקן, {1}% עכשיו.
+report.noise|המדידות האלה מבחינות בהבדלים של כ-{0}% ומעלה.
+health.spill|לכרטיס המסך נגמר הזיכרון שלו, ו-{0} GB עברו לזיכרון המחשב האיטי יותר.
+health.layers_off|רק {0} מתוך {1} שכבות של המודל היו על כרטיסי המסך, אף שהיה מקום לכולן.
+health.layers_no_room|רק {0} מתוך {1} שכבות של המודל היו על כרטיסי המסך. לשאר לא היה מקום.
+health.part_off|חלק של {0}% מהמודל היה בזיכרון המחשב האיטי יותר.
+health.kv_off|הטקסט שהמודל זוכר היה בזיכרון המחשב האיטי יותר.
+health.cpu_only|המנוע לא השתמש בכרטיס מסך כלל.
+health.threads|פעלו {0} תהליכוני מעבד במקום ש-{1} עדיפים, ולכן הם הפריעו זה לזה.
+health.ram_slow|זיכרון המחשב פועל במהירות {0} במקום {1}, שלה הוא מיועד. ההגדרה נמצאת ב-BIOS של המחשב.
+health.ram_single|במחשב יש רק מודול זיכרון אחד, ולכן הזיכרון פועל בערך בחצי מהירות. מודול שני יעזור.
+health.old_kernels|הגרסה הזאת של המנוע לא מנצלת את כל היכולות של המעבד.
+health.ram_low|נותרו פנויים רק {0} GB מזיכרון המחשב.
+health.flash_off|המנוע כיבה את דרך הקריאה המהירה שלו עבור המודל הזה.
+health.cache_lost|אחרי שאלה קצרה באמצע, המנוע קרא שוב הכול מההתחלה.
+health.cache_broken|בכל צעד המנוע קרא שוב כמעט הכול. רק {0}% נלקחו מהזיכרון.
+run.config_stock|המנוע כפי שהותקן, לפני כל כוונון
+run.phase_writing|כתיבה
+run.phase_checking|בדיקת התשובות
+run.phase_unloading|פריקת המודל
+run.try_of|ניסיון {0} מתוך {1}
+run.try_number|ניסיון {0}
+run.way_of|חלק {0} מתוך {1} · {2}
+run.overall_of|{0} מתוך {1} ניסיונות חדשים
+run.changing|מנסה את {0} — {1} במקום {2}
+run.config_zero|ניסיון ראשון: המנוע ממקם את המודל בעצמו
+run.seed|הגדרות התחלתיות
+run.time_left|נותרו כ-{0} דק׳
+run.start_point|נקודת התחלה
+run.best_so_far|הטובה ביותר עד כה
+run.chart_summary|הכתיבה התחילה ב-{0} והגיעה ל-{1} טוקנים/שנ׳ במהלך {2} ניסיונות.
+run.default|ברירת מחדל
+run.done|הסתיים
+run.setting|הגדרת מנוע
+setting.batch|טוקנים במנה
+setting.layers|שכבות על הכרטיסים
+setting.experts_out|שכבות מומחים בזיכרון
+setting.cards|סדר ההתקנים
+setting.split|חלוקה בין ההתקנים
+setting.threads|תהליכוני כתיבה
+setting.threads_batch|תהליכוני קריאה
+setting.flash|קשב מהיר
+setting.keep|הקשר שנשמר
+setting.pack|תבנית המטמון
+setting.guess|חיזוי
+setting.guesser|מודל טיוטה
+setting.draft|התקן הטיוטה
+setting.eyes|התקן הראייה
+setting.ahead|אורך הטיוטה
+setting.cache|שימוש חוזר במטמון
+setting.prio|עדיפות
+setting.way|אופן הפיצול
+setting.lock|נעילת הזיכרון
+setting.talk|תקשורת
+setting.context|הקשר
+budget.title|כמה זמן יאק יחפש?
+budget.per_way|לכל תצורה
+budget.per_engine|לכל מנוע
+budget.total|בסך הכול
+budget.until|עד שעה מסוימת
+budget.forever|עד שאעצור
+budget.time|עצירה בשעה (HH:MM)
+budget.number|ניסיונות חדשים לכל תצורה
+budget.summary|{0} קבוצות × {1} ניסיונות = {2} ניסיונות
+budget.counts_done|כבר נמדדו: {0}. ניסיונות חדשים: {1}.
+budget.rounds|יאק עובר על הקבוצות לפי הסדר, 10 ניסיונות בכל פעם. כל תוצאה נשמרת.
+budget.start_until|חיפוש עד {0}
+budget.start_forever|חיפוש עד שאעצור
+budget.checks|בדיקה חוזרת של הטובה ביותר (מומלץ)
+results.start_point|נקודת התחלה
+results.config_zero|הרצה ראשונה, בלי הגדרות
+results.gain|מהירות הצעד הטובה ביותר שנרשמה ליאק לעומת נקודת ההתחלה · {0}%
+results.exhausted|כל מה שקרוב לתוצאה הטובה ביותר כבר נוסה.
+configs.delete_arm|מחיקת הקבוצה הזאת
+configs.delete_engine|מחיקת התוצאות של המנוע הזה
+configs.delete_confirm|{0} עבור {1}? ההגדרות הפעילות יישארו בשימוש.
+say.everything_tried|כל מה שיאק יכול לשנות כאן כבר נוסה.
+run.recheck|בדיקה חוזרת של הטובה ביותר
+advice.case.ollama|המיקום של המודל הזה נקבע על ידי Ollama.
+hw.title|המחשב הזה
+hw.cpu|מעבד: {0} · {1} ליבות · {2} תהליכונים
+hw.ram|זיכרון: {0} GB, מהם {1} GB פנויים
+hw.gpu|{0} · {1} GB על הכרטיס
+hw.gpu_integrated|{0} · עד {1} GB של זיכרון משותף
+hw.npu|מעבד עצבי: {0}
+hw.none|לא זוהה כרטיס מסך
+advice.shares_memory|המעבד הגרפי המשולב חולק את הזיכרון עם המחשב. ייתכן שהמעבד לבדו יהיה מהיר יותר.
+advice.cpu_only_hint|מהירות הכתיבה תלויה במהירות הזיכרון. לפעמים פחות תהליכוני מעבד עובדים מהר יותר.
+eng.title|גרסאות למחשב הזה
+eng.status_own|תואר על ידכם
+eng.status_official|רשמי
+eng.status_community|גרסת קהילה
+eng.status_unofficial|לא רשמי
+eng.installed|מותקן
+eng.download|בדיקה לפני הורדה
+eng.size_licence|{0} MB · רישיון: {1}
+eng.not_here|לא זמין כאן: {0}
+eng.not_here_reason_needs_nvidia|דרושים התקן NVIDIA תואם ומנהל התקן.
+eng.not_here_reason_cc_too_old|לכרטיס המסך חסרות יכולות שהגרסה הזאת דורשת.
+eng.not_here_reason_cc_too_new_for_build|לכרטיס המסך הזה דרושה גרסה חדשה יותר.
+eng.not_here_reason_needs_avx2|דרוש מעבד עם AVX2.
+eng.not_here_reason_needs_avx|דרוש מעבד עם AVX.
+eng.not_here_reason_needs_avx512f|דרושה תמיכה ב-AVX-512.
+eng.not_here_reason_needs_avx512_vnni|דרושה תמיכה ב-AVX-512 VNNI.
+eng.not_here_reason_needs_vulkan13|דרושה תמיכה ב-Vulkan 1.3.
+eng.not_here_reason_needs_amd|דרוש כרטיס מסך של AMD.
+eng.not_here_reason_needs_intel|דרושה חומרה תואמת של Intel.
+eng.not_here_reason_needs_qualcomm|דרוש מעבד גרפי של Qualcomm.
+eng.not_here_reason_needs_gpu|דרוש התקן גרפי.
+eng.not_here_reason_needs_driver|דרוש מנהל התקן גרפי חדש יותר.
+eng.not_here_reason_needs_arm64|רק עבור Windows על Arm.
+eng.not_here_reason_needs_x64|רק עבור Windows בגרסת 64 סיביות (x86).
+eng.not_here_reason_needs_npu|דרוש מעבד עצבי.
+eng.not_here_reason_does_not_load|הגרסה הזאת לא הצליחה לטעון את המודל במחשב הזה.
+eng.check_newer|חיפוש מנועים חדשים יותר
+eng.newer_found|גרסה חדשה: {0}
+eng.local|דורש התקנה נפרדת
+eng.repo|מאגר GitHub מהימן (בעלים/פרויקט) לגרסאות קהילה
+eng.repo_needed|תחילה יש להזין מאגר של גרסה שאתם סומכים עליה.
+eng.confirm|להוריד את {0} מ-{1}?\n{2} · {3}\nיאק יאמת את סכום הביקורת, יחלץ את הקבצים ויבדוק שהמנוע יכול לטעון את המודל הזה.
+eng.read|על המנוע הזה
+eng.failure|הודעת המנוע: {0}
+eng.list|הצגת הגרסאות הזמינות
+readme.llama|מריץ קובצי GGUF במחשב עצמו. בחרו גרסה למעבד או לכרטיס מסך. אפשר להתקין גרסאות שונות זו לצד זו.
+readme.base|השרת המקומי שהותקן יחד עם Ollama.
+readme.ik|גרסת קהילה עם אפשרויות נוספות לחלוקת העבודה בין מעבדים לכרטיסים. כדאי לבדוק את המפרסם לפני ההורדה.
+readme.kobold|מנוע GGUF נפרד. הגרסה בלי CUDA פועלת גם על המעבד. הגרסה Old PC מיועדת לחומרה ישנה יותר.
+readme.ollama|משתמש במודלים מהספרייה המקומית של Ollama.
+readme.lmstudio|משתמש ביישום LM Studio המותקן ובסביבת ההרצה שנבחרה בו. חלים עליו תנאי השימוש שלו.
+readme.strata|מכין עותק למודלים נתמכים ומנהל את הרכיבים הגרפיים שלו בעצמו.
+readme.localmaxxer|ניסיוני. דורש את ה-API המקומי הלא רשמי ומפתח גישה. ביישום הרגיל אין שרת.
+readme.mistral|מריץ מודלי GGUF תואמים בעזרת שרת מקומי נפרד. כדאי לבדוק את המפרסם לפני ההתקנה.
+readme.lemonade|גרסאות חלופיות לכרטיסי מסך של AMD. כאן נעשה שימוש רק במנועי GGUF מקומיים תואמים.
+eng.note_llama|מריץ קובצי GGUF במחשב עצמו. בחרו גרסה למעבד או לכרטיס מסך. אפשר להתקין גרסאות שונות זו לצד זו.
+eng.note_base|השרת המקומי שהותקן יחד עם Ollama.
+eng.note_ik|גרסת קהילה עם אפשרויות נוספות לחלוקת העבודה בין מעבדים לכרטיסים. כדאי לבדוק את המפרסם לפני ההורדה.
+eng.note_kobold|מנוע GGUF נפרד. הגרסה בלי CUDA פועלת גם על המעבד. הגרסה Old PC מיועדת לחומרה ישנה יותר.
+eng.note_ollama|משתמש במודלים מהספרייה המקומית של Ollama.
+eng.note_lmstudio|משתמש ביישום LM Studio המותקן ובסביבת ההרצה שנבחרה בו. חלים עליו תנאי השימוש שלו.
+eng.note_strata|מכין עותק למודלים נתמכים ומנהל את הרכיבים הגרפיים שלו בעצמו.
+eng.note_localmaxxer|ניסיוני. דורש את ה-API המקומי הלא רשמי ומפתח גישה. ביישום הרגיל אין שרת.
+eng.note_mistral|מריץ מודלי GGUF תואמים בעזרת שרת מקומי נפרד. כדאי לבדוק את המפרסם לפני ההתקנה.
+eng.note_lemonade|גרסאות חלופיות לכרטיסי מסך של AMD. כאן נעשה שימוש רק במנועי GGUF מקומיים תואמים.
+arm.declared|תומך במודל הזה
+arm.not_declared|ניסיוני — לא ידוע אם יש תמיכה
+arm.refused|המנוע סירב לטעון את המודל הזה.
+arm.not_compatible|ההפעלה נכשלה בשלוש הגדרות שונות.
+arm.no_room|למודל לא היה מספיק מקום.
+arm.exhausted|כל ההגדרות הקרובות נוסו.
+arm.try_again|ניסיון הגדרות אחרות במנועים לא תואמים
+arm.selection|אילו מנועים יאק ישווה?
+arm.none|בחרו מנוע ותצורה שהוא יכול להשתמש בה.
+arm.no_engine|אף מנוע כאן לא מצהיר שהוא יכול להריץ את המודל הזה. הוסיפו מנוע, או סמנו את האפשרות הניסיונית באזור המנועים.
+arm.pick_engine|לא סומן אף מנוע. כדי להתחיל, סמנו לפחות מנוע אחד.
+arm.pick_way|לא סומנה אף תצורה. כדי להתחיל, סמנו לפחות תצורה אחת.
+arm.no_match|המנוע שסומן לא יכול להריץ את התצורות שסומנו. סמנו מנוע אחר או תצורה אחרת.
+budget.pick_time|כתבו שעת עצירה, למשל 07:00.
+budget.pick_number|כתבו כמה ניסיונות חדשים להריץ, 1 או יותר.
+missing.engines|בחירת מנוע
+missing.ways|בחירת תצורה
+missing.budget|קביעת משך החיפוש
+arm.install|הוספת גרסה אחרת
+mode.combined|חלוקה שווה של הסך הכול
+mode.per_engine|אותו מספר לכל מנוע
+mode.fastest_engines|המשך עם המנוע המהיר ביותר אחרי סבב הוגן
+mode.experimental|ניסיון גם של מנועים שלא מצהירים על תמיכה במודל הזה (ניסיוני)
+mode.experimental_help|המנועים האלה עלולים לסרב למודל. יאק שומר את הסיבה וממשיך הלאה.
+run.engine_error|הודעת המנוע
+layout.why_refused|המנוע סירב לטעון את המודל הזה.
+budget.objective|מטרת החיפוש
+budget.balanced|מאוזן
+budget.writing|הכתיבה המהירה ביותר
+budget.start_fast|המילה הראשונה המהירה ביותר
+budget.pause_work|השהיה בזמן שאני עובד/ת
+budget.battery|להריץ את החיפוש על סוללה?
+run.phase_busy|ממתין שהמחשב יתפנה
+run.phase_idle|מושהה בזמן שאתם עובדים
+run.phase_power|ממתין לחיבור לחשמל
+run.phase_drift|המחשב הואט לרגע. ממתין דקה.
+layout.why_spilled|לכרטיס המסך נגמר הזיכרון שלו והוא השתמש בזיכרון המחשב, וזה האט את הכתיבה
+eng.not_here_reason_vulkan13|דרושה תמיכה ב-Vulkan 1.3
+eng.local_key|יצירת מפתח להפעלה הנוכחית
+eng.local_instructions|הגדירו את המפתח הזה בשרת הלא רשמי בפורט 8484 ופתחו את אותו מודל. השאירו את השרת פועל במשך ההשוואה.
+adv.engine_settings|ההגדרות של כל מנוע
+adv.yak_decides|יאק מחליט
+adv.keep_value|קיבוע הערך הזה
+adv.never_change|לא לשנות לעולם
+adv.search_values|חיפוש בערכים האלה
+adv.other_settings|הגדרות אחרות של המנוע הזה
+adv.try_unknown|ניסיון גם של הגדרות ביצועים לא מוכרות (ניסיוני)
+adv.engine_help|עזרה למנוע
+adv.save|שמירת ההגדרות
+adv.saved|ההגדרות נשמרו עבור הגרסה הזאת
+adv.invalid|בחרו ערך אחד מהרשימה לקיבוע, או הפרידו בין ערכי החיפוש בנקודה-פסיק.
+adv.values|ערכים לניסיון
+adv.reference|תצורה אפס משתמשת בברירות המחדל של המנוע. "לא לשנות לעולם" שומר על ההגדרה ההתחלתית של התצורה הזאת. אפשר לערוך רק הגדרות ביצועים שיש להן ערכים נתמכים.
+adv.empty|לא דווחו הגדרות שאפשר לשנות
+adv.failed|לא ניתן היה לקרוא או לשמור את ההגדרות
+adv.logical_batch|גודל מנה לוגית
+adv.poll|תשאול המעבד
+adv.main_gpu|כרטיס מסך ראשי
+adv.load_mode|שיטת טעינת המודל
+adv.repack|אריזה מחדש של המשקלים
+adv.host|מאגרים בזיכרון המחשב
+adv.offload|העברת פעולות לכרטיס המסך
+adv.reuse|שימוש חוזר בטוקנים מהמטמון
+adv.swa|מטמון מלא לחלון הזזה
+adv.draft_min|אורך טיוטה מזערי
+adv.draft_p|הסתברות טיוטה מזערית
+adv.see_min|מספר מזערי של טוקנים לתמונה
+adv.see_max|מספר מרבי של טוקנים לתמונה
+run.whole_step|הערכת צעד של יאק · {0} לקריאה, לכתיבה ולתמונות כשיש. פחות זמן זה טוב יותר.
+run.worker_error|החיפוש נעצר ב-{0} · {1}
+way.grouped|{0} ניסיונות שנרשמו קובצו ל-{1} תצורות שונות בעת ההעברה
+eng.build_details|פרטי הגרסה
+eng.place|היכן הוא נמצא
+eng.place_program|התיקייה של המנוע
+eng.place_files|התיקייה של עותקי המודלים שהוכנו
+eng.place_ask|{0}: {1}\nלבחור תיקייה אחרת?
+eng.place_none|לא הוגדר
+eng.place_done|המיקום של המנוע נשמר. שום דבר לא הועבר ולא הורד.
+eng.place_bad|לא נמצא מנוע בתיקייה הזאת. שום דבר לא השתנה.
+eng.local_version|גרסה מצורפת
+results.no_first_word|לא נמדד
+results.keep_stopped|עצרתם את החיפוש. ההגדרות הקודמות עדיין בשימוש, גם אם מופיעה ברשימה תוצאה מהירה יותר.
+results.keep_quality|איכות התשובות של התוצאה המהירה ביותר לא אומתה. הכוכב נשאר במקומו.
+results.keep_outside|התוצאה השמורה הטובה ביותר לא נכללה בהשוואה הזאת. ההגדרות הקודמות עדיין בשימוש.
+results.keep_noise|השיפור לא עבר את סף אי-הדיוק של המדידה. הכוכב נשאר במקומו.
+results.keep_current|ההגדרות הנוכחיות הן עדיין הבחירה המאומתת הטובה ביותר.
+results.keep_none|לא נמצאה תוצאה מתאימה. ההגדרות הקודמות עדיין בשימוש.
+run.phase_voice|מושהה אחרי דיבור אל יאק
+run.load_reason|מעבד {0}% · היחידה העמוסה ביותר בכרטיס המסך {1}% · ממתין ששניהם ירדו ל-15% או פחות
+run.input_reason|שימוש במקלדת או בעכבר לפני {0} שנ׳ · ממשיך אחרי 60 שנ׳ ללא שימוש
+way.localmaxxer|ההתקן נבחר על ידי השרת החיצוני
+results.local_compare|אותו מודל עם llama.cpp ועם המומחים בזיכרון המחשב
+results.keep_session|לתוצאה המהירה יותר דרוש שרת השוואה פרטי. ההגדרות הקודמות נשארות פעילות.
+hw.npu_note|צורך פחות חשמל, בדרך כלל איטי יותר
+eng.note_foundry|מריץ מודלי ONNX על המעבד, על כרטיס המסך או על מעבד עצבי. יש להתקין ולהפעיל אותו בעצמכם עם מודל משלו; אחר כך יאק ימדוד אותו.
+eng.note_openvino|מריץ מודלי OpenVINO על מעבדים, כרטיסי מסך ומעבדים עצביים של Intel. יש להפעיל את השרת שלו עם מודל משלו; אחר כך יאק ימדוד אותו.
+eng.note_tabby|מריץ מודלי EXL3 על כרטיסי מסך של NVIDIA מסדרת RTX 20 ומעלה. יש להפעיל אותו עם מודל משלו; אחר כך יאק ימדוד אותו.
+eng.note_vllm|מריץ מודלים על כרטיסי מסך של NVIDIA מסדרת RTX 30 ומעלה, וטוב בטיפול בכמה בקשות בבת אחת. יש להפעיל אותו עם מודל משלו; אחר כך יאק ימדוד אותו.
+readme.foundry|מריץ מודלי ONNX על המעבד, על כרטיס המסך או על מעבד עצבי. יש להתקין ולהפעיל אותו בעצמכם עם מודל משלו; אחר כך יאק ימדוד אותו.
+readme.openvino|מריץ מודלי OpenVINO על מעבדים, כרטיסי מסך ומעבדים עצביים של Intel. יש להפעיל את השרת שלו עם מודל משלו; אחר כך יאק ימדוד אותו.
+readme.tabby|מריץ מודלי EXL3 על כרטיסי מסך של NVIDIA מסדרת RTX 20 ומעלה. יש להפעיל אותו עם מודל משלו; אחר כך יאק ימדוד אותו.
+readme.vllm|מריץ מודלים על כרטיסי מסך של NVIDIA מסדרת RTX 30 ומעלה, וטוב בטיפול בכמה בקשות בבת אחת. יש להפעיל אותו עם מודל משלו; אחר כך יאק ימדוד אותו.
+eng.not_here_reason_own_format|משתמש בקובצי מודל משלו. הפעילו אותו עם מודל כזה, ואז יאק יוכל למדוד אותו.
+eng.not_here_reason_needs_turing|דרוש כרטיס מסך של NVIDIA מסדרת RTX 20 ומעלה.
+eng.not_here_reason_needs_ampere|דרוש כרטיס מסך של NVIDIA מסדרת RTX 30 ומעלה.
+eng.status_experimental|ניסיוני
+seeds.export|שמירת ההגדרות הטובות שלי לקובץ
+seeds.import|התחלה מהגדרות שבקובץ
+seeds.filter|הגדרות מהירות של יאק (*.json)¦*.json
+seeds.exported|נשמרו {0} התצורות הטובות ביותר. אין בקובץ שמות, נתיבים או מפתחות של המחשב הזה.
+seeds.imported|נקראו {0} תצורות. החיפוש הבא ינסה אותן ראשונות; הן ייחשבו רק אחרי שיימדדו כאן.
+seeds.failed|לא ניתן היה להשתמש בקובץ הזה. בחרו קובץ שנשמר על ידי יאק.
+run.check_after|אחרי {0} מתוך {1} ניסיונות של התצורה הזאת
+run.tries_left|נותרו {0} בתצורה הזאת
+run.reload_why|שינוי הגדרות עשוי לחייב את יאק לטעון את המודל מחדש.
+run.way_finished|הסתיים: {0}. התוצאות נמצאות בדף התצורות. הבא בתור: {1}
+order.title|באיזה סדר יאק יבדוק?
+order.engine|כל התצורות שנבחרו עם מנוע אחד, ואז אותן תצורות עם המנוע הבא
+order.way|תצורה אחת עם כל המנועים שנבחרו, ואז התצורה הבאה
+filter.title|הצגת תצורות
+filter.all|הכול
+filter.card|רק על כרטיס אחד
+filter.cards|בחלוקה בין כרטיסים
+filter.card_ram|כרטיס אחד + זיכרון המחשב
+filter.cards_ram|כרטיסים + זיכרון המחשב
+filter.cpu|רק מעבד
+budget.unit_label|איך לספור את הניסיונות
+run.kept_before|נשמרו {0} מחיפושים קודמים
+run.progress|התקדמות הניסיונות החדשים
+art.memory|{0} GB
+art.ram|זיכרון ומעבד
+art.cpu|מעבד
+art.idle|ההתקנים של המחשב הזה
+art.working|עובד עכשיו: {0}
+art.ram_why|החלק של המודל שאין לו מקום בכרטיס נשמר כאן, והמעבד מטפל בו.
+run.start_of|ההגדרות שיאק השתמש בהן עד עכשיו · {0}
+explain.read_up|למה: הקריאה של המסך והבקשה מהירה יותר ב-{0}%, אבל הכתיבה איטית יותר ב-{1}%. יאק קורא הרבה יותר משהוא כותב, ולכן כל צעד מסתיים מוקדם יותר.
+explain.write_up|למה: הכתיבה מהירה יותר ב-{1}%, אבל הקריאה איטית יותר ב-{0}%. כאן הרווח בכתיבה גדול יותר, ולכן כל צעד מסתיים מוקדם יותר.
+explain.both_up|למה: הקריאה מהירה יותר ב-{0}% והכתיבה מהירה יותר ב-{1}%.
+run.times_before|פי {0} מהר יותר מלפני החיפוש הזה
+run.found_on|נמצא על · {0}
+page.configs_short|תוצאות המהירות
+run.out_of_box|כמו שהותקן, בלי הגדרות
+run.out_of_box_help|המנוע כפי שהותקן, בלי שום שינוי
+run.times_plain|פי {0} מהר יותר מכפי שהותקן
+explain.numbers|קריאה: כמה מהר יאק קולט את המסך ואת הבקשה. כתיבה: כמה מהר הוא כותב את התשובה. בשניהם, גבוה יותר זה טוב יותר. צעד של יאק: הזמן של צעד שלם אחד; נמוך יותר זה טוב יותר, והוא קובע את הסדר.
+improve.go|להאיץ עוד
+improve.start|התחלת השיפור
+improve.go_help|יאק לוקח את התוצאה הטובה ביותר שלכם כבסיס ומשנה הגדרה אחת בכל פעם. מה שעוזר נשאר.
+improve.title|הגדרה אחת בכל פעם
+improve.how|יאק משנה רק את ההגדרה הזאת ומודד צעד עבודה אחד עם כל ערך. שיפור נחשב רק כשמדידה שנייה מאשרת אותו. אפשר לעצור בכל רגע; כל מה שנמצא נשמר.
+improve.first|תחילה יאק מודד את הבסיס
+improve.at|הגדרה {0} מתוך {1} · {2}
+improve.testing|בבדיקה עכשיו
+improve.again|טוב יותר. מודד פעם נוספת כדי להיות בטוח
+improve.helped|מהיר יותר ב-{0}%, נשמר
+improve.stopped|נעצר כאן
+improve.nothing|אין כאן מה לנסות
+improve.base|עכשיו
+improve.best|הטוב ביותר
+improve.now|בבדיקה
+improve.round|סבב נוסף סביב התוצאה הטובה החדשה
+improve.next|עוד לפנינו: {0}
+improve.next_more|עוד לפנינו: {0} ועוד {1}
+improve.sum|הגדרות שעזרו: {0}. צעד אחד ירד מ-{1} שנ׳ ל-{2} שנ׳.
+improve.stopped_none|נעצר לפני שנמצא שיפור. אפשר להתחיל שוב ויאק ימשיך; מה שכבר נמדד לא יימדד פעמיים.
+improve.none|אף הגדרה לבדה לא האיצה את העבודה. התוצאה הזאת כבר טובה מאוד למקום הזה.
+why.cards_read|השימוש בשני הכרטיסים מאפשר ליאק לקרוא את המסך מהר יותר, ולכן כל צעד מסתיים מוקדם יותר. הטקסט נקרא במנות: בזמן שכרטיס אחד עובד על מנה, השני כבר עובד על הבאה, כמו בפס ייצור. הקריאה עלתה מ-{0} על {4} לבד ל-{1}. הכתיבה לא מרוויחה מזה ({2} לבד, {3} בחלוקה), כי כל מילה עוברת בכרטיסים בזה אחר זה. בצעד של יאק יש הרבה מה לקרוא, ולכן החלוקה מהירה יותר בסך הכול.
+why.cards_write|החלוקה מנצחת כאן בזכות הכתיבה: {2} על {4} לבד, {3} בחלוקה. חלק גדול יותר מהמודל נמצא עכשיו על הכרטיס שהזיכרון שלו מהיר יותר. קריאה: {0} לבד, {1} בחלוקה.
+why.cards_both|יחד הכרטיסים צריכים קצת פחות זמן לצעד מאשר {4} לבד. קריאה: {0} לבד, {1} בחלוקה. כתיבה: {2} לבד, {3} בחלוקה.
+why.cards_same|החלוקה כמעט לא משנה כאן. קריאה: {0} על {4} לבד, {1} בחלוקה. כתיבה: {2} לבד, {3} בחלוקה. כרטיס אחד פשוט יותר ומשאיר את השני פנוי.
+why.cards_slower|החלוקה איטית כאן יותר מאשר {4} לבד. כל מילה עוברת בכל הכרטיסים בזה אחר זה, והאיטי מעכב את האחרים. קריאה: {0} לבד, {1} בחלוקה. כתיבה: {2} לבד, {3} בחלוקה.
+why.cards_alone_unknown|המודל מחולק בין הכרטיסים. עוד לא נמדד כרטיס יחיד עם המודל הזה, ולכן אי אפשר לומר כאן אם החלוקה עוזרת. כדאי לבדוק גם כרטיס אחד לשם השוואה.
+why.card|המודל כולו נכנס לכרטיס אחד, ולכן שום דבר לא צריך לעבור בין התקנים. הקריאה תלויה במהירות החישוב של הכרטיס, והכתיבה במהירות הזיכרון שלו.
+why.card_better|כרטיס אחד לבד צריך {0} שנ׳ לצעד, הכרטיסים יחד {1} שנ׳. כל מילה הייתה צריכה לעבור בכל הכרטיסים בזה אחר זה, וכאן זה עולה יותר משזה מועיל.
+why.memory|חלק מהמודל נמצא בזיכרון המחשב, כי אין לכולו מקום בכרטיס או כי המקום הזה נבחר. הזיכרון הזה איטי בהרבה מהזיכרון של כרטיס, ולכן הוא קובע את הקצב. ככל שיותר נכנס לכרטיס, כך זה מהיר יותר.
+why.cpu|המעבד עושה כאן הכול. הכתיבה תלויה במהירות של זיכרון המחשב, והקריאה במספר הליבות שעובדות בו-זמנית. מודל קטן יותר יעזור יותר מכול.
+tests.save|שמירת הבדיקה הזאת לקובץ
+tests.save_all|שמירת כל הבדיקות של המודל הזה
+tests.load|החזרת בדיקות שמורות
+tests.exported|בדיקות שנשמרו: {0}. אפשר להחזיר אותן בכל עת בעזרת "החזרת בדיקות שמורות".
+tests.imported|בדיקות שהוחזרו: {0}. הן מופיעות ברשימה כפי שנמדדו.
+knob.untouched|לא הוגדר
+knob.mix|שילוב {0}
+knob.other|הגדרה עדינה: {0}
+knob.other_help|הגדרה של המנוע הזה שיאק מכיר רק בשמה הטכני. יאק מנסה אותה כי היא יכולה לשנות את המהירות.
+knob.together|הגדרות יחד
+knob.together_help|שיפורים קטנים שכל אחד מהם לבדו קטן מדי יכולים להיחשב כשמחברים אותם. יאק גם מנסה לפנות קצת זיכרון ולהשתמש בו לחלק גדול יותר של המודל.
+knob.split_help|איזה חלק מהמודל נמצא על כל כרטיס. כדאי שכרטיס מהיר יותר יישא חלק גדול יותר, כל עוד הזיכרון שלו מספיק.
+knob.layers|חלק המודל שעל הכרטיס
+knob.layers_help|המודל בנוי משכבות. כל שכבה שנמצאת על הכרטיס ולא בזיכרון המחשב חוסכת זמן, עד שהכרטיס מתמלא.
+knob.experts_out|חלקי מומחים שנשארים בזיכרון המחשב
+knob.experts_out_help|המודל הזה משתמש לכל מילה רק בכמה מחלקי המומחים שלו. ככל שפחות מהם ממתינים בזיכרון המחשב האיטי, העבודה מהירה יותר, כל עוד יש מקום בכרטיס.
+knob.cards|סדר הכרטיסים
+knob.cards_help|איזה כרטיס מקבל את תחילת המודל. לראשון יש מעט יותר עבודה.
+knob.batch|כמות הטקסט בכל קריאה
+knob.batch_help|יאק קורא את המסך במנות. מנות גדולות מנצלות טוב יותר את הכרטיס, אבל דורשות יותר זיכרון.
+knob.logical_batch|טקסט שמוכן מראש
+knob.logical_batch_help|כמה טקסט המנוע מכין לפני שהוא מחלק אותו למנות. כשיש כמה כרטיסים, זה מעסיק את כולם.
+knob.guess|ניחוש טקסט שחוזר
+knob.guess_help|המנוע מנחש את המילים הבאות מתוך טקסט שכבר ראה, והמודל רק בודק אותן. כשהניחוש נכון, כמה מילים מופיעות בבת אחת.
+knob.ahead|מילים בכל ניחוש
+knob.ahead_help|יותר מילים מביאות יותר תועלת כשהניחוש נכון, ועולות יותר כשהוא שגוי.
+knob.draft_min|הניחוש הקצר ביותר
+knob.draft_min_help|ניחושים קצרים מזה לא נבדקים כלל, כי הבדיקה שלהם עולה יותר ממה שהיא מביאה.
+knob.draft_p|כמה בטוח צריך הניחוש להיות
+knob.draft_p_help|ערך גבוה יותר פירושו פחות ניחושים, אבל יותר מהם נכונים.
+knob.pack|איך השיחה נשמרת
+knob.pack_help|שיחה דחוסה צריכה פחות זיכרון. כך יכול להתפנות בכרטיס מקום לחלק גדול יותר מהמודל, אבל הדחיסה לוקחת מעט זמן.
+knob.flash|קשב מהיר
+knob.flash_help|דרך קצרה יותר לחשב איך המילים קשורות זו לזו. רוב הכרטיסים מהירים יותר איתה, וכמה כרטיסים ישנים לא.
+knob.ffn|גודל של קטע חישוב
+knob.ffn_help|אפשר לחלק חישובים גדולים לקטעים. זה חוסך זיכרון, ובחלק מהכרטיסים גם זמן.
+knob.threads|ליבות מעבד לכתיבה
+knob.threads_help|כמה ליבות מעבד עובדות בזמן שהמודל כותב. יותר מדי ליבות מפריעות זו לזו.
+knob.threads_batch|ליבות מעבד לקריאה
+knob.threads_batch_help|כמה ליבות מעבד עובדות בזמן שהמודל קורא. בדרך כלל קריאה צריכה יותר ליבות מכתיבה.
+knob.offload|שליחת חישובים בודדים לכרטיס
+knob.offload_help|אפשר לשלוח לכרטיס חלקים מזיכרון המחשב רק לזמן הקריאה. זה משתלם כשהחיבור לכרטיס מהיר.
+knob.cache|זיכרון כרטיס לחלקי מומחים פעילים
+knob.cache_help|חלקי מומחים שנחוצים לעיתים קרובות נשארים על הכרטיס, כדי שלא יועברו בכל פעם מחדש.
+knob.cpu_share|חלקו של המעבד
+knob.cpu_share_help|כמה מהעבודה עם חלקי המומחים המעבד עושה בעצמו במקום לשלוח אותה לכרטיס.
+knob.way|איך הכרטיסים מחלקים את העבודה
+knob.way_help|כל כרטיס מקבל חלק משלו מהמודל, או שכל הכרטיסים מחשבים יחד כל חלק. עבודה ביחד דורשת חיבור מהיר מאוד ביניהם.
+knob.main_gpu|הכרטיס המוביל
+knob.main_gpu_help|כרטיס אחד אוסף את התוצאות של האחרים. יאק בודק מי מהם עושה זאת הכי טוב.
+knob.prio|עדיפות במערכת Windows
+knob.prio_help|עדיפות גבוהה יותר נותנת למנוע לעבוד לפני תוכנות אחרות, וכך הן מעכבות אותו פחות.
+knob.poll|איך המעבד ממתין
+knob.poll_help|המעבד יכול לחפש עבודה חדשה כל הזמן או לנוח בינתיים. חיפוש מתמיד מגיב מהר יותר אבל צורך יותר חשמל.
+knob.reuse|פחות קריאה חוזרת
+knob.reuse_help|כשרק חלק מהטקסט השתנה, המנוע יכול לשמור את הקטעים שלא השתנו במקום לקרוא אותם שוב.
+knob.load_mode|איך המודל נטען
+knob.load_mode_help|האם המודל נקרא לזיכרון בבת אחת או חלק אחר חלק. זה משפיע בעיקר על ההתחלה, ולפעמים גם על העבודה.
+knob.host|זיכרון משותף להעברות
+knob.host_help|אזור מיוחד בזיכרון המחשב שהכרטיסים קוראים ממנו מהר יותר.
+knob.repack|סידור מחדש עבור המעבד
+knob.repack_help|המודל מסודר באופן שמתאים למעבד הזה. זה עוזר במקום שבו המעבד מחשב.
+knob.swa|שמירת כל הטקסט האחרון
+knob.swa_help|המנוע שומר יותר ממה שקרא, כדי שיהיה צורך לקרוא פחות מחדש. זה דורש יותר זיכרון.
+knob.GGML_CUDA_DISABLE_GRAPHS|רשימות עבודה מוכנות של מנהל ההתקן
+knob.GGML_CUDA_DISABLE_GRAPHS_help|מנהל ההתקן של הכרטיס יכול להכין רשימת עבודה ולחזור עליה. בחלק מהכרטיסים מהיר יותר בלי זה.
+knob.CUDA_SCALE_LAUNCH_QUEUES|תור ארוך יותר לכרטיסים
+knob.CUDA_SCALE_LAUNCH_QUEUES_help|כשיש כמה כרטיסים, יותר עבודה יכולה להמתין בתור, כך שאף כרטיס לא נשאר בלי עבודה.
+knob.GGML_OP_OFFLOAD_MIN_BATCH|ממתי הכרטיס עוזר בקריאה
+knob.GGML_OP_OFFLOAD_MIN_BATCH_help|כמה טקסט צריך כדי שישתלם לשלוח חלקים מזיכרון המחשב לכרטיס.
+knob.value_on|פעיל
+knob.value_off|כבוי
+knob.value_auto|אוטומטי
+knob.value_none|ללא
+knob.value_layer|לפי חלקים
+knob.value_row|ביחד, פשוט
+knob.value_tensor|ביחד, מלא
+knob.value_f16|מלא, 16 ביט
+knob.value_bf16|מלא, צורה אחרת
+knob.value_q8_0|דחוס, 8 ביט
+knob.value_q4_0|דחוס, 4 ביט
+knob.value_ngram_simple|פשוט
+knob.value_ngram_mod|עם זיכרון ארוך
+knob.value_ngram_map_k|עם טבלה
+knob.value_ngram_cache|עם מטמון
+knob.value_mmap|חלק אחר חלק
+knob.value_mlock|נעול בזיכרון
+knob.value_mmap_mlock|חלק אחר חלק, נעול
+knob.value_dio|ישירות מהכונן
+runs.title|מה יאק עשה
+runs.menu|מה יאק עשה ולמד
+runs.help|כל בקשה, מההתחלה ועד הסוף. הכול נשאר במחשב הזה.
+runs.open|הצגת הכול
+runs.open_learned|מה יאק למד
+runs.find|חיפוש בקשות ומודלים
+runs.filter.all|הכול
+runs.filter.yes|הצליח
+runs.filter.no|לא הצליח
+runs.filter.stopped|נעצר
+runs.none|אין בקשה שמתאימה לחיפוש.
+runs.no_words|בקשה בלי מילים
+runs.no_model|בלי מודל
+runs.more|הצגת עוד
+runs.room|הרשומות תופסות {0} MB. הישנות ביותר נמחקות מעצמן כדי לפנות מקום.
+runs.seconds|{0} שנ׳
+runs.steps|פעולות: {0}
+runs.yes|הצליח
+runs.no|לא הצליח
+runs.running|בעבודה עכשיו
+runs.result.answer|ניתנה תשובה
+runs.result.blocked|לא הסתיים
+runs.result.stopped|נעצר
+runs.result.error|הסתיים בתקלה
+runs.result.failed|הסתיים בתקלה
+runs.result.unfinished|לא הסתיים
+runs.result.cut|נקטע
+runs.typed|בכתב
+runs.spoken|בקול
+runs.you_said|אמרתם:
+runs.save|שמירת הרשומה
+runs.save_both|שמירת שתיהן
+runs.files|טקסט לעוזר¦*.md¦עם תמונות¦*.zip
+runs.saved|נשמר. עוזר יכול לקרוא את הקובץ הזה: {0}
+runs.not_saved|הקובץ לא נשמר. כדאי לנסות מקום אחר.
+runs.not_read|לא ניתן לקרוא את הרשומה הזאת.
+runs.training|שמירה לאימון נוסף
+runs.training_help|כל מה שדירגתם, ממוין לפי מה שהצליח ומה שלא. מודל שפה יכול להכין את זה לאימון.
+runs.training_files|חומר לאימון¦*.zip
+runs.training_saved|נשמרו {0} דוגמאות טובות מתוך {1} בקשות שהצליחו. {2}
+runs.model|המודל
+runs.effort|חשיבה: {0}
+runs.settings|הגדרות המודל
+runs.situation|מה היה מוגדר ופתוח
+runs.engine|המנוע וקובץ המודל
+runs.learned|מה יאק למד מהתשובה שלכם
+runs.learned.no_answer|עוד לא אמרתם אם זה הצליח. "כן" מלמד את יאק לעשות כך. "לא" מונע ממנו לחזור על זה.
+runs.learned.nothing|התשובה הזאת לא שינתה דבר בזיכרון, כי לא הייתה פעולה לזכור.
+runs.learned.way|איך לעשות את זה: {0}
+runs.learned.rule|התיקון שלכם: {0}
+runs.learned.site|הדרך אל {0}
+runs.learned.search|איפה נמצא החיפוש באתר {0}
+runs.learned.field|שדה החיפוש: {0}
+runs.learned.on|מעכשיו יאק משתמש בזה
+runs.learned.off|יאק כבר לא משתמש בזה
+runs.learned.unused|עוד לא היה בזה צורך בבקשה מאוחרת יותר.
+runs.learned.used|נמסר למודל בבקשות מאוחרות יותר: {0}
+runs.remembered|מה יאק כבר ידע כשהתחיל
+runs.from.methods|דרך שהצליחה
+runs.from.sites|אתר
+runs.from.rules|התיקון שלכם
+runs.from.lessons|מה לא הצליח בעבר
+runs.alike|ניסיונות אחרים של אותה בקשה
+runs.alike_help|אפשר להשוות שני ניסיונות ולראות איפה דרכיהם נפרדו.
+runs.compare|השוואה
+runs.story|צעד אחר צעד
+runs.story_help|לחיצה על שורה פותחת את כל מה שמאחוריה.
+runs.kind.think|חושב
+runs.kind.act|פועל
+runs.kind.look|מסתכל
+runs.kind.fix|תוקן
+runs.nothing_said|אין מילים
+runs.tokens|{0} טוקנים נקראו, {1} נכתבו
+runs.first|מילה ראשונה אחרי {0}
+runs.thinking.kept|החשיבה נשמרה
+runs.thinking.hidden|הספק לא החזיר את החשיבה
+runs.thinking.none|המודל לא החזיר חשיבה
+runs.thinking.older|החשיבה עוד לא נשמרה אז
+runs.way.access|לפי שם הפקד
+runs.way.keys|בעזרת המקלדת
+runs.way.mouse|בעזרת העכבר
+runs.way.picture|לפי תמונה של המסך
+runs.way.read|בקריאת החלון
+runs.way.windows|דרך מערכת Windows
+runs.way.expert|בשאלה למומחה
+runs.way.own|על ידי יאק עצמו
+runs.step_failed|לא הצליח
+runs.part.thinking|חשיבה
+runs.part.answer|התשובה שלו
+runs.part.settings|הגדרות ומספרים
+runs.part.system|הכללים שקיבל
+runs.part.messages|כל מה שנשלח אליו
+runs.part.tools|הכלים שעמדו לרשותו
+runs.part.asked|מה התבקש
+runs.part.result|מה חזר
+runs.part.checked|מה יאק בדק
+runs.part.detail|פרטים
+runs.empty_part|כאן לא חזר דבר.
+runs.picture|תמונה שנשלחה למודל
+runs.pictures_lost|נשלחו כאן תמונות, אבל רשומות ישנות לא שמרו אותן.
+runs.back|חזרה
+runs.compared|שני ניסיונות זה לצד זה
+runs.parted|הדרכים נפרדו בפעולה {0}.
+runs.not_parted|בשני הניסיונות בוצעו אותן פעולות.
+runs.steps_beside|הפעולות של שניהם
+runs.no_step|אין כאן פעולה
+runs.no_steps|באף אחד מהם לא בוצעה פעולה.
+runs.switches|הגדרות שונות
+runs.rules_differ|נשלחו כללים שונים
+runs.unknown|לא ידוע
+runs.fact.stamp|מתי
+runs.fact.worked|התשובה שלכם
+runs.fact.result|איך זה הסתיים
+runs.fact.reason|סיבה
+runs.fact.provider|ספק
+runs.fact.upstream|נענה על ידי
+runs.fact.engine|מנוע
+runs.fact.number_type|סוג המספרים
+runs.fact.effort|עומק החשיבה
+runs.fact.temperature|טמפרטורה
+runs.fact.thinking|טקסט החשיבה
+runs.fact.seconds|הזמן כולו
+runs.fact.first|מילה ראשונה אחרי
+runs.fact.calls|שאלות למודל
+runs.fact.steps|פעולות
+runs.fact.looks|מבטים במסך
+runs.fact.failed|לא הצליחו
+runs.fact.fixes|תוקנו על ידי יאק
+runs.fact.input|טוקנים שנקראו
+runs.fact.cached|נקראו קודם
+runs.fact.output|טוקנים שנכתבו
+runs.fact.reasoning|טוקנים לחשיבה
+runs.fact.cost|מחיר
+runs.fact.program|התוכנה שבחזית
+runs.fact.window|החלון שבחזית
+runs.fact.spoken|איך זה התבקש
+runs.fact.request|בקשה
+runs.fact.remembered|זיכרונות שנמסרו
+runs.fact.version|הגרסה של יאק
+runs.fact.rules|כללים
+runs.picture_open|פתיחה בגודל מלא
+runs.pictures_given|התמונות שצירפתם לבקשה
+runs.pictures_shown|התמונות שצירפתם לתשובה כן או לא
+whatsnew.title|מה חדש בגרסה {0}
+run.nothing_tried|לא בוצע אף ניסיון, ולכן לא נוסף דבר לתוצאות. {0}
+setup.engine_of|מנוע: {0}
+local.starts_with|מתחיל עם: {0}
+local.looking|המודלים שבמחשב הזה נבדקים…
+local.switching|מעבר אל {0}
+local.switch_leaving|המנוע הפעיל מפנה את הכרטיסים…
+local.switch_loading|המודל נטען לכרטיסים · {0} שנ׳
+local.switch_ready|מוכן. יאק משתמש עכשיו במודל החדש.
+local.switch_failed|המודל לא התחיל לפעול. יאק ממשיך לעבוד עם מה שיש; אפשר לפתוח את הסטודיו כדי לראות למה.
+whatsnew.832|• עברית וערבית: כל המסכים של יאק ושל הסטודיו, מימין לשמאל. גם הרוסית הושלמה. את השפה בוחרים בהגדרות של יאק, והוא נפתח מחדש לבד.\n• בדיקת הכישורים והשיפור יכלו לרוץ בלי שיאק שמע דבר. תוקן: אם אי אפשר להגיע ליאק, הבדיקה נעצרת ואומרת זאת.\n• רואים מתי תוצאה עדיין נקראת, ובדיקה שנעצרה לא מוצגת כתוצאה.\n• המדריך שואל מה יאק צריך לעשות בשבילכם. בדיקות אמיתיות חשובות יותר מגודל.\n• אפשר להוריד מודלים מ-Hugging Face, מ-Ollama ומ-ModelScope.
+configs.looking|התצורות שנמדדו נקראות…
+local.switch_unmeasured|למודל הזה עוד אין תצורה שנמדדה, ולכן Ollama מפעילה אותו.
+local.switch_ready_ollama|מוכן. עכשיו Ollama מפעילה את המודל הזה; אפשר למדוד אותו בסטודיו כדי למצוא תצורה מהירה יותר.
+local.switch_no_setup|למודל הזה אין תצורה שנמדדה, והוא לא נמצא ב-Ollama. יש לפתוח את הסטודיו ולמדוד קודם את המהירות שלו.
+run.before_search|הטוב ביותר לפני החיפוש הזה
+run.best_found|הטוב ביותר מכל החיפושים
+run.legend|כל נקודה היא ניסיון אחד, בצבע של התצורה שלו. קו רציף: מהירות הכתיבה (טוקנים בשנייה). קו מקווקו: מהירות הקריאה. מדרגות כהות: מהירות הכתיבה הטובה ביותר עד כה. גבוה יותר זה טוב יותר.
+run.first_plain|הרצה ראשונה, בלי הגדרות
+run.first_plain_wait|נמדדת ראשונה, לפני שמשנים הגדרה כלשהי.
+run.this_try|הניסיון שהסתיים עכשיו
+run.this_try_wait|יוצג כשהניסיון הראשון יסתיים.
+run.this_try_failed|לא הצליח: {0}
+run.this_try_setting|השתנה: {0}
+run.setup_failed|לא הצליח: {0} — {1}
+improve.faster|מהיר ב-{0}% מהבסיס
+improve.slower|איטי ב-{0}% מהבסיס
+improve.same|זהה לבסיס
+improve.now_says|נבדק עכשיו: {0}. הבסיס שיש לעבור: {1} שנ׳ לצעד. ערך מהיר יותר נחשב רק אם הרצה שנייה מאשרת אותו.
+run.head_wait|קודם נמדדת ההרצה הראשונה בלי הגדרות; המספרים יופיעו אחריה.
+run.head_found|נמצאה תצורה מהירה יותר: {0} לצעד על {1} — {2} לעומת ההרצה הראשונה שלה בלי הגדרות ({3}).
+run.head_none|עוד לא נמצא משהו מהיר יותר מההרצה הראשונה בלי הגדרות. הטוב ביותר עד כה: {0} לצעד על {1}.
+run.head_last|הניסיון האחרון: {0} לצעד — {1} לעומת הטוב ביותר שלפניו בתצורה הזאת.
+run.head_last_first|הניסיון האחרון: {0} לצעד — המדידה הראשונה של התצורה הזאת.
+run.head_last_failed|הניסיון האחרון לא הצליח: {0}.
+run.faster_pct|מהיר ב-{0}%
+run.slower_pct|איטי ב-{0}%
+run.same_as_first|ללא שינוי
+run.compare_title|התצורות זו לצד זו
+run.col_first|הרצה ראשונה
+run.col_best|הטוב ביותר
+run.col_gain|לעומת ההרצה הראשונה
+run.head_vs_first|{0} לעומת ההרצה הראשונה שלה בלי הגדרות ({1}).
+run.head_not_yet|עוד לא מהיר יותר מההרצה הראשונה בלי הגדרות.
+run.less_time|{0}% פחות זמן
+run.times_as_long|פי {0} זמן
+run.just_better|הסתיים עכשיו: {0} · {1} · שיא חדש לתצורה הזאת, נשמר.
+run.just_worse|הסתיים עכשיו: {0} · {1} · {2} לעומת הטוב ביותר בתצורה הזאת · לא נשמר.
+run.just_failed|הסתיים עכשיו: {0} · לא הצליח: {1}.
+run.place_1|מקום ראשון
+run.place_2|מקום שני
+run.place_3|מקום שלישי
+run.try_short|ניסיון {0} מתוך {1}
+way.testing|בבדיקה
+run.fastest_tag|✓ המהירה ביותר
+run.phase_step|זמן התגובה נמדד
+run.phase_settling|מעבר בין כרטיסי מסך
+run.phase_cooling|הפסקה קצרה לפני הניסיון הבא
+run.step_means|צעד אחד = קריאת המסך והבקשה, ואז כתיבת התשובה. פחות זמן זה טוב יותר.
+res.fastest|התצורה המהירה ביותר שלכם
+res.per_step|{0} שנ׳ לצעד
+res.vs_first|{0} לעומת ההרצה הראשונה שלה בלי הגדרות ({1}).
+res.switch_saves|התצורה שבשימוש עכשיו לוקחת {0}. מעבר יחסוך {1} לצעד.
+res.use|שימוש בהגדרות המהירות ביותר
+res.improve|ניסיון לשפר עוד
+res.in_use|✓ ההגדרות המהירות ביותר בשימוש
+res.compare|השוואת תצורות
+res.details|הצגת כל {0} הבדיקות וכל המספרים
+why.title|למה התצורה הזאת ניצחה?
+speed.in_use|בשימוש: {0} לצעד
+speed.fastest_known|המהיר ביותר הידוע: {0} לצעד
+speed.what|מה תרצו לעשות?
+speed.goal_find|מציאת התצורה המהירה ביותר
+speed.goal_find_help|השוואה בין דרכים שונות להפעיל את המודל הזה.
+speed.goal_improve|שיפור התצורה המהירה ביותר
+speed.goal_improve_help|שינוי של הגדרה אחת בכל פעם; מה שעוזר נשאר.
+speed.improve_from|יאק מתחיל מ-{0} לצעד · {1}.
+speed.will_test|יאק יבדוק
+speed.engines_line|מנוע: {0}
+advice.short_fits|המודל הזה נכנס ב-{0}.
+advice.short_split|שני הכרטיסים יחד עשויים להיות מהירים יותר.
+advice.short_need|המודל הזה צריך בערך {0} GB; חלק ממנו יעבור לזיכרון המחשב.
+length.quick|מהירה
+length.standard|רגילה
+length.thorough|יסודית
+length.custom|מותאמת אישית
+btn.configs|הגדרות שמורות ({0})
+fit.card|נכנס בכרטיס המסך
+fit.shared|צריך את זיכרון המחשב
+fit.memory|צריך את זיכרון המחשב
+fit.too_big|לא נכנס
+size.short|{0} GB
+say.skills_not_tested|הכישורים לא נבדקו
+say.fastest_known|המהיר ביותר הידוע: {0} לצעד
+say.details|הגדרות ופרטים
+mode.title|איך יאק יבדוק?
+mode.which_ways|אילו תצורות יאק ישווה?
+run.now_testing|נבדק עכשיו
+run.first_stored|נמדד בחיפוש קודם, בתצורה המהירה ביותר.
+way.stock|מיקום אוטומטי
+run.phase_looking|קריאת המסך
+run.details|הצגת פרטי הבדיקה
+run.stage_place|חיפוש המקום הטוב ביותר למודל
+run.stage_screen|בדיקת הגדרות בודדות
+run.stage_refine|כוונון עדין של מה שעזר
+res.best_time|הזמן הטוב ביותר
+res.col_less|זמן שנחסך
+res.in_use_now|התצורה שבשימוש עכשיו לוקחת {0}.
+res.saves|חיסכון של {0} לצעד
+speed.start_from|התחלה מהתצורה המהירה ביותר שלכם
+speed.improve_how|יאק משנה הגדרה אחת בכל פעם. רק שינויים שעוזרים נשמרים.
+mode.start|התחלת בדיקת מהירות ({0} ניסיונות)
+say.in_use_step|בשימוש: {0} לצעד
+fit.card_memory|נכנס בכרטיס המסך יחד עם זיכרון המחשב
+run.failed_short|לא הצליח
+adv.group_how|איך יאק בודק
+adv.group_while|בזמן שיאק בודק
+adv.group_web|עזרה מהאינטרנט
+adv.group_engines|מנועים והגדרות ידניות
+adv.restore|שחזור ההגדרות המומלצות
+budget.objective_help|"מאוזן" שוקל את כל הצעד; "כתיבה" מעדיף תשובות ארוכות; "התחלה" מעדיף את המילה הראשונה.
+budget.checks_help|חזרה על תוצאות מבטיחות כדי לוודא שאפשר לסמוך עליהן.
+say.web_tips_help|יאק מחפש ב-GitHub וב-Hugging Face הגדרות שאנשים משתמשים בהן עם המודל הזה. רק שם המודל נשלח.
+tab.online|שימוש ברשת
+btn.find|הורדת מודל
+say.tried|עבר {0} מתוך {1} בדיקות · בערך ${2} למשימה
+net.search|חיפוש
+net.search_hint|מודל או יצרן…
+net.sees|רואה מסכים
+net.free|חינם
+net.tested|נבדק על ידי יאק
+net.new|חדש
+net.cap|יכולות
+net.cap_any|כל יכולת
+net.cap_see|קורא תמונות
+net.cap_make|יוצר תמונות
+net.cap_audio|שמע
+net.cap_files|קורא קבצים
+net.price|מחיר
+net.price_any|כל מחיר
+net.price_free|חינם
+net.price_low|פחות מ-$1 ל-100 משימות
+net.price_mid|$1–5 ל-100 משימות
+net.price_high|יותר מ-$5 ל-100 משימות
+net.sort|מיון
+net.sort_recommended|המומלצים תחילה
+net.sort_cheap|מהזול ליקר
+net.sort_new|החדשים תחילה
+net.sort_name|לפי שם
+net.count|{0} מתוך {1} מודלים
+net.loading|המודלים של הספק נטענים…
+net.reset|איפוס המסננים
+net.cannot_see|לא רואה מסכים
+net.passed|עבר {0} מתוך {1} בדיקות
+net.not_tested|עוד לא נבדק
+net.recommended|מומלץ
+net.per100|{0} ל-100 משימות
+net.measured|נמדד
+net.estimated|הערכה
+net.free_price|חינם
+net.unknown|המחיר לא ידוע
+net.more|הצגת כל {0}
+net.none|אין מודל מתאים. כדאי להסיר חלק מהמסננים.
+say.costs_money_help|הבקשה שלכם ותמונה של החלון הפעיל נשלחות לספק.
+net.use_named|שימוש ב-{0}
+way.best_step|הטוב ביותר: {0} שנ׳ לצעד
+run.best_this_search|הטוב ביותר בחיפוש הזה
+run.head_fastest|המהיר ביותר בחיפוש הזה: {0} לצעד של יאק · {1}
+knob.split|איך המודל מחולק בין הכרטיסים
+run.head_wait_improve|יאק מתחיל מהתצורה המהירה ביותר שלכם ומודד אותה קודם.
+say.saved_step|מהירות שמורה: {0} לצעד
+speed.already_fastest|✓ ההגדרות המהירות ביותר הידועות כבר בשימוש · {0} לצעד
+arm.counts|{3} ניסיונות חדשים · בערך {4} דק׳ · {2} ניסיונות קודמים נשמרים
+run.slower_not_kept|איטי ב-{0} שנ׳ מהטוב ביותר · הטוב ביותר נשאר
+run.kept|הטוב ביותר עד כה
+aim.what|כאן אפשר לראות אם יאק מוצא את הכפתורים הנכונים בתוכנות אמיתיות. שום דבר לא יילחץ.
+aim.start|בדיקה
+run.head_known|המהיר ביותר שנשמר לתצורות האלה: {0} לצעד של יאק · {1}
+check.none|יש לבחור לפחות כישור אחד.
+say.ready|יאק מוכן לשימוש
+say.ready_help|כישורי המחשב עוד לא נבדקו. אפשר לבדוק אותם מאוחר יותר.
+say.fastest_in_use|ההגדרות המהירות ביותר בשימוש
+page.guide|מציאת מודל בשבילי
+page.guide_help|ענו על 3 שאלות, ויאק ימצא מודל שמתאים למחשב שלכם.
+guide.card|לא בטוחים איזה מודל לבחור?
+guide.card_help|יאק בודק את המחשב שלכם ומציע מודל.
+guide.start|עזרה בבחירה
+guide.yours|מודלים במחשב הזה
+guide.your_pc|המחשב שלכם
+guide.pc|במחשב הזה
+guide.pc_has|כרטיסי מסך: {0}. זיכרון: {1} GB.
+guide.no_card|לא נמצא כרטיס מסך מתאים
+guide.where|2. איפה המודל יפעל?
+guide.pc_help|פרטי וחינמי. דורש מקום במחשב הזה.
+guide.net|ברשת
+guide.net_help|עובד בכל מחשב. מה שיאק רואה נשלח לספק, וכל משימה עשויה לעלות כסף.
+guide.matters|3. מה הכי חשוב?
+guide.quick|תשובות מהירות
+guide.quick_help|מודל קטן יותר. טוב למשימות פשוטות.
+guide.balanced|איזון טוב
+guide.balanced_help|מבין יותר, ועדיין מהיר.
+guide.smart|ההבנה הטובה ביותר
+guide.smart_help|המודל הגדול ביותר שהמחשב הזה יכול להכיל. הוא עשוי להיות איטי.
+guide.suggests|יאק מציע
+guide.why_quick|מודלים קטנים עונים בדרך כלל מהר יותר.
+guide.why_balanced|בדרך כלל שילוב טוב של מהירות והבנה.
+guide.why_smart|מודלים גדולים מבינים בדרך כלל יותר.
+guide.fit_card|הוא נכנס בכרטיס המסך שלכם.
+guide.fit_shared|חלק ממנו משתמש בזיכרון המחשב, ולכן הוא איטי יותר.
+guide.fit_memory|הוא פועל בזיכרון המחשב, וזה איטי יותר.
+guide.fit_too_big|גדול מדי למחשב הזה.
+guide.moe_tag|מהיר יחסית לגודלו (MoE)
+guide.have|כבר במחשב הזה
+guide.not_measured|עוד לא נבדק במחשב הזה
+guide.get|הורדה · {0} GB
+guide.no_room|אין מספיק מקום למודל הזה
+guide.nothing|אף מודל מוצע לא מתאים למחשב הזה
+guide.nothing_help|מודל ברשת עובד בכל מחשב.
+guide.see_online|הצגת מודלים ברשת
+guide.others|מודלים אחרים לבחירה
+guide.list_online|רשימה מהשרת של יאק, עודכנה {0}. הגדלים הם של הגרסה שיאק מוריד.
+guide.list_bundled|רשימה שהגיעה עם התוכנה, מתאריך {0}. הגדלים הם של הגרסה שיאק מוריד.
+guide.words|מה פירוש המילים האלה?
+word.model|מודל
+word.model_help|החלק ביאק שמבין את הבקשה שלכם.
+word.size|GB
+word.size_help|כמה מקום המודל צריך.
+word.quant|Q4, Q5, Q8 (קוונטיזציה)
+word.quant_help|דרכים שונות להקטין מודל. גרסאות קטנות צריכות פחות זיכרון אבל עלולות לטעות יותר.
+word.moe|MoE, למשל 35B A3B
+word.moe_help|המודל משתמש לכל מילה רק בחלקים שהוא צריך. זה יכול להפוך אותו למהיר יותר.
+word.sees|רואה את המסך
+word.sees_help|הוא יכול להסתכל בתמונות. יאק צריך את זה כדי לעבוד עם רוב התוכנות.
+word.online|מודל ברשת
+word.online_help|הוא פועל במחשבים של חברה ולא במחשב שלכם.
+who.title|מי בוחר את התצורה?
+who.yak|יאק בוחר בשבילי
+who.me|בחירה עצמית
+who.me_help|בחירת הכרטיסים, הזיכרון והמנועים לבדיקה.
+speed.first_plain|הניסיון הראשון של כל תצורה הוא תמיד בלי הגדרות. כל מה שאחריו מושווה להתחלה הזאת.
+skills.why|בדיקת המהירות הראתה כמה מהר המודל הזה עובד. עכשיו אפשר לראות מה הוא יודע לעשות. הבדיקה רצה פעם אחת מההתחלה ועד הסוף.
+strong.good|טוב בזה
+strong.warn|לפעמים
+strong.bad|עוד לא
+strong.few|עד עכשיו נבדקו רק מעט משימות לכל כישור. בדיקה מלאה נותנת תמונה בטוחה יותר.
+from.title|מאיפה להוריד
+from.hf_help|קובץ מודל בתיקייה שתבחרו. מתאים לרוב המנועים.
+from.ollama_help|התוכנה Ollama מורידה את המודל ומטפלת בו. היא צריכה לפעול.
+from.ms_help|אותו קובץ מאתר אחר. כדאי לנסות כאשר Hugging Face איטי או חסום.
+from.ollama_title|מודלים מ-Ollama
+guide.get_named|הורדת {0} · {1} GB
+suits.title|איך הוא מסתדר במחשב שלכם
+suits.windows|תוכנות Windows
+suits.web|גלישה באתרים
+suits.text|טקסט ושיחה
+suits.pictures|תמונות ומשחקים
+suits.level_good|עובד טוב
+suits.level_some|עובד לפעמים
+suits.level_bad|דורש שיפור
+suits.level_unknown|מוקדם מדי לדעת
+near.title|אנשים עם מחשבים דומים
+near.count|אנשים עם מחשבים דומים שיתפו {0} תוצאות.
+near.step|בדרך כלל {0} שנ׳ לצעד במחשבים האלה.
+share.title|שמירת התוצאות
+share.help|שמירת קובץ שאפשר לשתף עם מישהו אחר.
+share.open|מה כלול בקובץ
+page.share|שמירת תוצאות לשיתוף
+page.share_help|יאק שומר קובץ במחשב שלכם. שום דבר לא נשלח לרשת.
+share.inside|מה הקובץ מכיל
+share.model|מודל
+share.cards|כרטיסי מסך
+share.memory|זיכרון
+share.engine|מנוע
+share.step|זמן לצעד
+share.yak|הגרסה של יאק
+share.day|תאריך
+share.private|אין שום דבר אחר בקובץ
+share.private_help|בלי שם, בקשות, תמונות או תיקיות. שום דבר לא נשלח מהדף הזה.
+share.save|שמירת הקובץ
+share.saved|✓ הקובץ נשמר ב-{0}. שום דבר לא נשלח לרשת.
+share.failed|לא ניתן לשמור את הקובץ. יש לבחור תיקייה אחרת.
+guide.no_room_help|בחרו תיקייה בכונן עם יותר מקום פנוי, או מודל קטן יותר.
+guide.task|1. מה יאק יעשה בשבילכם?
+guide.task_all|קצת מהכול
+guide.task_all_help|כל עבודה במחשב.
+guide.task_windows|תוכנות והודעות
+guide.task_windows_help|חלונות, קבצים, WhatsApp.
+guide.task_web|אתרים
+guide.task_web_help|חיפוש, טפסים, קניות.
+guide.task_text|קריאה ושיחה
+guide.task_text_help|טקסטים, שאלות, סיכומים.
+guide.task_pictures|תמונות ומשחקים
+guide.task_pictures_help|ציור, עריכה, משחק.
+guide.proof_here|הוא ביצע {0} מתוך {1} מהמשימות האלה במחשב שלכם.
+guide.proof_near|הוא ביצע {0} מתוך {1} מהמשימות האלה במחשבים דומים.
+skills.test_more|בדיקת כישורים נוספים
+engine.rate_none|מתאים · עוד לא נבדק
+engine.rate_best|המהיר ביותר שנמדד · {0} שנ׳ לצעד
+engine.rate_slower|הטוב ביותר כאן: {0} שנ׳ לצעד · איטי ב-{1}% מהמנוע המהיר ביותר
+guide.no_room_other|בכונן אחר יש מספיק מקום פנוי.
+guide.use_drive|שימוש בכונן {0} · {1} GB פנויים
+get.left|נותרו בערך {0} דק׳
+goal.all|קצת מהכול
+goal.windows|תוכנות והודעות
+goal.web|אתרים
+goal.text|קריאה ושיחה
+goal.pictures|תמונות ומשחקים
+goal.yours|זה מה שביקשתם מיאק לעשות.
+guide.for|מומלץ עבור {0}
+guide.source_here|נבדק במחשב שלכם
+guide.source_near|לפי דיווח של אנשים עם מחשבים דומים
+guide.source_guess|הערכה לפי החומרה שלכם
+from.options|אפשרויות הורדה
+suits.level_none|עוד לא נבדק
+who.yak_tests|יאק יבדוק את אלה ויראה מה הכי מהיר: {0}.
+who.yak_one|יאק יבדוק את התצורה הזאת: {0}.
+wizard.unknown_help|כדאי להריץ את הבדיקה הקצרה כדי לראות מה יאק יודע לעשות. היא אורכת בערך 10 דקות.
+say.can_start|אפשר להתחיל להשתמש ביאק
+say.can_start_help|נבדקו רק מעט משימות. הבדיקה הקצרה תיתן תמונה טובה יותר.
+say.how_works|איך יאק עובד
+suits.not_all|אי אפשר לסמוך על המודל הזה בכול
+suits.good_for|הוא עובד טוב עבור {0}. בשאר הדברים כדאי להישאר בקרבת מקום, לתת ליאק להשתפר או לבחור מודל אחר.
+suits.good_for_none|כדאי להישאר בקרבת מקום, לתת ליאק להשתפר או לבחור מודל אחר.
+unit.ms|{0} מ"ש
+clicks.pressed|{0} · החזקה {1} מ"ש · מנוחה {2} מ"ש
+aim.next|התוכנה הבאה נבדקת…
+say.reading_result|התוצאה נקראת…
+say.change_none|עוד לא נוסה אף שינוי
+say.change_none_help|השיפור הסתיים לפני שיאק הספיק להשוות משהו. ההגדרות שלכם נשארו כפי שהיו.
+act.ball|כדור במשחק
+act.command|פקודה
+act.disk_folder|תיקיית תרגול
+act.disk_move|הקובץ הועבר
+act.disk_write|הקובץ נכתב
+act.game_goal|המטרה במשחק
+act.game_hit|פגיעה במשחק
+act.game_move|מהלך במשחק
+act.layer_chosen|נבחרה שכבה
+act.layer_moved|השכבה הוזזה
+act.layer_opacity|אטימות השכבה
+act.layer_order|סדר השכבות
+act.layer_shown|השכבה הוצגה או הוסתרה
+act.maze_goal|היציאה מהמבוך
+act.maze_step|צעד במבוך
+act.maze_turn|פנייה במבוך
+act.paint_color|נבחר צבע
+act.paint_settings|הגדרות ציור
+act.paint_shape|צוירה צורה
+act.paint_size|גודל המכחול
+act.paint_tool|כלי ציור
+act.preferences|העדפות
+act.reflex_early|לחיצה מוקדמת מדי
+act.reflex_late|לחיצה מאוחרת מדי
+act.reflex_ms|זמן תגובה במ"ש
+act.shortcut|קיצור מקלדת
+act.studio|סטודיו לתרגול
+act.surprise|חלון לא צפוי
+act.vision_codes|קודים בתמונה
+act.vision_gauge|הערך במד
+act.vision_green|צורות ירוקות
+act.vision_press|לחיצה על התמונה
+act.vision_switches|מתגים בתמונה
+act.window_place|החלון הוזז
+act.window_size|גודל החלון
+act.web|דף אינטרנט לתרגול
+act.other|אירוע אחר
+part.menu|תפריט {0}
+part.button|כפתור {0}
+part.row|שורה {0}
+part.tab|לשונית {0}
+part.field|שדה
+part.drawing|אזור ציור
+part.empty|מקום ריק
+locale.he|עברית
+locale.ar|العربية
+ended.unreached|הבדיקה לא הצליחה לכתוב ליאק, ולכן שום דבר לא נבדק. סגרו את התפריטים שלו והתחילו את הבדיקה שוב.
+locale.restart|השפה תתחלף אחרי שיאק ייפתח מחדש. לפתוח מחדש עכשיו?

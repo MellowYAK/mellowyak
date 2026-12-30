@@ -309,7 +309,7 @@ sealed partial class Yak {
             if(!proposed)RememberGoal(launchGoal);
             }
         }
-        else if(autoApproveActions.IsChecked==true || askActions.IsChecked!=true || MessageBox.Show(this,String.Format(L("yak.ask"),title),Title,MessageBoxButton.YesNo,
+        else if(autoApproveActions.IsChecked==true || askActions.IsChecked!=true || AskBox.Show(this,String.Format(L("yak.ask"),title),Title,MessageBoxButton.YesNo,
             MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
             try{
                 string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
@@ -700,7 +700,7 @@ sealed partial class Yak {
         string chosenLauncher="";
         Func<string,System.Threading.Tasks.Task> refresh=async delegate(string mode){
             var t=pick.SelectedItem as ArchivedTurn;
-            if(mode!="archive" && mode!="noteAdd" && (t==null || MessageBox.Show(win,L("chat.change"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes))return;
+            if(mode!="archive" && mode!="noteAdd" && (t==null || AskBox.Show(win,L("chat.change"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes))return;
             panel.IsEnabled=false;report.Text=L("task.wait");
             try{
                 string op=notes?(mode=="archive"?"notes":mode=="revise"?"noteEdit":mode=="eraseTurn"?"noteDelete":mode):mode;
@@ -737,7 +737,7 @@ sealed partial class Yak {
     void ExportConversation(){ExportReport(false);}
     async void ExportFeedback(){
         if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
-        if(MessageBox.Show(this,L("diag.feedback_notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+        if(AskBox.Show(this,L("diag.feedback_notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
         var dialog=new Microsoft.Win32.SaveFileDialog {Title=L("diag.feedback"),FileName="HeyYak-Feedback",Filter="JSON|*.json",AddExtension=true,OverwritePrompt=true};
         if(dialog.ShowDialog(this)!=true)return;
         showingSetup=true;
@@ -758,7 +758,7 @@ sealed partial class Yak {
     async void ExportReport(bool support){
         if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
         var dialog=new Microsoft.Win32.SaveFileDialog {Title=L(support?"diag.support":"diag.export"),FileName=support?"HeyYak-Support":"HeyYak-Private",Filter=L(support?"diag.zip":"diag.filters").Replace('¦','|'),FilterIndex=support?1:2,AddExtension=true,OverwritePrompt=true};
-        if(MessageBox.Show(this,L(support?"diag.safe":"diag.notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+        if(AskBox.Show(this,L(support?"diag.safe":"diag.notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
         if(dialog.ShowDialog(this)!=true)return;
         showingSetup=true;
         try{

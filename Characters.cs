@@ -333,7 +333,7 @@ sealed partial class Yak {
         var all=new Dictionary<string,string>();all[Kid]=L("character.kid");
         foreach(var place in Places("characters"))if(Directory.Exists(place))foreach(var folder in Directory.GetDirectories(place)){
             string id=IoPath.GetFileName(folder),file=IoPath.Combine(folder,"character.json");if(all.ContainsKey(id) || !File.Exists(file))continue;
-            try{var plan=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(file));var names=plan.ContainsKey("name")?plan["name"] as Dictionary<string,object>:null;string tongue=language==1?"ru":"en";all[id]=names!=null && names.ContainsKey(tongue)?Convert.ToString(names[tongue]):id;}
+            try{var plan=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(file));var names=plan.ContainsKey("name")?plan["name"] as Dictionary<string,object>:null;string tongue=names!=null && names.ContainsKey(Tongues.Code)?Tongues.Code:"en";all[id]=names!=null && names.ContainsKey(tongue)?Convert.ToString(names[tongue]):id;}
             catch(Exception){}
         }
         all[Older]=L("character.older");return all;

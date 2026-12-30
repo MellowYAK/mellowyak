@@ -27,22 +27,11 @@ sealed partial class Yak : Window {
         using(var reader=new StreamReader(stream))return reader.ReadToEnd().Trim();
     }
     static Yak() {
-        try {
-            var prefs=File.ReadAllLines(prefsFile);
-            if(prefs.Length>2) Int32.TryParse(prefs[2],out language);
-        } catch(IOException) {} catch(UnauthorizedAccessException) {}
-        if(language<0 || language>1) language=0;
-        using(var reader=new StreamReader(typeof(Yak).Assembly.GetManifestResourceStream("languages.txt"))) {
-            string line;var all=new System.Collections.Generic.Dictionary<string,string[]>();
-            while((line=reader.ReadLine())!=null) {
-                if(line.StartsWith("#") || line.Length==0) continue;
-                var parts=line.Split('|'); labels.Add(parts[0],parts[language+1]);all[parts[0]]=parts;
-            }
-            // What Yak says while he works follows the language of the request, so these texts are kept in every language.
-            foreach(var own in all.Keys.Where(k=>k.StartsWith("he.")).ToArray()){string[] both;if(!all.TryGetValue(own.Substring(3),out both))continue;labels["en."+both[0]]=both[1];labels["ru."+both[0]]=both[2];}
-        }
+        var all=Tongues.Load(prefsFile,labels);language=Tongues.Language;
+        // What Yak says while he works follows the language of the request, so these texts are kept in every language.
+        foreach(var own in all.Keys.Where(k=>k.StartsWith("he.")).ToArray()){string[] each;string key=own.Substring(3);if(!all.TryGetValue(key,out each))continue;labels["en."+key]=each[0];labels["ru."+key]=each[1];labels["ar."+key]=each[3];}
     }
-    readonly ComboBox locale=new ComboBox { ItemsSource=new[]{L("locale.en"),L("locale.ru")},SelectedIndex=language };
+    readonly ComboBox locale=new ComboBox { ItemsSource=new[]{L("locale.en"),L("locale.ru"),L("locale.he"),L("locale.ar")},SelectedIndex=language };
     readonly ComboBox voice=new ComboBox { DisplayMemberPath="Description" };
     enum Mood { Rest, Listen, Think, Work, Ask, Happy, Sigh, Halt }
     Mood mood;
@@ -140,7 +129,7 @@ sealed partial class Yak : Window {
     }
     void ConfirmRevokeRisk(){
         if(reviewToken==null || revokeReview.Visibility!=Visibility.Visible)return;
-        if(MessageBox.Show(this,L("review.risk_revoke_confirm"),L("review.risk_revoke"),
+        if(AskBox.Show(this,L("review.risk_revoke_confirm"),L("review.risk_revoke"),
             MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes)
             RecordOutcome("revoke_risk");
     }
@@ -751,6 +740,7 @@ sealed partial class Yak : Window {
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
         var root=new StackPanel { HorizontalAlignment=HorizontalAlignment.Right };
         model.FlowDirection=FlowDirection.LeftToRight;
+        if(Tongues.FromRight)card.FlowDirection=FlowDirection.RightToLeft;
         Content=root;root.Children.Add(card);card.Child=shellView;
         card.MouseMove+=delegate {MarkActive();};
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shellView.Children.Add(top);
@@ -771,6 +761,13 @@ sealed partial class Yak : Window {
         BuildModelChoice();settings.Children.Add(modelChoice);
         settings.Children.Add(new TextBlock { Text=L("locale.label") });
         settings.Children.Add(locale);
+        locale.SelectionChanged+=delegate {
+            if(locale.SelectedIndex<0 || locale.SelectedIndex==language || !IsLoaded || child!=null)return;
+            Dispatcher.BeginInvoke(new Action(delegate {
+                if(locale.SelectedIndex==language || AskBox.Show(settingsWindow??(Window)this,L("locale.restart"),L("app.name"),MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+                Save(true);if(savedPreferences){startAgain=true;Close();}
+            }));
+        };
         BuildVoiceOptions();settings.Children.Add(voiceOptionsPanel);settings.Children.Add(quiet); quiet.Click+=delegate { Draw(); };
         Studio();
         Add(settings,L("settings.save"),Save);
@@ -1311,7 +1308,12 @@ sealed partial class Yak : Window {
         try{return instance.WaitOne(wait);}
         catch(System.Threading.AbandonedMutexException){return true;}
     }
+    static bool startAgain; // The person chose another language, which is read when Yak starts.
     [STAThread] static void Main() {
+        Live();
+        if(startAgain)try{using(Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location){UseShellExecute=false})){}}catch(System.ComponentModel.Win32Exception){}
+    }
+    static void Live() {
         if(Newest.Started())return;
         // One Yak per signed-in user session, whichever folder or build starts it.
         System.Threading.Mutex instance;System.Threading.EventWaitHandle show;

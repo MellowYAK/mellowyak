@@ -15,7 +15,7 @@ static class WhatsNew {
             Directory.CreateDirectory(Path.GetDirectoryName(mark));File.WriteAllText(mark,version);
             var number=version.Substring(version.LastIndexOf('.')+1);var key="whatsnew."+number;var text=say(key);
             if(text.StartsWith("["))return; // No news was written for this version.
-            MessageBox.Show(owner,text,String.Format(say("whatsnew.title"),version),MessageBoxButton.OK,MessageBoxImage.Information);
+            AskBox.Show(owner,text,String.Format(say("whatsnew.title"),version),MessageBoxButton.OK,MessageBoxImage.Information);
         }catch(Exception){} // News never stops the program from starting.
     }
 }

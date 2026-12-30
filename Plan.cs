@@ -108,7 +108,7 @@ sealed partial class Yak {
         var step=plan.Steps[0];
         if(TargetApp()!=step.App){status.Text=String.Format(L("plan.target"),step.App);return;}
         var item=(ComboBoxItem)windows.SelectedItem;
-        if(autoApproveActions.IsChecked!=true && askActions.IsChecked==true && MessageBox.Show(this,String.Format(L("plan.confirm"),item.Content,step.Goal,step.Expected),Title,
+        if(autoApproveActions.IsChecked!=true && askActions.IsChecked==true && AskBox.Show(this,String.Format(L("plan.confirm"),item.Content,step.Goal,step.Expected),Title,
             MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         if(TargetApp()!=step.App || windows.SelectedItem!=item)return;
         if(step.Safe)readOnlyMode.IsChecked=true;
@@ -118,7 +118,7 @@ sealed partial class Yak {
     }
     void ResolveStep(bool complete){
         if(plan.Steps.Count==0 || !plan.Steps[0].Review)return;
-        if(MessageBox.Show(this,L(complete?"plan.verified":"plan.replace"),Title,MessageBoxButton.YesNo,
+        if(AskBox.Show(this,L(complete?"plan.verified":"plan.replace"),Title,MessageBoxButton.YesNo,
             MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         var old=plan.Steps[0];
         string app=TargetApp();
@@ -143,7 +143,7 @@ sealed partial class Yak {
             status.Text=listing.Length==0?L("plan.help"):listing.ToString();
         });
         Add(bar,L("plan.clear"),delegate {
-            if(MessageBox.Show(this,L("plan.erase"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes)
+            if(AskBox.Show(this,L("plan.erase"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes)
                 if(UpdatePlan(delegate(PlanData d){d.Completed=0;d.Steps.Clear();}))status.Text=L("plan.help");
         });
         Add(content,L("plan.evidence"),delegate {

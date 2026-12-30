@@ -57,7 +57,7 @@ sealed partial class Yak {
             try{
                 var got=await BackupAnswer("look",dialog.FileName);
                 if(Part(got,"event")!="looked"){tell(L("backup.not_one"));return;}
-                if(MessageBox.Show(OwnerNow(),String.Format(L("backup.sure"),Part(got,"day"),Part(got,"files")),L("backup.restore"),MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){told.Visibility=Visibility.Collapsed;return;}
+                if(AskBox.Show(OwnerNow(),String.Format(L("backup.sure"),Part(got,"day"),Part(got,"files")),L("backup.restore"),MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){told.Visibility=Visibility.Collapsed;return;}
                 if(child!=null || speech!=null || openingMic){tell(L("backup.busy"));return;}
                 using(BackupJob("restore",dialog.FileName," --wait "+Process.GetCurrentProcess().Id+" --open \""+typeof(Yak).Assembly.Location+"\"")){}
                 Close();
@@ -76,7 +76,7 @@ sealed partial class Yak {
             var fine=Part(got,"event")=="restored";var text=L(fine?"backup.restored":"backup.restore_failed");
             object lost;var gone=fine && got.TryGetValue("missing",out lost)?lost as System.Collections.IEnumerable:null;var names=gone==null?"":String.Join(", ",gone.Cast<object>());
             if(names!="")text+="\n\n"+String.Format(L("backup.models_missing"),names);
-            MessageBox.Show(this,text,L("app.name"),MessageBoxButton.OK,fine?MessageBoxImage.Information:MessageBoxImage.Warning);
+            AskBox.Show(this,text,L("app.name"),MessageBoxButton.OK,fine?MessageBoxImage.Information:MessageBoxImage.Warning);
         }catch(Exception){}
     }
 

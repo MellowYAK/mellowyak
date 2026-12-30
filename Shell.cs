@@ -46,7 +46,7 @@ sealed class Job {
 sealed partial class Calibration {
     // ---- small parts ----
     static Style Look(string key){return (Style)Application.Current.FindResource(key);}
-    static TextBlock T(string text,double size=16,string color="Text",bool strong=false,double below=0){var t=new TextBlock {Margin=new Thickness(0,0,0,below),Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal};t.SetResourceReference(TextBlock.ForegroundProperty,color);return t;}
+    static TextBlock T(string text,double size=16,string color="Text",bool strong=false,double below=0){var t=new TextBlock {Margin=new Thickness(0,0,0,below),Text=Tongues.Tidy(text),FontSize=size,TextWrapping=TextWrapping.Wrap,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal};t.SetResourceReference(TextBlock.ForegroundProperty,color);return t;}
     static Button B(string text,Action action,string look="Plain",string id=null,string name=null){
         var b=new Button {Content=T(text,15,look=="Primary"?"OnAccent":look=="Halt"?"OnStrip":"Text",true),Style=Look(look),Margin=new Thickness(0,0,10,0)};var words=(TextBlock)b.Content;words.ClearValue(TextBlock.ForegroundProperty);words.TextAlignment=TextAlignment.Center;
         AutomationProperties.SetName(b,name ?? text);if(id!=null)AutomationProperties.SetAutomationId(b,id);b.Click+=delegate {action();};return b;
@@ -97,7 +97,7 @@ sealed partial class Calibration {
             var cell=new FrameworkElementFactory(typeof(TextBlock));cell.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Cells["+i+"]"));cell.SetValue(TextBlock.TextWrappingProperty,TextWrapping.Wrap);cell.SetValue(FrameworkElement.MarginProperty,new Thickness(6,8,4,8));cell.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
             grid.Columns.Add(new GridViewColumn {Header=titles[i],CellTemplate=new DataTemplate {VisualTree=cell},Width=80});
         }
-        var view=new ListView {View=grid,Style=Look("Table"),ItemsSource=lines.ToList(),SelectionMode=SelectionMode.Single};double all=shares.Sum();
+        var view=new ListView {View=grid,Style=Look("Table"),ItemsSource=lines.Select(l=>{if(Tongues.FromRight)for(int n=0;n<l.Cells.Length;n++)l.Cells[n]=Tongues.Tidy(l.Cells[n]);return l;}).ToList(),SelectionMode=SelectionMode.Single};double all=shares.Sum();
         view.SizeChanged+=delegate {double room=Math.Max(200,view.ActualWidth-20);for(int i=0;i<shares.Length;i++)grid.Columns[i].Width=Math.Floor(room*shares[i]/all);};
         view.SelectionChanged+=delegate {if(view.SelectedItem!=null && chosen!=null)chosen((Line)view.SelectedItem);};
         view.KeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Enter && view.SelectedItem!=null && opened!=null){e.Handled=true;opened((Line)view.SelectedItem);}};
@@ -303,7 +303,7 @@ sealed partial class Calibration {
             if(bar!=null)fill.Width=bar.ActualWidth*Math.Max(0,Math.Min(1,counted?(double)one.Done/one.Total:minutes/one.Minutes));
         };if(bar!=null)bar.SizeChanged+=delegate {if(tickJob!=null && job==one)tickJob();};tickJob();Put(Frame(box,"Page","Line",18));
     }
-    bool Sure(string text,string head){return MessageBox.Show(window,text,head,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;}
+    bool Sure(string text,string head){return AskBox.Show(window,text,head,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;}
 
     // ---- reading what the scripts tell ----
     static string Short(string model){var s=(model ?? "").Split('/').Last();return s.EndsWith(".gguf",StringComparison.OrdinalIgnoreCase)?s.Substring(s.LastIndexOf(':')+1,s.Length-s.LastIndexOf(':')-6):s;}

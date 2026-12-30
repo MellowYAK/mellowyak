@@ -186,7 +186,7 @@ sealed class ColorsWindow : Window {
     }
     void Delete(){
         string name=Palette.Mine.chosen;if(Palette.Shipped.ContainsKey(name)){Tell(L("colors.shipped"));return;}
-        if(MessageBox.Show(this,String.Format(L("colors.delete_ask"),name),Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(AskBox.Show(this,String.Format(L("colors.delete_ask"),name),Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         Palette.Mine.own.Remove(name);Use(Palette.Shipped.Keys.First());DrawList();
     }
 }

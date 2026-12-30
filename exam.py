@@ -1,7 +1,7 @@
 # User-facing text must use translation keys only, including English. Edit language resources first.
 """Examines the model that is set in Yak. Yak gets ordinary requests through its own chat window, the practice programs note what really happened, and that decides.
 
-exam.py [--areas a,b] [--only task,task] [--language 0|1] [--requests file.json] [--limit seconds] [--no-score]
+exam.py [--areas a,b] [--only task,task] [--language 0..3] [--requests file.json] [--limit seconds] [--no-score]
 One JSON line for each task on stdout. "stop" on stdin ends the examination. The pointer is only moved by Yak itself."""
 import argparse,ctypes,datetime,glob,json,os,random,re,subprocess,sys,threading,time
 from pathlib import Path
@@ -16,7 +16,11 @@ stopping=threading.Event()
 def load_texts():
     for line in (HERE/"languages.txt").read_text(encoding="utf-8-sig").splitlines():
         part=line.split("|")
-        if len(part)==3 and not line.startswith("#"):TEXT[part[0]]=part[1:]
+        if len(part)==3 and not line.startswith("#"):TEXT[part[0]]=[part[1],part[2],part[1],part[1]]
+    for number,name in ((2,"he"),(3,"ar")):
+        for line in (HERE/f"languages.{name}.txt").read_text(encoding="utf-8-sig").splitlines():
+            part=line.split("|")
+            if len(part)==2 and part[0] in TEXT and not line.startswith("#"):TEXT[part[0]][number]=part[1]
 
 def spoken(key):return json.loads((HERE/"words.json").read_text(encoding="utf-8"))[key]
 
@@ -69,7 +73,8 @@ class Yak:
             if item.window_text() in TEXT[key] and item.rectangle().width()>0:return item
     def field(self):
         for item in self.window.descendants(control_type="Edit") if self.window is not None else []:
-            if item.rectangle().width()>0 and item.is_enabled() and item.element_info.element.CurrentHelpText in TEXT["compose.hint"]:return item
+            # A folded conversation keeps its field, but nobody can see it and nothing written there is sent.
+            if item.rectangle().width()>0 and item.is_enabled() and not item.element_info.element.CurrentIsOffscreen and item.element_info.element.CurrentHelpText in TEXT["compose.hint"]:return item
     def sender(self):
         """The button that sends, by its short or its long name."""
         return self.button("ui.send") or self.button("compose.send")
@@ -513,6 +518,7 @@ def wasted(events):
             looked=look and not e.get("failed");open_tokens=0
     return out
 
+UNREACHED="yak was not reached" # A task that never got to Yak says nothing. Two in a row end the test, so that it does not only seem to run.
 def run(yak,task,limit,texts,earlier):
     P.ready()
     try:
@@ -520,7 +526,7 @@ def run(yak,task,limit,texts,earlier):
         if task.prepare:task.prepare()
     except Busy as exc:return dict(task=task.name,area=task.area,passed=False,cause="environment",seen=str(exc),seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
     if not yak.open() or not wait(lambda:yak.idle() and yak.empty(),20):
-        return dict(task=task.name,area=task.area,passed=False,cause="environment",seen="chat not free",seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
+        return dict(task=task.name,area=task.area,passed=False,cause="environment",seen=UNREACHED,seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
     if local_model():limit*=2 # A free model on this computer may be slower. Its time is shown, and only a hopeless one fails for it.
     began=time.time();good=True;why=fact="";seen=[];steps=0;seconds=0;answer="";theirs=of_kind(task.name)
     for number,(key,check) in enumerate(zip(task.requests(),task.checks)):
@@ -530,6 +536,7 @@ def run(yak,task,limit,texts,earlier):
         try:result=yak.send(texts.get(key) or L(key),number==0,limit,theirs)
         finally:mark.unlink(missing_ok=True)
         time.sleep(.3)
+        if result["status"]=="not_sent":return dict(task=task.name,area=task.area,passed=False,cause="environment",seen=UNREACHED,seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
         if result["status"]=="person":
             return dict(task=task.name,area=task.area,passed=False,cause="environment",seen="a window of the person came to the front",seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
         steps+=result["tools"];seconds+=result["seconds"];answer=result["answer"]
@@ -701,7 +708,7 @@ def main():
     global LANGUAGE
     ap=argparse.ArgumentParser()
     for name in ("areas","only","requests"):ap.add_argument("--"+name,default="")
-    ap.add_argument("--language",type=int,choices=(0,1),default=0);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--no-score",action="store_true");ap.add_argument("--list",action="store_true");ap.add_argument("--once",action="store_true")
+    ap.add_argument("--language",type=int,choices=(0,1,2,3),default=0);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--no-score",action="store_true");ap.add_argument("--list",action="store_true");ap.add_argument("--once",action="store_true")
     ap.add_argument("--presses",choices=("test","find"));ap.add_argument("--set",default="")
     ap.add_argument("--real",action="store_true");ap.add_argument("--per-app",type=int,default=25,dest="per_app")
     a=ap.parse_args();LANGUAGE=a.language;load_texts()
@@ -727,7 +734,7 @@ def main():
         for t in todo:
             if t.name in POINTER:say(event="skipped",task=t.name,practice="mouse")
         todo=[t for t in todo if t.name not in POINTER]
-    say(event="start",model=model,mode=mode,tasks=len(todo),suite=SUITE);yak=Yak();done=[]
+    say(event="start",model=model,mode=mode,tasks=len(todo),suite=SUITE);yak=Yak();done=[];lost=0
     for task in todo:
         if stopping.is_set():break
         # The practice comes first and prepares for the real program. What fails there needs no real program to prove it.
@@ -755,6 +762,10 @@ def main():
         elif not row["passed"]:row["verdict"]=judge(row,None,None,{}) if row["cause"].split(" ")[0]!="model" else judge(row,None,None,others(task.name,model))
         # Passed in practice and failed for real: the practice does not ask for enough. That is our fault, not the model's.
         if practised and practised["passed"] and row.get("verdict") in ("model","suspected"):row["verdict"]="practice"
+        lost=lost+1 if row.get("seen")==UNREACHED else 0
+        if lost:
+            if lost>1:break
+            continue
         done.append(row);row.update(time=time.strftime("%Y-%m-%d %H:%M"),model=model,mode=mode,suite=SUITE)
         try:
             with open(HOME/"exam-tasks.jsonl","a",encoding="utf-8") as stream:stream.write(json.dumps({k:v for k,v in row.items() if k!="answer"},ensure_ascii=False)+"\n")
@@ -771,7 +782,7 @@ def main():
         settings="full" if len(counted)==len(TASKS) else "part")
     if counted and not a.no_score:
         with open(HOME/"model-scores.jsonl","a",encoding="utf-8") as stream:stream.write(json.dumps(total,ensure_ascii=False)+"\n")
-    say(event="end",stopped=stopping.is_set(),**total)
+    say(event="end",stopped=stopping.is_set(),unreached=lost>1,**total)
 
 LANGUAGE=0
 if __name__=="__main__":

@@ -266,7 +266,7 @@ sealed partial class Yak {
     }
     async void SetupManaged(Window win,TextBlock report,Action done,Action finished) {
         if(installCancel!=null){finished();return;}
-        if(MessageBox.Show(win,L("local.consent"),L("local.managed"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){finished();return;}
+        if(AskBox.Show(win,L("local.consent"),L("local.managed"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes){finished();return;}
         installCancel=new CancellationTokenSource();
         try{
             await InstallManaged(report,installCancel.Token);

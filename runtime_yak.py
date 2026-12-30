@@ -200,14 +200,14 @@ def languages_of(text):
 _answer_language=""
 
 def main_language(text):
-    """The language that most words of a request are in: he, ru or en, and empty for another one. Addresses do not count, and a few foreign names do not change it."""
+    """The language that most words of a request are in: he, ru, ar or en, and empty for another one. Addresses do not count, and a few foreign names do not change it."""
     import re,unicodedata
-    text=re.sub(r"\S+[./\\@]\S+"," ",str(text or ""));count=dict(HEBREW=0,CYRILLIC=0,LATIN=0)
+    text=re.sub(r"\S+[./\\@]\S+"," ",str(text or ""));count=dict(HEBREW=0,CYRILLIC=0,ARABIC=0,LATIN=0)
     for word in re.findall(r"[^\W\d_]+",text):
         kind=unicodedata.name(word[0],"").split(" ")[0]
         if kind in count:count[kind]+=1
-    own="HEBREW" if count["HEBREW"]>=count["CYRILLIC"] else "CYRILLIC"
-    if count[own] and not (count["LATIN"]>count[own] and count["LATIN"]>=4):return "he" if own=="HEBREW" else "ru"
+    own=max(("HEBREW","CYRILLIC","ARABIC"),key=lambda k:count[k])
+    if count[own] and not (count["LATIN"]>count[own] and count["LATIN"]>=4):return dict(HEBREW="he",CYRILLIC="ru",ARABIC="ar")[own]
     if not count["LATIN"]:return ""
     found=languages_of(text)
     return "en" if not found or "en" in found[:2] else ""
@@ -290,7 +290,7 @@ def answer_language(goal,before="",chosen=""):
     plan_state.clear()
     if chosen in ("he","ru","en"):_answer_language=chosen;return
     _answer_language=main_language(goal)
-    if not _answer_language and any(c.isalpha() for c in str(goal or "")) is False and before in ("he","ru","en"):_answer_language=before
+    if not _answer_language and any(c.isalpha() for c in str(goal or "")) is False and before in ("he","ru","ar","en"):_answer_language=before
 
 def tr(key,*args):
     value=strings.get(_answer_language+"."+key) if _answer_language else None
@@ -24488,14 +24488,21 @@ def desktop_external_call(name,args,conversation=None):
         kernel.ReleaseMutex(mutex)
         kernel.CloseHandle(mutex)
 
+def read_texts(locale):
+    """All texts in one language of the interface: en, ru, he or ar."""
+    texts={}
+    for line in Path(__file__).with_name("languages.txt").read_text(encoding="utf-8-sig").splitlines():
+        if line and not line.startswith("#"):
+            key,en,ru=line.split("|");texts[key]=ru if locale=="ru" else en
+    if locale in ("he","ar"):
+        for line in Path(__file__).with_name(f"languages.{locale}.txt").read_text(encoding="utf-8-sig").splitlines():
+            key,_,text=line.partition("|")
+            if key in texts and text:texts[key]=text
+    return texts
 def load_external_labels():
     global strings
     locale=os.environ.get("HEY_YAK_LOCALE","en")
-    strings={}
-    for line in Path(__file__).with_name("languages.txt").read_text(encoding="utf-8-sig").splitlines():
-        if line and not line.startswith("#"):
-            key,en,ru=line.split("|")
-            strings[key]=ru if locale=="ru" else en
+    strings=read_texts(locale)
 
 
 # Local task records are namespaced by the authenticated API principal.

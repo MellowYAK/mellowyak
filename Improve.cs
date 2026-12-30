@@ -12,7 +12,7 @@ sealed partial class Calibration {
     List<Data> climb;Data climbPlan;readonly HashSet<string> climbOpen=new HashSet<string>();
     static string ClimbKey(Data r){return Value(r,"turn")+"|"+Value(r,"setting");}
     void StartImprove(string id){
-        if(job!=null)return;if(SystemParameters.PowerLineStatus==PowerLineStatus.Offline && MessageBox.Show(window,L("budget.battery"),L("improve.go"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        if(job!=null)return;if(SystemParameters.PowerLineStatus==PowerLineStatus.Offline && AskBox.Show(window,L("budget.battery"),L("improve.go"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         StartSpeed(" --improve "+id+" --no-checks"+(SystemParameters.PowerLineStatus==PowerLineStatus.Offline?" --battery":""),0,true);
     }
     bool ClimbEvent(Data r){

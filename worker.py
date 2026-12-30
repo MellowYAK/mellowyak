@@ -4293,7 +4293,7 @@ def other_language(goal,text):
     said=re.sub(r"[\"\u201c\u201e\u00ab][^\"\u201d\u201c\u00bb]{1,200}[\"\u201d\u201c\u00bb]"," ",text);count=lambda t:{k:sum(writing_of(c)==k for c in t) for k in {writing_of(c) for c in t}-{""}}
     asked,given=count(goal),count(said)
     if sum(given.values())<12 or not asked:return False
-    main=dict(he="HEBREW",ru="CYRILLIC").get(rt.main_language(goal)) or max(asked,key=asked.get)
+    main=dict(he="HEBREW",ru="CYRILLIC",ar="ARABIC").get(rt.main_language(goal)) or max(asked,key=asked.get)
     if main!="LATIN":return not given.get(main)
     # A request in English with a few Hebrew words is answered in English, unless it asks for a translation or a language.
     # Different words are counted, not letters: a Hebrew sentence that repeats an English name from the screen is still a Hebrew one.
@@ -8337,13 +8337,9 @@ def cli():
     if not isinstance(request,dict) or request.get("mode") not in {"interpret","route","chat","tools","call","task"}:
         raise ValueError("CLI mode")
     locale=request.get("locale","en")
-    if locale not in ("en","ru"):
+    if locale not in ("en","ru","he","ar"):
         raise ValueError("CLI locale")
-    labels={}
-    for line in Path(__file__).with_name("languages.txt").read_text(encoding="utf-8-sig").splitlines():
-        if line and not line.startswith("#"):
-            key,en,ru=line.split("|")
-            labels[key]=ru if locale=="ru" else en
+    labels=rt.read_texts(locale)
     rt.strings=labels
     # Only public request fields; internal flags, cached capabilities and identity
     # are created by the worker, never accepted from CLI input.

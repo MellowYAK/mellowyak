@@ -151,7 +151,7 @@ class Studio:
     def __init__(self,model,budget,minutes,limit,texts):
         self.model=model;self.budget=budget;self.until=time.time()+minutes*60;self.limit=limit;self.texts=texts;self.spent=0.0;self.yak=exam.Yak();self.number=0
     def over(self):
-        return "stopped" if stopping.is_set() else "budget" if self.spent>=self.budget else "time" if time.time()>=self.until else ""
+        return "unreached" if getattr(self,"lost",0)>1 else "stopped" if stopping.is_set() else "budget" if self.spent>=self.budget else "time" if time.time()>=self.until else ""
     def round(self,tasks,values,best=None):
         """One pass over the tasks. It ends early when it can no longer win against the best."""
         out=Round();self.number+=1;path=HOME/"exam-trial.json"
@@ -164,7 +164,7 @@ class Studio:
                     # Somebody moved the mouse, or a window was in the way: this says nothing about the settings, so once more.
                     try:row=exam.run(self.yak,exam_task(name),self.limit,self.texts,{})
                     except Exception as exc:row=dict(task=name,area=exam_task(name).area,passed=False,cause="environment",seen=type(exc).__name__,seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=False)
-                    self.spent+=row["cost"]
+                    self.spent+=row["cost"];self.lost=getattr(self,"lost",0)+1 if row.get("seen")==exam.UNREACHED else 0
                     if not row["cause"].startswith(("disturbed","environment")) or self.over():break
                 if row["cause"].startswith(("disturbed","environment")):say(event="tuned_task",task=name,passed=False,cause=row["cause"].split(" ")[0],seconds=0,steps=0);out.rows.append(row);continue
                 out.rows.append(row);say(event="tuned_task",task=name,passed=row["passed"],cause=row["cause"].split(" ")[0],fact=row.get("fact",""),seconds=row["seconds"],steps=row["steps"])
@@ -314,7 +314,7 @@ def main():
     for name in ("all","examine","map","tune","quick","profiles","waste"):ap.add_argument("--"+name,action="store_true")
     ap.add_argument("--set",nargs=2);ap.add_argument("--unset",nargs=2);ap.add_argument("--copy",nargs=2)
     for name in ("enable","disable","remove","compare","tasks","model","requests"):ap.add_argument("--"+name,default="")
-    ap.add_argument("--budget",type=float,default=1);ap.add_argument("--minutes",type=float,default=120);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--language",type=int,choices=(0,1),default=0)
+    ap.add_argument("--budget",type=float,default=1);ap.add_argument("--minutes",type=float,default=120);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--language",type=int,choices=(0,1,2,3),default=0)
     a=ap.parse_args();rows=profiles()
     if a.set:
         model,text=a.set;rows[model]=dict(rows.get(model) or {},**parsed(text),enabled=True,source="manual",time=time.strftime("%Y-%m-%d %H:%M"));store(rows)

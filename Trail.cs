@@ -29,9 +29,9 @@ sealed partial class Yak {
     }
     // The same rule as main_language in the worker: most words decide, and a few foreign names or an address do not.
     static void Tongue(string text){
-        int hebrew=0,russian=0,latin=0;
-        foreach(Match word in Regex.Matches(Regex.Replace(text,@"\S+[./\\@]\S+"," "),@"[^\W\d_]+")){char c=word.Value[0];if(c>=0x05D0 && c<=0x05EA)hebrew++;else if(c>=0x0400 && c<=0x04FF)russian++;else if(c<0x0250)latin++;}
-        if(hebrew+russian+latin==0)return;
-        int own=Math.Max(hebrew,russian);tongue=own>0 && !(latin>own && latin>=4)?(hebrew>=russian?"he":"ru"):"en";
+        int hebrew=0,russian=0,arabic=0,latin=0;
+        foreach(Match word in Regex.Matches(Regex.Replace(text,@"\S+[./\\@]\S+"," "),@"[^\W\d_]+")){char c=word.Value[0];if(c>=0x05D0 && c<=0x05EA)hebrew++;else if(c>=0x0400 && c<=0x04FF)russian++;else if(c>=0x0600 && c<=0x06FF)arabic++;else if(c<0x0250)latin++;}
+        if(hebrew+russian+arabic+latin==0)return;
+        int own=Math.Max(arabic,Math.Max(hebrew,russian));tongue=own>0 && !(latin>own && latin>=4)?(hebrew==own?"he":russian==own?"ru":"ar"):"en";
     }
 }

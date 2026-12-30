@@ -612,7 +612,7 @@ sealed partial class Calibration {
                     if(mode=="yak_decides"){state.Remove(key);return true;}
                     var values=input.Text.Split(';').Select(v=>v.Trim()).Where(v=>v!="").Distinct().ToArray();
                     if(mode!="never_change" && (values.Length==0 || mode=="keep_value" && values.Length!=1 || values.Any(v=>!vals.Contains(v)))){
-                        MessageBox.Show(window,L("adv.invalid"),label);return false;
+                        AskBox.Show(window,L("adv.invalid"),label);return false;
                     }
                     state[key]=new Data{{"mode",mode},{"values",values}};
                     return true;
@@ -769,7 +769,7 @@ sealed partial class Calibration {
         how+=" --objective "+objective;
         if(pauseWork??OpenBudget)how+=" --pause-work";
         if(SystemParameters.PowerLineStatus==PowerLineStatus.Offline){
-            if(MessageBox.Show(window,L("budget.battery"),L("run.speed"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            if(AskBox.Show(window,L("budget.battery"),L("run.speed"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
             how+=" --battery";
         }
         if(!recheck)how+=" --no-checks";
@@ -1328,7 +1328,7 @@ sealed partial class Calibration {
                 using(var rng=System.Security.Cryptography.RandomNumberGenerator.Create())rng.GetBytes(bytes);
                 var token=Convert.ToBase64String(bytes);
                 Environment.SetEnvironmentVariable("YAK_LOCALMAXXER_KEY",token);
-                MessageBox.Show(window,L("eng.local_instructions")+Environment.NewLine+token,name);
+                AskBox.Show(window,L("eng.local_instructions")+Environment.NewLine+token,name);
                 armsFor=buildsFor="";ReadBuilds();
             },"Plain");
             else if(Yes(row,"managed"))drop=B(L("btn.drop_engine"),delegate {
@@ -1336,7 +1336,7 @@ sealed partial class Calibration {
             },"Plain",null,L("btn.drop_engine")+" "+name);
             string kindHere=Value(row,"engine");Button where=null;
             if(Yes(row,"installed") && (kindHere=="strata" || kindHere=="kobold" || kindHere=="llama"))where=B(L("eng.place"),delegate {PlaceEngine(kindHere,name);},"Plain",null,L("eng.place")+" "+name);
-            list.Add(WithSign(kindHere,Entry(name,BuildInfo(row),Yes(row,"recommended")?L("advice.recommended"):"",get,drop,where,B(L("eng.read"),delegate {MessageBox.Show(window,L("readme."+Value(row,"engine")),name);},"Plain",null,L("eng.read")+" "+name))));
+            list.Add(WithSign(kindHere,Entry(name,BuildInfo(row),Yes(row,"recommended")?L("advice.recommended"):"",get,drop,where,B(L("eng.read"),delegate {AskBox.Show(window,L("readme."+Value(row,"engine")),name);},"Plain",null,L("eng.read")+" "+name))));
         }
         if(list.Count>0)Put(Group(list));
     }
@@ -1346,7 +1346,7 @@ sealed partial class Calibration {
             var parts=new List<string[]>{new[]{"program",L("eng.place_program"),Value(now,"folder")}};
             if(kind=="strata")parts.Add(new[]{"files",L("eng.place_files"),Value(now,"files")});
             foreach(var part in parts){
-                if(MessageBox.Show(window,String.Format(L("eng.place_ask"),part[1],part[2]==""?L("eng.place_none"):part[2]),name,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)continue;
+                if(AskBox.Show(window,String.Format(L("eng.place_ask"),part[1],part[2]==""?L("eng.place_none"):part[2]),name,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)continue;
                 using(var ask=new System.Windows.Forms.FolderBrowserDialog()){ask.Description=part[1];ask.ShowNewFolderButton=false;ask.SelectedPath=part[2];if(ask.ShowDialog()!=System.Windows.Forms.DialogResult.OK)continue;
                     bool ok=false;string what=part[0],picked=ask.SelectedPath.TrimEnd('\\');
                     Ask("models.py","--engine-place "+kind+" --place-what "+what+" --place-folder \""+picked+"\"",true,delegate(Data d){if(Value(d,"event")=="engine_place")ok=Yes(d,"ok");},delegate {note=L(ok?"eng.place_done":"eng.place_bad");armsFor=buildsFor="";ReadBuilds();Draw();});}
@@ -1453,12 +1453,12 @@ sealed partial class Calibration {
     void Places(){Run(new Job {Kind="places",Title=L("run.hardware")},"models.py","--places \""+model+"\"",delegate(Data r){if(Value(r,"event")=="places_end")divided=r;},delegate {shownCheck="places";Go("diagnostics.results");if(Value(divided,"ended")=="engine")note=Why("engine");});}
     void DiagnosticResults(){
         Top(L("page.diag_results"),With());if(!loaded){Put(T(L("wizard.looking")));return;}
-        string untested=L(rereading?"say.reading_result":"say.not_tested");var p=Part(Own,"proof");if(p!=null){bool fine=Rows(p,"rows").All(r=>Value(r,"state")!="no");Put(Notice(fine?"good":"bad",L(fine?"say.match":"say.no_match"),ProofText(p)));}
+        Func<string,string> untested=k=>L(rereading && shownCheck==k?"say.reading_result":"say.not_tested");var p=Part(Own,"proof");if(p!=null){bool fine=Rows(p,"rows").All(r=>Value(r,"state")!="no");Put(Notice(fine?"good":"bad",L(fine?"say.match":"say.no_match"),ProofText(p)));}
         var lines=new List<Line>();Action<string,string,string,string> row=delegate(string key,string head,string result,string more){lines.Add(new Line {Cells=new[]{head,result,more},Tag=key});};
-        row("prove",L("diag.prove"),p==null?untested:L(Rows(p,"rows").All(r=>Value(r,"state")!="no")?"say.match":"say.no_match"),Value(p,"time"));
-        var s=Part(Own,"strain");row("strain",L("diag.strain"),s==null?untested:String.Format(L("say.tokens"),Count(Number(s,"good"))),s==null?"":L("strain.ended_"+Value(s,"ended"))+" "+Value(s,"time"));
-        var e=Part(Own,"sight");row("see",L("diag.see"),e==null?Yes(Own,"sees")?untested:L("say.blind"):Value(e,"score")+" / 100",e==null?"":L("see."+Letters(e))+" "+Value(e,"time"));
-        if(Value(divided,"model")!=model)row("places",L("diag.places"),untested,"");
+        row("prove",L("diag.prove"),p==null?untested("prove"):L(Rows(p,"rows").All(r=>Value(r,"state")!="no")?"say.match":"say.no_match"),Value(p,"time"));
+        var s=Part(Own,"strain");row("strain",L("diag.strain"),s==null?untested("strain"):String.Format(L("say.tokens"),Count(Number(s,"good"))),s==null?"":L("strain.ended_"+Value(s,"ended"))+" "+Value(s,"time"));
+        var e=Part(Own,"sight");row("see",L("diag.see"),e==null?Yes(Own,"sees")?untested("see"):L("say.blind"):Value(e,"score")+" / 100",e==null?"":L("see."+Letters(e))+" "+Value(e,"time"));
+        if(Value(divided,"model")!=model)row("places",L("diag.places"),untested("places"),"");
         else foreach(var r in Rows(divided,"rows").OrderBy(r=>Yes(r,"ok")?Number(r,"step"):9999))row("places",Where(Part(r,"layout"),r),Yes(r,"ok")?Rates(r):Why(Value(r,"why")),Yes(r,"ok")?L("say.passed"):"");
         foreach(var far in Rows(Own,"shared")){var pcs=Part(far,"computer");row("others",L("diag.others")+": "+Machine(pcs),Rates(Part(far,"result")),Against(Number(Part(far,"result"),"step"),Machine(pcs)));}
         var view=Sheet(new[]{L("col.check"),L("col.result"),L("col.details")},new[]{2.2,1.3,2.7},lines,delegate(Line l){shownCheck=(string)l.Tag;},delegate(Line l){shownCheck=(string)l.Tag;Go("diagnostics.details");});view.SelectedIndex=Math.Max(0,lines.FindIndex(l=>(string)l.Tag==shownCheck));Put(Boxed(view));
@@ -1500,9 +1500,9 @@ sealed partial class Calibration {
     }
     void StartTest(){
         if(check=="custom" && areas.Count==0){Say(L("exam.choose"));return;}
-        bool cut=false,any=false;Action<Data> seen=delegate(Data r){ReadMap(r);if(Value(r,"event")=="result")any=true;if(Value(r,"event")=="end")cut=Yes(r,"stopped");};
+        bool cut=false,any=false,lost=false;Action<Data> seen=delegate(Data r){ReadMap(r);if(Value(r,"event")=="result")any=true;if(Value(r,"event")=="end"){cut=Yes(r,"stopped");lost=Yes(r,"unreached");}};
         // The first test of a model has its results before the list of results was read again.
-        Action ended=delegate {mapComing=any;Turn(any || Tested?"skills.results":"skills");if(cut)note=L("say.partly");Ask("studio.py","--map",false,ReadMap,delegate {mapComing=false;});Refresh();};var one=new Job {Kind="skills",Page="skills.run",Title=L("run.skills")};
+        Action ended=delegate {mapComing=any;Turn(any || Tested && !lost?"skills.results":"skills");if(lost)note=L("ended.unreached");else if(cut)note=L("say.partly");Ask("studio.py","--map",false,ReadMap,delegate {mapComing=false;});Refresh();};var one=new Job {Kind="skills",Page="skills.run",Title=L("run.skills")};
         if(check=="custom")Run(one,"exam.py","--areas \""+String.Join(",",areaNames.Where(areas.Contains))+"\"",seen,ended);else Run(one,"studio.py","--examine"+(check=="short"?" --quick":""),seen,ended);
     }
     // How often the model is right about a real Windows program, which the practice screens cannot say. Windows gives the truth itself.

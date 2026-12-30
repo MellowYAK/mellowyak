@@ -313,8 +313,8 @@ sealed partial class Yak {
                 if(python.Length==0){var picker=new Microsoft.Win32.OpenFileDialog {Title=L("speech.install.full_python"),Filter=L("file.python")+"|python.exe"};if(picker.ShowDialog(win)!=true){report.Text=L("speech.setup_failed");return;}python=FullPython(picker.FileName);}
                 if(python.Length==0){report.Text=L("speech.setup_failed");return;}
                 var root=Path.Combine(home,"speech-installer");Directory.CreateDirectory(root);
-                foreach(var name in new[]{"setup_speech.py","speech_source_manifest.json","languages.txt"})using(var source=typeof(Yak).Assembly.GetManifestResourceStream(name))using(var output=File.Create(Path.Combine(root,name))){if(source==null)throw new IOException();source.CopyTo(output);}
-                var arguments="\""+Path.Combine(root,"setup_speech.py")+"\" --root \""+location.Text.Trim().TrimEnd('\\')+"\" --language "+(language==1?"ru":"en")+" --compute "+(compute.SelectedIndex==1?"cuda":"cpu");
+                foreach(var name in new[]{"setup_speech.py","speech_source_manifest.json","languages.txt","languages.he.txt","languages.ar.txt"})using(var source=typeof(Yak).Assembly.GetManifestResourceStream(name))using(var output=File.Create(Path.Combine(root,name))){if(source==null)throw new IOException();source.CopyTo(output);}
+                var arguments="\""+Path.Combine(root,"setup_speech.py")+"\" --root \""+location.Text.Trim().TrimEnd('\\')+"\" --language "+Tongues.Code+" --compute "+(compute.SelectedIndex==1?"cuda":"cpu");
                 if(speechPart.IsChecked==true)arguments+=" --speech";
                 if(dubbingPart.IsChecked==true)arguments+=" --dubbing";
                 if(voicesPart.IsChecked==true)arguments+=" --public-voices";
