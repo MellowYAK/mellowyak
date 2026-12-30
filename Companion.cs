@@ -891,8 +891,9 @@ sealed partial class Yak : Window {
         }catch(Exception ex){HostLog(ex.GetType().Name);return false;}
     }
     // The model on this computer comes into memory while the person still thinks about the first request. A request that comes earlier waits for the same start.
-    void ReadyModel(){
-        if(readyModel.IsChecked!=true || WithoutModel || OutsideBrain || provider.SelectedIndex!=0 || llama.IsChecked==true || String.IsNullOrWhiteSpace(model.Text))return;
+    void ReadyModel(){ReadyModel(false);}
+    void ReadyModel(bool chosenNow){
+        if(readyModel.IsChecked!=true && !chosenNow || WithoutModel || OutsideBrain || provider.SelectedIndex!=0 || llama.IsChecked==true || String.IsNullOrWhiteSpace(model.Text))return;
         try{
             var python=PythonPath();
             if(!Path.IsPathRooted(python) || !File.Exists(python))return;

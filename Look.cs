@@ -648,7 +648,7 @@ sealed partial class Yak {
     async void ListInstalled(){
         if(installedBusy){installedAgain=true;return;}installedBusy=true;installedAgain=false;var wait=Words(L("task.wait"),15,InkSoft);
         // A list that is there already stays until the new one is ready.
-        if(installedList.Children.Count<2){installedList.Children.Clear();installedList.Children.Add(Words(L("local.on_computer"),16,InkMain,true));installedList.Children.Add(wait);}
+        if(installedList.Children.Count<2){installedList.Children.Clear();installedList.Children.Add(Words(L("local.on_computer"),16,InkMain,true));wait.Text=L("local.looking");installedList.Children.Add(wait);installedList.Children.Add(Busy());}
         try{
             var found=await ModelTool("--list","models");var rows=((System.Collections.IEnumerable)found["models"]).OfType<Dictionary<string,object>>().ToList();
             installedList.Children.Clear();installedList.Children.Add(Words(L("local.on_computer"),16,InkMain,true));if(rows.Count==0)installedList.Children.Add(Words(L("local.no_models"),15,InkSoft));
@@ -661,7 +661,10 @@ sealed partial class Yak {
                 bool here=provider.SelectedIndex==0 && llama.IsChecked!=true && model.Text.Trim()==name;if(here)says.Add(L("local.in_use"));
                 var row=new DockPanel {Margin=new Thickness(0,6,0,0)};
                 var side=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(side,Dock.Right);
-                if(!here){var use=Press(side,"local.use",Role.Second,delegate {if(child!=null)return;configsShown="";savedLocal=name;llama.IsChecked=false;managedSelected=false;provider.SelectedIndex=0;model.Text=name;HostLog("installed_chosen");ListInstalled();});use.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(use,L("local.use")+" "+name);row.Children.Add(side);}
+                Dictionary<string,object> chosenLayout=r.TryGetValue("best_layout",out v)?v as Dictionary<string,object>:null;var chosenPc=found.ContainsKey("pc")?found["pc"] as Dictionary<string,object>:null;
+                if(!here){Button use=null;use=Press(side,"local.use",Role.Second,delegate {if(child!=null || switching!=null)return;use.IsEnabled=false;configsShown="";savedLocal=name;llama.IsChecked=false;managedSelected=false;provider.SelectedIndex=0;model.Text=name;HostLog("installed_chosen");
+                    // The choice takes effect at once: it is saved, the old engine leaves the cards and the new one is loaded, and the person sees it happen.
+                    Save();RetireWarmCore();ReadyModel(true);ShowSwitch(name,chosenLayout,chosenPc);});use.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(use,L("local.use")+" "+name);row.Children.Add(side);}
                 var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};var title=Words(name,15,InkMain,here);title.FlowDirection=FlowDirection.LeftToRight;words.Children.Add(title);if(says.Count>0)words.Children.Add(Words(String.Join(" · ",says),14,here?Teal:InkSoft));
                 Dictionary<string,object> layout=null;if(r.TryGetValue("best_layout",out v))layout=v as Dictionary<string,object>;
                 if(layout!=null){var pcRow=found.ContainsKey("pc")?found["pc"] as Dictionary<string,object>:null;words.Children.Add(SetupLine(layout,r.TryGetValue("best_result",out v)?v as Dictionary<string,object>:null,pcRow));}
@@ -694,6 +697,35 @@ sealed partial class Yak {
         var box=new StackPanel();box.Children.Add(strip);
         string extras=Configs.Extras(L,layout,cardName);if(!String.IsNullOrEmpty(extras))box.Children.Add(Words(String.Format(L("local.starts_with"),extras),13,InkSoft));
         return box;
+    }
+    // A calm moving bar while something is prepared, so a person sees that Yak works and waits.
+    static FrameworkElement Busy(){var bar=new ProgressBar {IsIndeterminate=true,Height=6,Margin=new Thickness(0,8,0,4),Foreground=new SolidColorBrush(Color.FromRgb(0xFF,0x00,0x80)),BorderThickness=new Thickness(0)};System.Windows.Automation.AutomationProperties.SetName(bar,L("task.wait"));return bar;}
+    // ---- changing the model: the old engine leaves the cards, the new one comes, shown step by step ----
+    Border switching;DispatcherTimer switchTimer;
+    void ShowSwitch(string name,Dictionary<string,object> layout,Dictionary<string,object> pc){
+        var box=new StackPanel();box.Children.Add(Words(String.Format(L("local.switching"),name),16,InkMain,true));
+        if(layout!=null)box.Children.Add(SetupLine(layout,null,pc));
+        var step=Words(L("local.switch_leaving"),14,InkSoft);box.Children.Add(step);box.Children.Add(Busy());
+        switching=new Border {Child=box,Background=Ink("Chosen"),BorderBrush=Ink("Accent"),BorderThickness=new Thickness(2),CornerRadius=new CornerRadius(12),Padding=new Thickness(14,10,14,10),Margin=new Thickness(0,6,0,6)};
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(step,System.Windows.Automation.AutomationLiveSetting.Polite);
+        installedList.Children.Insert(Math.Min(1,installedList.Children.Count),switching);switching.BringIntoView();
+        var home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");var began=DateTime.UtcNow;
+        if(switchTimer!=null)switchTimer.Stop();switchTimer=new DispatcherTimer {Interval=TimeSpan.FromSeconds(1)};
+        switchTimer.Tick+=delegate {
+            int seconds=(int)(DateTime.UtcNow-began).TotalSeconds;bool done=false,failed=false;string line="";
+            try{
+                var now=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(home,"engine-now.json")));object v;
+                if(now!=null && now.TryGetValue("model",out v) && Convert.ToString(v)==name && now.TryGetValue("port",out v) && v!=null)done=true;
+                if(now!=null && now.TryGetValue("failed",out v) && v is System.Collections.IEnumerable && ((System.Collections.IEnumerable)v).Cast<object>().Select(Convert.ToString).FirstOrDefault()==name)failed=true;
+            }catch(Exception){}
+            try{using(var stream=new FileStream(Path.Combine(home,"Logs","Private","LocalAI","engine.log"),FileMode.Open,FileAccess.Read,FileShare.ReadWrite)){var back=Math.Min(stream.Length,4096);stream.Seek(-back,SeekOrigin.End);var tail=new StreamReader(stream).ReadToEnd().Split('\n').Select(x=>x.Trim()).Where(x=>x.Length>0 && x.Length<160).LastOrDefault();line=tail ?? "";}}catch(Exception){}
+            if(done || failed || seconds>600){
+                switchTimer.Stop();step.Text=done?L("local.switch_ready"):L("local.switch_failed");
+                var finished=switching;switching=null;var later=new DispatcherTimer {Interval=TimeSpan.FromSeconds(done?2:6)};later.Tick+=delegate {later.Stop();installedList.Children.Remove(finished);ListInstalled();};later.Start();return;
+            }
+            step.Text=String.Format(L(seconds<4?"local.switch_leaving":"local.switch_loading"),seconds)+(line!="" && seconds>=4?"\n"+line:"");
+        };
+        switchTimer.Start();
     }
     async void FillConfigs(){
         string name=configsShown.Length>0?configsShown:model.Text.Trim();if(configsBusy)return;
