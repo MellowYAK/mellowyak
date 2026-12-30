@@ -668,10 +668,15 @@ sealed partial class Calibration {
         var art=new DeviceArt(Rows(advice,"cards").Where(c=>inUse.Count==0 || inUse.Contains(Value(c,"id"))).Select(c=>{var h=gpus.FirstOrDefault(x=>Value(x,"name")==Value(c,"name"));
             return new DeviceArt.Device {Id=Value(c,"id"),Name=Value(c,"name"),Vendor=Value(c,"vendor"),Mb=Number(c,"total"),Integrated=Yes(c,"integrated"),Display=h==null || Drives(h)};}),L);
         var artFit=new Viewbox {Stretch=System.Windows.Media.Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,10,0,6),Child=art};
-        foreach(var t in new FrameworkElement[]{title,device,artFit,counts,progress,phase,eta})box.Children.Add(t);
+        // The engine of the try sits beside its name, as everywhere in Studio.
+        var head=new DockPanel();var signHolder=new ContentControl {VerticalAlignment=VerticalAlignment.Center,Focusable=false};DockPanel.SetDock(signHolder,Dock.Left);head.Children.Add(signHolder);head.Children.Add(device);string signFor=null;
+        // A setup or engine that could not run is said plainly, in red, and not passed over as if it had worked.
+        var failNote=T("",15,"Danger",true,4);failNote.Visibility=Visibility.Collapsed;
+        foreach(var t in new FrameworkElement[]{title,head,artFit,counts,progress,phase,eta,failNote})box.Children.Add(t);
         Put(Frame(box,"Page","Line",16));
+        // Four numbers that say where the search stands: the first run without settings, the best before this search, the best of all, and the try that just ended.
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
-        var start=new Border();var best=new Border();var reason=T("",15,"Soft",false,8);pair.Children.Add(start);pair.Children.Add(best);Put(pair);
+        var first=new Border();var start=new Border();var best=new Border();var now=new Border();var reason=T("",15,"Soft",false,8);foreach(var b in new[]{first,start,best,now})pair.Children.Add(b);Put(pair);
         var ladder=new StackPanel();if(climb!=null){Put(Under(L("improve.title")));Put(T(L("improve.how"),15,"Soft",false,8));Put(Frame(ladder,"Page","Line",14));}
         Put(T(L("explain.numbers"),13,"Soft",false,8));   // one quiet line: what reading, writing and the step time mean
         var inside=new StackPanel();
@@ -689,6 +694,9 @@ sealed partial class Calibration {
             string action=Yes(p,"first")?L("results.config_zero")+" · "+L("run.phase_"+(name==""?"preparing":name)):Yes(p,"check")?L("run.recheck")+" · "+L("run.phase_"+name):name==""?L("wizard.starting"):L("run.phase_"+name);
             var group=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==Value(p,"arm"));
             device.Text=w==""?job.Detail:Joined(" · ",group==null?Motor(Value(p,"engine")):PlainBuild(Value(group,"build")),WayName(group==null?w:Value(group,"requested")),Yes(group,"experimental")?L("arm.not_declared"):"");
+            {string kindSign=group!=null?Value(group,"engine"):Value(p,"engine");if(kindSign!=signFor){signFor=kindSign;signHolder.Content=kindSign==""?null:EngineDot(kindSign);}}
+            {var bad=wayNow.Values.Where(x=>new[]{"not_compatible","refused","failed","exhausted","no_room"}.Contains(Value(x,"state"))).Select(x=>{var g2=Rows(speedPlan,"ways").FirstOrDefault(y=>Value(y,"arm")==Value(x,"arm"));return String.Format(L("run.setup_failed"),g2==null?Value(x,"arm"):Joined(" · ",PlainBuild(Value(g2,"build")),WayName(Value(g2,"requested"))),WayState(x));}).ToList();
+             failNote.Text=String.Join("\n",bad);failNote.Visibility=bad.Count>0?Visibility.Visible:Visibility.Collapsed;}
             var order=Rows(speedPlan,"ways");
             int position=order.FindIndex(x=>Value(x,"arm")==Value(p,"arm"))+1;
             // Keep the try count of this way on screen between tries (cool-down, loading) and while the best is checked again.
@@ -720,6 +728,14 @@ sealed partial class Calibration {
             double score=Number(liveBest,"step"),ratio=score>0?Number(liveStart,"step")/score:0;
             string startArm=Value(liveStart,"arm"),startWay=startArm.Contains("|")?startArm.Substring(startArm.LastIndexOf('|')+1):"";
             start.Child=StepBox(L("run.before_search"),Number(liveStart,"step"),Joined("\n",startWay==""?"":WayName(startWay),Rates(liveStart)),false);
+            {var results=job.Rows.Where(r=>Value(r,"event")=="speed_result" || Value(r,"event")=="speed_zero" || Value(r,"event")=="speed_stock").ToList();
+             var zero=results.LastOrDefault(r=>Value(r,"event")=="speed_zero" && Yes(r,"ok")) ?? results.LastOrDefault(r=>Value(r,"event")=="speed_stock" && Yes(r,"ok"));
+             string zeroArm=Value(zero,"arm"),zeroWay=zeroArm.Contains("|")?zeroArm.Substring(zeroArm.LastIndexOf('|')+1):"";
+             first.Child=StepBox(L("run.first_plain"),Number(zero,"step"),zero==null?L("run.first_plain_wait"):Joined("\n",zeroWay==""?L("way.stock"):WayName(zeroWay),Rates(zero)),false);
+             var last=results.LastOrDefault(r=>Value(r,"event")=="speed_result");
+             if(last==null)now.Child=StepBox(L("run.this_try"),0,L("run.this_try_wait"),false);
+             else if(!Yes(last,"ok")){var box2=StepBox(L("run.this_try"),0,String.Format(L("run.this_try_failed"),Why(Value(last,"why"))),false);box2.SetResourceReference(Border.BorderBrushProperty,"Danger");now.Child=box2;}
+             else now.Child=StepBox(L("run.this_try"),Number(last,"step"),Joined("\n",Value(last,"setting")==""?"":String.Format(L("run.this_try_setting"),Value(last,"setting")),Rates(last)),false);}
             string bestArm=Value(liveBest,"arm"),bestWay=bestArm.Contains("|")?bestArm.Substring(bestArm.LastIndexOf('|')+1):"";
             best.Child=StepBox(L("run.best_found"),score,Joined("\n",ratio>1.01?String.Format(L("run.times_before"),ratio.ToString("0.##")):"",bestWay==""?"":WayName(bestWay),Rates(liveBest)),true);
             reason.Text=Explain(liveStart,liveBest).Trim();
@@ -755,6 +771,10 @@ sealed partial class Calibration {
                 Canvas.SetLeft(dot,x-3.5);Canvas.SetTop(dot,y-3.5);chart.Children.Add(dot);
             }
         }
+        // Which colour is which setup: a small key under the lines.
+        double keyX=6;foreach(var a in arms){var g3=Rows(speedPlan,"ways").FirstOrDefault(y=>Value(y,"arm")==a);string label=g3==null?a:WayName(Value(g3,"requested"));
+            var dotKey=new System.Windows.Shapes.Ellipse {Width=8,Height=8,Fill=colours[arms.IndexOf(a)%colours.Length]};Canvas.SetLeft(dotKey,keyX);Canvas.SetTop(dotKey,2);chart.Children.Add(dotKey);
+            var word=T(label,12,"Soft");Canvas.SetLeft(word,keyX+12);Canvas.SetTop(word,-3);chart.Children.Add(word);keyX+=24+label.Length*6.5;}
         AutomationProperties.SetName(chart,String.Format(L("run.chart_summary"),Rate(rows[0],"writing"),rows.Max(r=>Number(r,"writing")),samples.Count));
     }
     // Read-only live rows have no selection, row indices or automatically generated column peers.

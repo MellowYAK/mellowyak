@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.804 The live speed page says where the search stands
+2026-12-30. From alpha.803. Owner's design review of the live speed page: the engine sign now stands beside the name after Now testing; a setup or engine that did not work (Strata ended fast) is said in red with its reason instead of passing on as if it had worked; four boxes say where the search stands - first run without settings, best before this search, best of all searches, and the try that just ended (with its numbers, or why it failed); the graph has a key of the setups' colours and a plain legend. Built only; the owner installs when he says.
+
 ### Alpha.803 One setup after another, and nothing beside a test
 2026-12-30. From alpha.802. Also: a speed search finishes one setup before the next (planner no longer jumps by rank in the adaptive mode), and while Studio holds its measuring lock Yak's own engine does not load a model (engine.studio_measuring). Seen in the owner's GUI-Owl run: Ollama held Qwen3.5-4B (7.9 GB) on the Tesla P40 during the test, so tries measured 14 s against 10 s.
 
