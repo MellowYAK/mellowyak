@@ -122,10 +122,13 @@ sealed partial class Calibration {
             var used=Part(m,"best_layout");
             var below=new StackPanel();if(used!=null)below.Children.Add(SetupStrip(used,Part(m,"best_result")));
             var moreText=T(Short(name)+"\n"+more,13,"Soft");moreText.TextWrapping=TextWrapping.Wrap;moreText.Margin=new Thickness(0,4,0,0);
-            // Opened details stay open when the page is drawn again, and opening them does not choose the row.
-            var open=new Expander {Header=T(L("say.details"),13,"Soft",true),Content=moreText,Margin=new Thickness(0,4,0,0),IsExpanded=openDetails.Contains(name)};
-            open.Expanded+=delegate {openDetails.Add(name);};open.Collapsed+=delegate {openDetails.Remove(name);};
-            open.MouseLeftButtonUp+=delegate(object o,System.Windows.Input.MouseButtonEventArgs e){e.Handled=true;};open.MouseLeftButtonDown+=delegate(object o,System.Windows.Input.MouseButtonEventArgs e){e.Handled=true;};AutomationProperties.SetName(open,L("say.details")+" "+Short(name));below.Children.Add(open);
+            // A plain button inside the row opens the details in place: it does not choose the row or draw the page again.
+            bool isOpen=openDetails.Contains(name);moreText.Visibility=isOpen?Visibility.Visible:Visibility.Collapsed;
+            var head=T((isOpen?"▴ ":"▾ ")+L("say.details"),13,"Soft",true);
+            var link=new Button {Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))},Content=head,Cursor=Cursors.Hand,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,4,0,0),FocusVisualStyle=Look("Ring")};
+            AutomationProperties.SetName(link,L("say.details"));AutomationProperties.SetAutomationId(link,"ModelDetails");
+            link.Click+=delegate {bool o=!openDetails.Contains(name);if(o)openDetails.Add(name);else openDetails.Remove(name);moreText.Visibility=o?Visibility.Visible:Visibility.Collapsed;head.Text=(o?"▴ ":"▾ ")+L("say.details");};
+            below.Children.Add(link);below.Children.Add(moreText);
             rows.Add(Choice("models",Friendly(name),text,now?L("say.current"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,below));
         }
         if(rows.Count>0)Put(Group(rows));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));

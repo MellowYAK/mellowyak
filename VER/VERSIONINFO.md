@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.816 Model row details open in place
+2026-12-30. From alpha.815. Settings and details in a model row now open and close in place with a plain button; before, opening them inside the row could leave the Model page blank.
+
 ### Alpha.815 Final wording and guidance for Model and Speed
 2026-12-30. From alpha.814. Fifth design round after review of all Model and Speed screens. Models that are not in use show Saved speed instead of In use. When the fastest known settings are already in use, the speed page says so in one green line and Continue to skills becomes the main button. The length line says how many new tries and about how many minutes. Only the cheapest fully passing tested online model is marked Recommended. The reason a split wins says plainly that both cards read the screen faster. In the live details the last try says how much slower than the best it was and that it was not kept, and the setups table shows the time per step.
 

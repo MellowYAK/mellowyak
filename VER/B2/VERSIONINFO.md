@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.816 Model row details open in place
+2026-12-30. From alpha.815. Settings and details in a model row now open and close in place with a plain button; before, opening them inside the row could leave the Model page blank.
+
 ### Alpha.815 Final wording and guidance for Model and Speed
 2026-12-30. From alpha.814. Fifth design round after review of all Model and Speed screens. Models that are not in use show Saved speed instead of In use. When the fastest known settings are already in use, the speed page says so in one green line and Continue to skills becomes the main button. The length line says how many new tries and about how many minutes. Only the cheapest fully passing tested online model is marked Recommended. The reason a split wins says plainly that both cards read the screen faster. In the live details the last try says how much slower than the best it was and that it was not kept, and the setups table shows the time per step.
 
