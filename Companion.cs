@@ -717,7 +717,9 @@ sealed partial class Yak : Window {
         windows.IsEnabled=speech==null && !openingMic;
     }
     bool savedPreferences;
-    void Save() {
+    void Save(){Save(false);}
+    // stay: the settings stay open, for a choice that takes effect while the person watches it.
+    void Save(bool stay) {
         DefaultRouter();savedPreferences=false;
         if(managedServer!=null && !(managedSelected && provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias))StopManaged();
         try {
@@ -727,7 +729,7 @@ sealed partial class Yak : Window {
             SavePersonality();
             SaveVoiceOptions();KeepFreeOnly();
             savedPreferences=true;
-            settings.Visibility=Visibility.Collapsed; Draw();
+            if(!stay){settings.Visibility=Visibility.Collapsed; Draw();}
         } catch(IOException) { status.Text=L("ui.cannot_save_preferences"); }
         catch(UnauthorizedAccessException) { status.Text=L("ui.cannot_save_preferences"); }
     }

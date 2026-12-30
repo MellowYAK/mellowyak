@@ -664,12 +664,14 @@ sealed partial class Yak {
                 Dictionary<string,object> chosenLayout=r.TryGetValue("best_layout",out v)?v as Dictionary<string,object>:null;var chosenPc=found.ContainsKey("pc")?found["pc"] as Dictionary<string,object>:null;
                 if(!here){Button use=null;use=Press(side,"local.use",Role.Second,delegate {if(child!=null || switching!=null)return;use.IsEnabled=false;configsShown="";savedLocal=name;llama.IsChecked=false;managedSelected=false;provider.SelectedIndex=0;model.Text=name;HostLog("installed_chosen");
                     // The choice takes effect at once: it is saved, the old engine leaves the cards and the new one is loaded, and the person sees it happen.
-                    Save();RetireWarmCore();ReadyModel(true);ShowSwitch(name,chosenLayout,chosenPc);});use.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(use,L("local.use")+" "+name);row.Children.Add(side);}
+                    Save(true);RetireWarmCore();ReadyModel(true);ShowSwitch(name,chosenLayout,chosenPc);});use.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(use,L("local.use")+" "+name);row.Children.Add(side);}
                 var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};var title=Words(name,15,InkMain,here);title.FlowDirection=FlowDirection.LeftToRight;words.Children.Add(title);if(says.Count>0)words.Children.Add(Words(String.Join(" · ",says),14,here?Teal:InkSoft));
                 Dictionary<string,object> layout=null;if(r.TryGetValue("best_layout",out v))layout=v as Dictionary<string,object>;
                 if(layout!=null){var pcRow=found.ContainsKey("pc")?found["pc"] as Dictionary<string,object>:null;words.Children.Add(SetupLine(layout,r.TryGetValue("best_result",out v)?v as Dictionary<string,object>:null,pcRow));}
                 row.Children.Add(words);installedList.Children.Add(new Border {Child=row,Background=Ink("Page"),BorderBrush=Ink(here?"Accent":"Line"),BorderThickness=new Thickness(here?2:1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,6,0,0)});
             }
+            // A change that is being loaded stays in sight when the list is read again.
+            if(switching!=null && switching.Parent==null)installedList.Children.Insert(Math.Min(1,installedList.Children.Count),switching);
         }catch(Exception ex){HostLog(ex.GetType().Name);wait.Text=L("local.unread");}
         finally{installedBusy=false;}
         if(installedAgain)ListInstalled();

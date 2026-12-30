@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.799 Choosing a model keeps the settings open
+2026-12-30. From alpha.798. Owner: Use this model closed the settings instead of showing the change; on opening them again the list hung and after minutes closed again. Save() always hid the settings; a model choice now saves with the settings left open (Save(true)), and the switch panel stays in sight when the list is read again.
+
 ### Alpha.798 Changing the model takes effect at once and is shown
 2026-12-30. From alpha.797. Owner: Models on this computer took long to appear with only '...', and Use this model seemed not to react, needed several presses, and the old engine (llama-server) stayed on the card until Yak was restarted. Now the list shows a moving bar while it is read; Use this model reacts at once (button disabled), saves, retires the warm worker and starts the engine of the chosen model (engine.py --ready even when preloading is off), and a panel shows the new engine and setup with the steps: old engine leaves, loading with seconds and the engine's own last line, ready or failed.
 
