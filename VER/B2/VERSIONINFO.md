@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.823 Guided choice of a model
+2026-12-30. From alpha.822. The Model step has Help me choose: hardware found, two questions (where, what matters), one suggestion with its reason, download button, other models, plain words for GB, quantization and MoE. The list model-list.json is read from the GitHub repository once a day, with the copy in the package as fallback; HEYYAK_MODEL_LIST points it at another server. Speed asks who chooses the setup, Yak or the person, and says the first try is always without settings. Skills say why they differ from speed and the results show good at, sometimes and not yet. Fixed: a Hugging Face download crashed after the last byte because models.py did not import os, so the model was never added. Suggestions follow size and hardware, not measured quality. Next: check on screen, consult ChatGPT with all screens.
+
 ### Alpha.822 Local models press number keys correctly
 2026-12-30. From alpha.821. When a small model names the first key twice, Yak presses it once if only that gives the numbers of the request. A slow local model keeps the observed window for ten minutes instead of two; every use still checks the window again.
 

@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.822|Studio, Model and Speed:\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
+whatsnew.823|Studio, Model and Speed:\n• Help me choose: Yak looks at your PC and suggests a model, with plain words and a download button.\n• The speed page asks who chooses the setup: Yak or you.\n• Skills results show what a model is good at and what it cannot do yet.\n• Downloads from Hugging Face finish correctly.\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Помощь с выбором: Як смотрит на компьютер и предлагает модель простыми словами, с кнопкой загрузки.\n• На странице скорости можно выбрать, кто решает: Як или вы.\n• В результатах навыков видно, что модель умеет, а что пока нет.\n• Загрузки с Hugging Face завершаются правильно.\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4712,3 +4712,67 @@ check.none|Choose at least one skill.|Выберите хотя бы один н
 say.ready|Yak is ready to use|Yak готов к работе
 say.ready_help|Computer skills haven't been tested yet. You can test them later.|Навыки работы с компьютером ещё не проверены. Это можно сделать позже.
 say.fastest_in_use|Fastest settings in use|Используются самые быстрые настройки
+page.guide|Find a model for me|Подобрать модель
+page.guide_help|Two short questions. You can change everything later.|Два коротких вопроса. Всё можно изменить потом.
+guide.card|Not sure which model to choose?|Не знаете, какую модель выбрать?
+guide.card_help|Yak looks at your PC and suggests one.|Як посмотрит на компьютер и предложит подходящую.
+guide.start|Help me choose|Помочь с выбором
+guide.yours|Models on this PC|Модели на этом компьютере
+guide.your_pc|Your PC|Ваш компьютер
+guide.pc|On this PC|На этом компьютере
+guide.pc_has|Graphics: {0}. Memory: {1} GB.|Видеокарты: {0}. Память: {1} ГБ.
+guide.no_card|no suitable graphics card found|подходящая видеокарта не найдена
+guide.where|1. Where should the model run?|1. Где должна работать модель?
+guide.pc_help|Private and free to use. Needs room on this PC.|Приватно и бесплатно. Нужно место на компьютере.
+guide.net|Online|В интернете
+guide.net_help|Works on any PC. What Yak sees is sent to the provider, and each task may cost money.|Работает на любом компьютере. То, что видит Як, отправляется поставщику, и задачи могут стоить денег.
+guide.matters|2. What matters most?|2. Что важнее всего?
+guide.quick|Quick answers|Быстрые ответы
+guide.quick_help|A smaller model. Good for simple tasks.|Модель поменьше. Для простых задач.
+guide.balanced|A good balance|Золотая середина
+guide.balanced_help|Understands more and stays reasonably quick.|Понимает больше и остаётся достаточно быстрой.
+guide.smart|Best understanding|Лучшее понимание
+guide.smart_help|The largest model this PC can hold. It can be slow.|Самая большая модель для этого компьютера. Может работать медленно.
+guide.suggests|YAK SUGGESTS|ЯК СОВЕТУЕТ
+guide.why_quick|Small models usually answer sooner.|Небольшие модели обычно отвечают быстрее.
+guide.why_balanced|Usually a good mix of speed and understanding.|Обычно это хорошее сочетание скорости и понимания.
+guide.why_smart|Larger models usually understand more.|Большие модели обычно понимают больше.
+guide.fit_card|It fits your graphics.|Помещается на ваши видеокарты.
+guide.fit_shared|Part of it uses computer memory, so it is slower.|Часть работает в памяти компьютера, поэтому медленнее.
+guide.fit_memory|It runs in computer memory, which is slower.|Работает в памяти компьютера, это медленнее.
+guide.fit_too_big|Too big for this PC.|Слишком велика для этого компьютера.
+guide.moe_short|It uses only a part of itself for each word, so it is quick for its size.|Для каждого слова работает лишь её часть, поэтому она быстрая для своего размера.
+guide.moe_tag|Quick for its size (MoE)|Быстрая для своего размера (MoE)
+guide.have|Already on this PC|Уже на этом компьютере
+guide.not_measured|Not tested on this PC yet|На этом компьютере ещё не проверена
+guide.get|Download · {0} GB|Скачать · {0} ГБ
+guide.no_room|Not enough room|Мало места
+guide.nothing|No suggested model fits this PC|Ни одна модель из списка не подходит
+guide.nothing_help|An online model works on any PC.|Модель в интернете работает на любом компьютере.
+guide.see_online|See online models|Модели в интернете
+guide.others|Other models you can choose|Другие модели на выбор
+guide.list_online|List from the Hey Yak server, updated {0}. Sizes are for the version Yak downloads.|Список с сервера Hey Yak, обновлён {0}. Указан размер версии, которую скачивает Як.
+guide.list_bundled|List that came with Hey Yak, from {0}. Sizes are for the version Yak downloads.|Список из комплекта Hey Yak от {0}. Указан размер версии, которую скачивает Як.
+guide.words|What do these words mean?|Что значат эти слова?
+word.model|Model|Модель
+word.model_help|The brain Yak thinks with. You can change it at any time.|Мозг, которым думает Як. Его можно сменить в любой момент.
+word.size|GB|ГБ
+word.size_help|How much room it needs. If it fits on the graphics card, it is quick.|Сколько места нужно. Если помещается на видеокарту, работает быстро.
+word.quant|Q4, Q5, Q8 (quantization)|Q4, Q5, Q8 (квантизация)
+word.quant_help|A packed copy, like a smaller photo. A lower number needs less room and loses a little quality.|Сжатая копия, как уменьшенное фото. Чем меньше число, тем меньше места и чуть ниже качество.
+word.moe|MoE, such as 35B A3B|MoE, например 35B A3B
+word.moe_help|A team of experts. Only a few work on each word, so a big model can be quick.|Команда экспертов. Над каждым словом работают лишь некоторые, поэтому большая модель может быть быстрой.
+word.sees|Sees the screen|Видит экран
+word.sees_help|It can look at pictures. Yak needs this to work with most programs.|Понимает изображения. Это нужно Яку в большинстве программ.
+word.online|Online model|Модель в интернете
+word.online_help|It runs on a company's computers and not on yours.|Работает на компьютерах компании, а не на вашем.
+who.title|Who chooses the setup?|Кто выбирает конфигурацию?
+who.yak|Yak chooses for me|Пусть выберет Як
+who.me|I choose myself|Выберу сам
+who.me_help|Pick the cards, memory and engines to test.|Выберите карты, память и движки для проверки.
+speed.first_plain|The first try of every setup is always without settings. Everything after it is compared with that start.|Первая попытка каждой конфигурации всегда без настроек. Остальные сравниваются с ней.
+skills.why|Speed showed how quickly this model works. Now see what it can do. The test runs once from start to end.|Скорость показала, как быстро работает модель. Теперь узнайте, что она умеет. Проверка проходит один раз от начала до конца.
+strong.good|Good at|Хорошо умеет
+strong.warn|Sometimes|Иногда получается
+strong.bad|Not yet|Пока не получается
+strong.few|Only a few tasks per skill so far. A full test gives a surer picture.|Пока мало задач на каждый навык. Полная проверка даст более точную картину.

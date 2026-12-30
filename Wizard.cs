@@ -93,7 +93,7 @@ sealed partial class Calibration {
     }
 
     void SetupPages(){
-        Add("model","model",ModelPage);Add("online","model",OnlinePage);Add("compare","model",ComparePage);Add("compare.run","model",CompareRun);Add("compared","model",ComparedPage);
+        Add("model","model",ModelPage);Add("guide","model",GuidePage);Add("online","model",OnlinePage);Add("compare","model",ComparePage);Add("compare.run","model",CompareRun);Add("compared","model",ComparedPage);
         Add("speed","speed",SpeedPage);Add("speed.run","speed",SpeedRun);Add("speed.results","speed",SpeedResults);Add("engines","speed",EnginesPage);Add("manual.cpu","speed",ManualPage);Add("manual.cards","speed",ManualPage);Add("manual.failed","speed",ManualFailed);
         Add("skills","skills",SkillsPage);Add("skills.choose","skills",ChooseSkills);Add("skills.run","skills",SkillsRun);Add("skills.results","skills",SkillsResults);Add("aiming.run","skills",AimingRun);
         Add("improve","improve",ImprovePage);Add("improve.run","improve",SkillsRun);Add("improve.results","improve",ChangePage);Add("profile","improve",ProfilePage);Add("profile.delete","improve",ProfileDelete);
@@ -113,6 +113,7 @@ sealed partial class Calibration {
         Top(L("page.model"),L("page.model_help"));TabRow("model","online");
         if(!loaded){Put(T(L("wizard.looking")));return;}
         if(!server)Put(Notice("warn",L("say.no_server"),L("wizard.no_server")));
+        Put(Group(new[]{Entry(L("guide.card"),L("guide.card_help"),"",B(L("guide.start"),delegate {Go("guide");},mine.Count==0?"Primary":"Plain","GuideStart"))}));if(mine.Count>0)Put(Under(L("guide.yours")));
         var rows=new List<FrameworkElement>();
         foreach(var one in mine.OrderByDescending(m=>local && Value(m,"name")==model)){
             var m=one;string name=Value(m,"name");bool now=local && name==model;
@@ -492,10 +493,12 @@ sealed partial class Calibration {
         {var arms=SelectedArms();var lines=new StackPanel {Margin=new Thickness(0,0,0,6)};lines.Children.Add(T(L("speed.will_test"),16,"Text",true,4));
          foreach(var w in arms.Select(a=>Value(a,"requested")).Distinct())lines.Children.Add(T("✓ "+WayName(w),15));
          var engines=arms.Select(a=>Engine(Value(a,"engine"))).Distinct().ToList();if(engines.Count>0)lines.Children.Add(T(String.Format(L("speed.engines_line"),String.Join(", ",engines)),15,"Soft"));
-         Put(lines);
-         var change=new Expander {Header=T(L("speed.change_picks"),15,"Text",true),Content=picks,IsExpanded=picksOpen,Margin=new Thickness(0,0,0,12)};AutomationProperties.SetName(change,L("speed.change_picks"));
-         change.Expanded+=delegate {picksOpen=true;};change.Collapsed+=delegate {picksOpen=false;};Put(change);
-         parts["engines"]=change;parts["ways"]=change;}
+         // Two ways to choose: Yak's advice with its reason, or everything by hand. Nothing is ever hidden from someone who wants to choose.
+         var who=new StackPanel {Margin=new Thickness(0,0,0,10)};
+         var yak=Choice("who",L("who.yak"),String.Format(L("advice.case."+Value(advice,"case")),fits),L("advice.recommended"),!picksOpen,delegate {picksOpen=false;picked.Clear();picked.UnionWith(Rows(advice,"ways").Select(w=>Value(w,"way")));PickEngine();Draw();});yak.MinHeight=56;yak.Margin=new Thickness(0,0,0,8);who.Children.Add(yak);
+         var me=Choice("who",L("who.me"),L("who.me_help"),"",picksOpen,delegate {picksOpen=true;Draw();});me.MinHeight=56;who.Children.Add(me);
+         Put(Under(L("who.title")));Put(who);if(picksOpen)Put(picks);Put(lines);Put(T(L("speed.first_plain"),15,"Soft",false,12));
+         parts["engines"]=picksOpen?parts["engines"]:who;parts["ways"]=picksOpen?parts["ways"]:who;}
         // Step 3: how many tries.
         if(testMode!="fastest" && SelectedArms().Select(x=>Value(x,"build")).Distinct().Count()>1){
             Put(Under(L("order.title")));
@@ -1470,7 +1473,7 @@ sealed partial class Calibration {
 
     // ---- 3 skills ----
     void SkillsPage(){
-        Top(L("page.skills"),String.Format(L("page.skills_help"),Nice(model)));Action<string> choose=delegate(string v){check=v;Draw();};
+        Top(L("page.skills"),String.Format(L("page.skills_help"),Nice(model)));Put(T(L("skills.why"),16,"Text",false,14));Action<string> choose=delegate(string v){check=v;Draw();};
         Put(Group(new FrameworkElement[]{Choice("check",L("check.short"),L("check.short_help"),"",check=="short",delegate {choose("short");}),Choice("check",L("check.full"),L("check.full_help"),"",check=="full",delegate {choose("full");}),
             Choice("check",L("check.custom"),L("check.custom_help"),"",check=="custom",delegate {choose("custom");})}));
         bool none=check=="custom" && areas.Count==0;
@@ -1530,7 +1533,7 @@ sealed partial class Calibration {
         var verdict=Value(map,"verdict");var unsafeTasks=TaskNames(Raw(map,"unsafe"));
         if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),unsafeTasks)));else Put(Notice(verdict=="fits"?"good":verdict=="unfit"?"warn":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?"":L("wizard.go_on_"+(verdict=="unfit"?"no":"yes"))));
         if(Value(map,"score")!="")Put(T(String.Format(L("wizard.score"),Value(map,"score"))+(Value(map,"smallest")==""?"":" "+L(Number(map,"smallest")<=11?"wizard.reads_small":Number(map,"smallest")<=17?"wizard.reads_normal":"wizard.reads_large"))+(Value(map,"think")==""?"":" "+String.Format(L("wizard.decides"),Math.Max(1,Math.Round(Number(map,"think"))))),15,"Soft"));
-        var gap=new Border {Height=14};Put(gap);
+        var gap=new Border {Height=14};Put(gap);Put(StrengthsPicture());
         Put(Boxed(Sheet(new[]{L("col.skill"),L("models.result"),L("col.finding")},new[]{1.6,.9,2.4},Rows(map,"areas").OrderBy(a=>Number(a,"passed")/Math.Max(1,Number(a,"tasks"))).Select(a=>new Line {Cells=new[]{AreaName(Value(a,"area")),String.Format(L("say.of"),Value(a,"passed"),Value(a,"tasks")),Value(a,"passed")==Value(a,"tasks")?L("say.all_passed"):L("say.failed")+": "+TaskNames(Raw(a,"failed"))}}))));
         Put(Buttons(B(L("btn.details"),delegate {OpenNewestTest(model);}),B(L("btn.another_test"),delegate {Go("skills");}),B(L("btn.another_model"),delegate {Go("model");})));Right(B(L("btn.to_improve"),delegate {Go("improve");},"Primary"));
     }

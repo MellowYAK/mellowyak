@@ -13,7 +13,7 @@ models.py --standard MODEL                         back to the settings before
 models.py --set MODEL --values num_ctx=24576,temperature=0   settings by hand; an empty value removes one
 models.py --use MODEL | --use-cloud MODEL          the model that Yak works with
 One JSON line for each event on stdout. "stop" on stdin ends it. Nothing is deleted here."""
-import argparse,itertools,json,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
+import argparse,itertools,json,os,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bench,improve,ceiling,contest,custom,engine,health,engines,exam,studio,tuner,history
@@ -219,6 +219,42 @@ def net_list():
     try:keep.write_text(json.dumps(out),encoding="utf-8")
     except OSError:pass
     return out
+LIST=os.environ.get("HEYYAK_MODEL_LIST") or "https://raw.githubusercontent.com/MellowYAK/mellowyak/main/model-list.json"
+def offered():
+    """Models worth trying first. The list on the server is newer; the one beside the program serves without a connection. Nothing about the person is sent."""
+    def good(d):
+        out=[]
+        for r in d["models"]:
+            if re.fullmatch(r"[A-Za-z0-9][\w.-]{0,95}/[\w.-]{1,95}",str(r["repo"])) and 0<float(r["gb"])<2000:out.append(dict(name=str(r["name"])[:80],repo=r["repo"],gb=float(r["gb"]),sees=bool(r.get("sees")),moe=bool(r.get("moe"))))
+        return dict(updated=str(d.get("updated",""))[:10],models=out) if out else None
+    keep=HOME/"model-list.json";own=None
+    try:own=good(json.loads(Path(__file__).with_name("model-list.json").read_text(encoding="utf-8")))
+    except (OSError,ValueError,KeyError,TypeError):pass
+    net=None
+    try:
+        if keep.exists() and time.time()-keep.stat().st_mtime<86400:net=good(json.loads(keep.read_text(encoding="utf-8")))
+    except (OSError,ValueError,KeyError,TypeError):pass
+    if not net:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(LIST,headers={"User-Agent":"HeyYak"}),timeout=8) as reply:raw=reply.read(1000000)
+            net=good(json.loads(raw))
+            if net:keep.write_bytes(raw)
+        except (OSError,ValueError,KeyError,TypeError):pass
+    if net and own and net["updated"]<own["updated"]:net=None
+    return dict(net or own or dict(updated="",models=[]),source="online" if net else "bundled")
+def model_list():
+    pc=hardware();got=offered();rows=got["models"];room=pc["card_gb"] or pc["ram_gb"]*.6
+    plain=lambda n:re.sub(r"[^a-z0-9]","",re.sub(r"-(gguf|instruct|it)\b","",n.lower()))
+    mine={Path(r.get("file","")).parent.name.lower():n for n,r in engine.read(engine.OWN).items() if r.get("file")};names=[m["name"] for m in installed()[1]]
+    for r in rows:
+        tail=r["repo"].split("/")[1];key=plain(tail)
+        r["have"]=mine.get(tail.lower(),"") if mine.get(tail.lower(),"") in names else next((n for n in names if plain(n.split("/")[-1]).startswith(key)),"")
+        r["fit"]=fit(r["gb"],pc);r["alone"]=r["gb"]*1.1+1.2<=room
+    # A larger model usually understands more and a smaller one usually answers sooner. A mixture of experts works with a part of itself, so it is quick for its size.
+    usable=[r for r in rows if r["sees"] and r["fit"]!="too_big"];alone=[r for r in usable if r["alone"]] or sorted(usable,key=lambda r:r["gb"])[:1]
+    small=[r for r in alone if r["gb"]<=room*.4] or alone
+    picks=dict(quick=max(small,key=lambda r:r["gb"])["repo"],balanced=max(alone,key=lambda r:(r["moe"],r["gb"]))["repo"],smart=max(usable,key=lambda r:r["gb"])["repo"]) if usable else {}
+    rows.sort(key=lambda r:(r["fit"]=="too_big",r["gb"]));models_folder();say(event="model_list",pc=pc,picks=picks,**got)
 def say_json(content):
     try:row=json.loads(content);return row if isinstance(row,dict) else {}
     except ValueError:return {}
@@ -1387,6 +1423,7 @@ def main():
     ap.add_argument("--budget",type=int)
     ap.add_argument("--improve",default="")
     ap.add_argument("--net-list",action="store_true")
+    ap.add_argument("--model-list",action="store_true")
     ap.add_argument("--unit",choices=("way","engine","total"),default="way")
     ap.add_argument("--order",choices=("engine","way"),default="engine")
     ap.add_argument("--rounds-block",type=int,default=10)
@@ -1438,6 +1475,7 @@ def main():
         arms=planner.arms(about,info,advice["cards"],ways,builds,a.engines,a.experimental,a.retry_engines)
         total=planner.schedule(arms,a.unit,a.budget or a.per_way or PER_WAY)
         return say(event="arms",arms=arms,builds=builds,total=total)
+    if a.model_list:return model_list()
     if a.net_list:return say(event="net_list",models=net_list())
     if a.engines and not a.speed:
         info=devices.probe()
