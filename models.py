@@ -1427,7 +1427,7 @@ def hub_get(repo,folder,source="hf"):
         have=lambda r:(place/r["path"].split("/")[-1]).stat().st_size if (place/r["path"].split("/")[-1]).is_file() else 0
         total=sum(r["size"] for r in chosen["files"]);missing=total-sum(min(have(r),r["size"]) for r in chosen["files"])
         if shutil.disk_usage(place).free<missing+5*2**30:return end(False,"space")
-        done=0;last=0
+        done=0;last=0;say(event="get",model=repo,percent=int((total-missing)*100/total),gb=round(total/2**30,1))
         for r in chosen["files"]:
             target=place/r["path"].split("/")[-1];part=target.with_name(target.name+".part");size=r["size"]
             if have(r)!=size:
@@ -1437,7 +1437,7 @@ def hub_get(repo,folder,source="hf"):
                         if reply.status!=206:began=0
                         while True:
                             if stopping.is_set():return end(False,"stopped")
-                            block=reply.read(4<<20)
+                            block=reply.read(1<<20)
                             if not block:break
                             out.write(block);began+=len(block)
                             if time.time()-last>1:last=time.time();say(event="get",model=repo,percent=int((done+began)*100/total),gb=round(total/2**30,1))

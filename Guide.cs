@@ -122,8 +122,10 @@ sealed partial class Calibration {
     }
     Data near;string nearFor="";
     void ReadNear(){if(nearFor==model)return;string asked=nearFor=model;near=null;Ask("models.py","--others \""+asked+"\"",false,delegate(Data r){if(Value(r,"event")=="others" && asked==model)near=r;},delegate {});}
-    void SuitsCards(){
+    void SuitsCard(){
         var card=new StackPanel();card.Children.Add(T(L("suits.title"),18,"Text",true,10));card.Children.Add(SuitsPicture(Part(map,"suits")));Put(Frame(card,"Page","Line",18));
+    }
+    void NearCard(){
         ReadNear();var other=new StackPanel();int count=(int)Number(near,"count");
         if(count>0){other.Children.Add(T(String.Format(L("near.count"),count),15,"Text",false,8));other.Children.Add(SuitsPicture(Part(near,"suits")));if(Number(near,"step")>0)other.Children.Add(T(String.Format(L("near.step"),Number(near,"step").ToString("0.0",CultureInfo.CurrentCulture)),15,"Soft"));Put(Under(L("near.title")));Put(Frame(other,"Page","Line",18));}
         Put(Group(new[]{Entry(count>0?L("share.title"):L("near.title"),count>0?L("share.help"):near==null?L("wizard.looking"):L("near.none"),"",B(L("share.open"),delegate {shareView=null;Go("share");},"Plain","ShareOpen"))}));

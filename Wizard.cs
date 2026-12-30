@@ -110,7 +110,7 @@ sealed partial class Calibration {
 
     // ---- 1 model ----
     void ModelPage(){
-        Top(L("page.model"),L("page.model_help"));TabRow("model","online");
+        ReadOffers();Top(L("page.model"),L("page.model_help"));TabRow("model","online");
         if(!loaded){Put(T(L("wizard.looking")));return;}
         if(!server)Put(Notice("warn",L("say.no_server"),L("wizard.no_server")));
         Put(Group(new[]{Entry(L("guide.card"),L("guide.card_help"),"",B(L("guide.start"),delegate {Go("guide");},mine.Count==0?"Primary":"Plain","GuideStart"))}));if(mine.Count>0)Put(Under(L("guide.yours")));
@@ -1536,9 +1536,11 @@ sealed partial class Calibration {
         var verdict=Value(map,"verdict");var unsafeTasks=TaskNames(Raw(map,"unsafe"));
         if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),unsafeTasks)));else Put(Notice(verdict=="fits"?"good":verdict=="unfit"?"warn":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?"":L("wizard.go_on_"+(verdict=="unfit"?"no":"yes"))));
         if(Value(map,"score")!="")Put(T(String.Format(L("wizard.score"),Value(map,"score"))+(Value(map,"smallest")==""?"":" "+L(Number(map,"smallest")<=11?"wizard.reads_small":Number(map,"smallest")<=17?"wizard.reads_normal":"wizard.reads_large"))+(Value(map,"think")==""?"":" "+String.Format(L("wizard.decides"),Math.Max(1,Math.Round(Number(map,"think"))))),15,"Soft"));
-        var gap=new Border {Height=14};Put(gap);SuitsCards();Put(StrengthsPicture());
+        var gap=new Border {Height=14};Put(gap);SuitsCard();if(Rows(map,"areas").Count>2)Put(StrengthsPicture());
         Put(Boxed(Sheet(new[]{L("col.skill"),L("models.result"),L("col.finding")},new[]{1.6,.9,2.4},Rows(map,"areas").OrderBy(a=>Number(a,"passed")/Math.Max(1,Number(a,"tasks"))).Select(a=>new Line {Cells=new[]{AreaName(Value(a,"area")),String.Format(L("say.of"),Value(a,"passed"),Value(a,"tasks")),Value(a,"passed")==Value(a,"tasks")?L("say.all_passed"):L("say.failed")+": "+TaskNames(Raw(a,"failed"))}}))));
-        Put(Buttons(B(L("btn.details"),delegate {OpenNewestTest(model);}),B(L("btn.another_test"),delegate {Go("skills");}),B(L("btn.another_model"),delegate {Go("model");})));Right(B(L("btn.to_improve"),delegate {Go("improve");},"Primary"));
+        Put(Buttons(B(L("btn.details"),delegate {OpenNewestTest(model);}),B(L("btn.another_test"),delegate {Go("skills");}),B(L("btn.another_model"),delegate {Go("model");})));NearCard();
+        // With too few tasks to say anything, more tests are the next step and not improving.
+        bool few=verdict=="unknown";if(few)Right(B(L("btn.to_improve"),delegate {Go("improve");}),B(L("skills.test_more"),delegate {check="short";Go("skills");},"Primary","TestMore"));else Right(B(L("btn.to_improve"),delegate {Go("improve");},"Primary"));
     }
 
     // ---- 4 improve ----

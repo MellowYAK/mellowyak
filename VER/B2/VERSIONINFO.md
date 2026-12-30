@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.826 Clear next step after few skill tests
+2026-12-30. From alpha.825. With too few skill tasks the primary button is Test more skills, not improving; sharing stands at the end of the results and the strengths tiles appear from three skills on. The guide's list is read while the Model page is open, so the guide opens at once. A download says its name, size and percent from the first second. Verified on screen in 825: suggestion by real results (Qwen4, pictures and games, 5 of 6), saving the share file, choosing ModelScope, starting and stopping its download.
+
 ### Alpha.825 What a model suits, similar PCs, sharing prepared
 2026-12-30. From alpha.824. The guide first asks what Yak should do (everything, programs and messages, websites, reading and talking, pictures and games). A model that did at least 80 percent of such tasks here or on similar PCs is suggested before a guess by size; one under 40 percent is passed over. Skills results show what the model suits on this PC in four bars. community.json in the repository holds results people share (empty now); HEYYAK_COMMUNITY points it at another server; similar means the largest card within 25 percent. The share page shows everything first and saves a file; nothing is sent and there is no upload yet. The model list has a version, so a copy kept from before an update no longer hides new download sources. After a download the new model stands first and chosen. Verified before this version: a full Hugging Face download (Qwen3.5 2B) through the screen.
 
