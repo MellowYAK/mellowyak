@@ -240,23 +240,9 @@ sealed partial class Yak : Window {
         thread.LayoutUpdated+=delegate {var wanted=thread.Children.Count==0?Visibility.Visible:Visibility.Collapsed;if(welcome.Visibility!=wanted)welcome.Visibility=wanted;};
     }
     void ShowInputHint(){inputHint.Visibility=input.Text.Length==0 && !input.IsReadOnly?Visibility.Visible:Visibility.Collapsed;RefreshWriting();}
-    static bool RightToLeftText(string value){
-        foreach(char c in value??""){
-            if(!Char.IsLetter(c))continue;
-            var bidi=System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c);
-            if(bidi==System.Globalization.UnicodeCategory.ModifierLetter)continue;
-            return (c>=0x590 && c<=0x8ff) || (c>=0xfb1d && c<=0xfdff) || (c>=0xfe70 && c<=0xfefc);
-        }
-        return Tongues.FromRight;
-    }
-    static string DisplayMessage(string value){
-        if(!RightToLeftText(value))return value;
-        // Keep trailing path separators and URL punctuation with the Latin run.
-        // The original editor text, model payload and stored conversation stay untouched.
-        return System.Text.RegularExpressions.Regex.Replace(value,@"(?i)(?:https?://|[a-z]:\\|www\.)[^\s\u0590-\u08ff]+|[a-z]:\\|[a-z0-9_.+-]+@[a-z0-9_.-]+",delegate(System.Text.RegularExpressions.Match m){
-            return "\u200e"+m.Value+"\u200e";
-        });
-    }
+    static bool RightToLeftText(string value){return RightToLeft(value);}
+    // The original editor text, model payload and stored conversation stay untouched.
+    static string DisplayMessage(string value){return Tongues.Tidy(value);}
     static void Direction(FrameworkElement control,string value){
         var dir=RightToLeftText(value)?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
         if(control.FlowDirection!=dir)control.FlowDirection=dir;

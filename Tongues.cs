@@ -54,7 +54,7 @@ static class Tongues {
     static string Whole(string text){return Amount.Replace(text,"\u200E$0\u200E");}
     /// <summary>The same text with invisible marks where a line from the right would tear a foreign word apart.</summary>
     public static string Tidy(string text){
-        if(!FromRight || String.IsNullOrEmpty(text) || !text.Any(c=>c<'\u0250' && Char.IsLetterOrDigit(c)))return text;
+        if(String.IsNullOrEmpty(text) || !FromRight && !text.Any(c=>c>='\u0590' && c<='\u08FF') || !text.Any(c=>c<'\u0250' && Char.IsLetterOrDigit(c)))return text;
         // A path or an address stays one piece.
         text=Regex.Replace(text,@"(?i)(?:https?://|[a-z]:\\|www\.)[^\s\u0590-\u08FF]*",m=>"\u200E"+m.Value+"\u200E");
         text=Next.Replace(Share.Replace(Whole(text),"\u200E$0\u200E"),"\u200F");

@@ -73,7 +73,7 @@ sealed partial class Yak {
         var image=new Image {Source=source,Height=height,Stretch=Stretch.Uniform,IsHitTestVisible=false};RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);return image;
     }
     static TextBlock Words(string text,double size,string color,bool bold=false){
-        var line=new TextBlock {Text=text,FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal};AutoDirection(line);return line;
+        var line=new TextBlock {Text=Tongues.Tidy(text),FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal};AutoDirection(line);return line;
     }
     static void Say(TextBlock line){System.Windows.Automation.AutomationProperties.SetLiveSetting(line,System.Windows.Automation.AutomationLiveSetting.Polite);}
 
@@ -306,8 +306,10 @@ sealed partial class Yak {
     static bool RightToLeft(string text){
         int right=0,left=0;
         foreach(char c in text??""){if(c>='\u0590'&&c<='\u08FF'||c>='\uFB1D'&&c<='\uFEFC')right++;else if(c<'\u0250'&&Char.IsLetter(c))left++;}
-        return right+left==0?Tongues.FromRight:right>0&&right>=left;
+        return right+left==0?Tongues.FromRight:right>0&&(right>=left||RightFirst(text));
     }
+    // A Hebrew sentence stays one when it names many English words, and also when it begins with one.
+    static bool RightFirst(string text){foreach(char c in text)if(Char.IsLetter(c))return c>='\u0590'&&c<='\u08FF'||c>='\uFB1D'&&c<='\uFEFC';return false;}
     static void Rich(TextBlock line,string text){
         line.Inlines.Clear();
         if(String.IsNullOrEmpty(text)){line.Text="";return;}
@@ -325,13 +327,13 @@ sealed partial class Yak {
             if(mark!=null)line.Inlines.Add(new System.Windows.Documents.Run("   "+mark){Foreground=new SolidColorBrush(Color.FromRgb(0xFF,0x00,0x80)),FontWeight=FontWeights.Bold});
             var bar=System.Text.RegularExpressions.Regex.Match(t,@"\[(\d{1,3})%\]");
             string before=bar.Success?t.Substring(0,bar.Index):t,after=bar.Success?t.Substring(bar.Index+bar.Length):"";
-            Spans(line,before,head);
+            Spans(line,Tongues.Tidy(before),head);
             if(bar.Success){
                 int p=Math.Max(0,Math.Min(100,int.Parse(bar.Groups[1].Value)));int full=(int)Math.Round(p/10.0);
                 line.Inlines.Add(new System.Windows.Documents.Run(" "+new string('\u2588',full)){Foreground=new SolidColorBrush(Color.FromRgb(0xFF,0x00,0x80))});
                 line.Inlines.Add(new System.Windows.Documents.Run(new string('\u2588',10-full)){Foreground=new SolidColorBrush(Color.FromArgb(0x40,0x80,0x80,0x80))});
                 line.Inlines.Add(new System.Windows.Documents.Run(" "+p+"%"){FontWeight=FontWeights.Bold});
-                Spans(line,after,head);
+                Spans(line,Tongues.Tidy(after),head);
             }
         }
     }
@@ -448,7 +450,7 @@ sealed partial class Yak {
         var stack=HolderOf(line);liveClock.Stop();
         if(live!=null && stack!=null)stack.Children.Remove(live);live=null;
         if(steps.Count>0){var end=steps[steps.Count-1];if(end.seconds<0)end.seconds=(DateTime.UtcNow-end.at).TotalSeconds;if(end.state==0 && mood==Mood.Sigh)end.state=2;}
-        line.Visibility=Visibility.Visible;var shown=Visuals(DisplayMessage(text));Rich(line,shown.Item1);
+        line.Visibility=Visibility.Visible;var shown=Visuals(text);Rich(line,shown.Item1);
         if(shown.Item2.Count>0)Dispatcher.BeginInvoke(new Action(delegate {
             // Charts and cards stand under the words, wherever the answer was put.
             var holder=LogicalTreeHelper.GetParent(line) as Panel;if(holder==null)return;
