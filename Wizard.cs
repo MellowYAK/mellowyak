@@ -448,7 +448,9 @@ sealed partial class Calibration {
             Put(goals);
             if(speedGoal=="improve"){
                 string id=Value(known,"id");var card=new StackPanel();card.Children.Add(T(L("speed.start_from"),15,"Soft",true));card.Children.Add(T(String.Format(L("res.per_step"),Number(known,"step").ToString("0.0",CultureInfo.CurrentCulture)),22,"Text",true));
-                card.Children.Add(T(Joined(" · ",WayName(Value(known,"way")),Engine(Value(Part(known,"layout"),"engine"))),15,"Text"));card.Children.Add(T(L("speed.improve_how"),14,"Soft",false,0));Put(Frame(card,"Page","Line",16));
+                card.Children.Add(T(Joined(" · ",WayName(Value(known,"way")),Engine(Value(Part(known,"layout"),"engine"))),15,"Text"));card.Children.Add(T(L("speed.improve_how"),14,"Soft",false,8));
+                // About fifty tries: the settings of an engine with the few values that each usually needs, as the worker itself counts what is left.
+                card.Children.Add(T(String.Format(L("speed.improve_time"),Math.Max(10,Math.Round(TrySeconds()*50/300)*5)),15,"Text",false,0));Put(Frame(card,"Page","Line",16));
                 Left(B(L("wizard.back"),delegate {Back("model");}));var go=B(L("improve.start"),delegate {StartImprove(id);},"Primary","ImproveBest");go.IsEnabled=job==null;Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}),B(L("btn.to_skills"),delegate {Go("skills");}),go);return;
             }
         }
@@ -1641,7 +1643,7 @@ sealed partial class Calibration {
         Put(Group(new[]{
             Entry(L("nav.model")+" · "+Nice(model),local?L("tab.model")+" · "+Regex.Replace(Motor(EngineOf(Own)),@"\s+(b\d+|v?\d[\w.\-]*)$",""):L("say.online_short"),"",B(L("btn.change_model"),delegate {Go("model");})),
             Entry(L("nav.speed")+" · "+(!local?L("say.by_provider"):star!=null?String.Format(L("res.per_step"),Number(star,"step").ToString("0.0",CultureInfo.CurrentCulture)):r==null?L("say.not_tested"):Rates(r)),star!=null?Joined(" · ",WayName(Value(star,"way")),best!=null && Number(star,"step")<=Number(best,"step")*1.01?L("say.fastest_in_use"):""):was==null?"":String.Format(L("say.previously"),Rates(was)),"",local?B(L("btn.view_speed"),delegate {OpenPart("speed");}):null),
-            Entry(L("say.skills")+" · "+(Tested?String.Format(L("say.of_tasks"),Value(map,"passed"),Value(map,"tasks")):L("say.not_tested")),Joined(" · ",GoalWords(),Value(map,"score")==""?"":String.Format(L("say.points"),Value(map,"score"))),"",B(L("btn.view_skills"),delegate {OpenPart("skills");})),
+            Entry(L("say.skills")+" · "+(Tested?String.Format(L("say.of_tasks"),Value(map,"passed"),Value(map,"tasks")):L("say.not_tested")),Joined(" · ",GoalWords(),""),"",B(L("btn.view_skills"),delegate {OpenPart("skills");})),
             Entry(L("say.how_works"),on?SettingsText(new Data(p.Where(x=>!NotSettings.Contains(x.Key)).ToDictionary(x=>x.Key,x=>x.Value))):L("say.default_settings"),"",B(L("nav.improve"),delegate {Go("improve");},"Plain","OpenImprove"))}));
         Left(B(L("btn.another_model"),delegate {Go("model");}));Right(B(L("wizard.start_yak"),StartYak,"Primary"));
     }

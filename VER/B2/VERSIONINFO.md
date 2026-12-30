@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.843 Improving says how long it may take
+2026-12-30. From alpha.842. The improvement page gives an estimate and says when it ends. Shorter wording on the guide, summary, results and activity. Themes are chosen in full rows.
+
 ### Alpha.842 Hebrew and Arabic wording of the new pages
 2026-12-30. From alpha.841. New texts use the same words as the rest of the program, and answers in Activity are translated.
 

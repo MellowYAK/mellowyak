@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.842|• Manage engines is one short list; details open under each engine, the installed version first.\n• Results and skills show the same task count everywhere.\n• Try to improve further asks before it starts.\n• Style and colours is a page inside Yak Studio.|• Управление движками — один короткий список; подробности открываются под каждым, установленная версия первая.\n• Результаты и умения везде показывают одинаковый счёт задач.\n• Улучшение спрашивает перед началом.\n• Стиль и цвета — страница внутри Yak Studio.
+whatsnew.843|• Manage engines is one short list; details open under each engine, the installed version first.\n• Results and skills show the same task count everywhere.\n• Try to improve further asks before it starts.\n• Style and colours is a page inside Yak Studio.|• Управление движками — один короткий список; подробности открываются под каждым, установленная версия первая.\n• Результаты и умения везде показывают одинаковый счёт задач.\n• Улучшение спрашивает перед началом.\n• Стиль и цвета — страница внутри Yak Studio.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4730,7 +4730,7 @@ guide.quick|Quick answers|Быстрые ответы
 guide.quick_help|Prefer models that finish tasks quickly.|Модели, которые быстро выполняют задачи.
 guide.balanced|A good balance|Золотая середина
 guide.balanced_help|Prefer good results and reasonable speed.|Хорошие результаты и разумная скорость.
-guide.smart|Best understanding|Лучшее понимание
+guide.smart|Better answers|Лучшие ответы
 guide.smart_help|Prefer models that complete more tasks correctly.|Модели, которые правильно выполняют больше задач.
 guide.suggests|YAK SUGGESTS|ЯК СОВЕТУЕТ
 guide.why_quick|Small models usually answer sooner.|Небольшие модели обычно отвечают быстрее.
@@ -4789,7 +4789,7 @@ suits.web|Web browsing|Работа с сайтами
 suits.text|Text and conversation|Тексты и разговор
 suits.pictures|Pictures and games|Картинки и игры
 suits.level_good|Passed|Пройдено
-suits.level_some|Partly passed|Пройдено частично
+suits.level_some|Some tasks passed|Часть задач пройдена
 suits.level_bad|Did not pass|Не пройдено
 suits.level_unknown|Too early to tell|Пока рано судить
 near.title|People with similar PCs|Люди с похожими компьютерами
@@ -4832,7 +4832,7 @@ engine.rate_none|Compatible · Not tested yet|Совместим · ещё не 
 engine.rate_best|Fastest measured · {0} s per step|Самый быстрый по замерам · {0} с на шаг
 engine.rate_slower|Best here {0} s per step · {1}% slower than the fastest engine|Лучшее здесь {0} с на шаг · медленнее самого быстрого на {1}%
 guide.no_room_other|Another drive has enough free space.|На другом диске достаточно места.
-guide.use_drive|Use drive {0} · {1} GB free|Использовать диск {0} · свободно {1} ГБ
+guide.use_drive|Save on drive {0} · {1} GB free|Сохранить на диск {0} · свободно {1} ГБ
 get.left|about {0} min left|осталось около {0} мин
 goal.all|a bit of everything|всего понемногу
 goal.windows|programs and messages|программ и сообщений
@@ -4911,7 +4911,7 @@ ended.unreached|The test could not write to Yak, so nothing was tested. Close hi
 locale.restart|The language changes when Yak starts again. Start again now?|Язык сменится, когда Yak запустится снова. Перезапустить сейчас?
 say.not_counted|Not counted, because Yak or a program was at fault: {0}|Не учтено, виноват Yak или программа: {0}
 guide.for_sure|Recommended for {0}|Рекомендуется для {0}
-guide.fits_unseen|This model can see your screen and fits your PC. It has not been tested on your PC yet.|Эта модель видит экран и подходит вашему ПК. На вашем ПК она ещё не проверена.
+guide.fits_unseen|Not tested on your PC yet.|На вашем ПК ещё не проверена.
 guide.no_room_on|Not enough space on drive {0}|Не хватает места на диске {0}
 suits.level_most|Mostly passed|В основном пройдено
 suits.choice|{0} — your choice|{0} — ваш выбор
@@ -4956,3 +4956,4 @@ eng.checking|Checking the engine websites. This takes a few seconds.|Прове�
 answer.yes|Yes|Да
 answer.no|No|Нет
 answer.cancel|Cancel|Отмена
+speed.improve_time|May take about {0} minutes. It ends by itself when nothing helps any more, and you can stop at any time.|Может занять около {0} минут. Само закончится, когда уже ничего не помогает, и можно остановить в любой момент.

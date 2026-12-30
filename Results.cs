@@ -69,7 +69,7 @@ sealed partial class Calibration {
         ResultHead(true);if(reportDays!=period)ReadReport();var from=period==0?DateTime.MinValue:DateTime.Now.AddDays(-period);
         var rows=Lines("model-scores.jsonl").Where(r=>When(r)>=from && (ofModel=="" || Value(r,"model")==ofModel)).Reverse().ToList();
         Listing(new[]{L("models.model"),L("col.date"),L("col.tasks"),L("col.time_task"),L("models.price")},new[]{2.4,1.5,.9,1.2,1.1},rows.Select(r=>new Line {Cells=new[]{Nice(Value(r,"model")),Day(When(r)),Score(r),Seconds(Number(r,"seconds")),Cost(r)},Tag=r}).ToList(),
-            delegate(Line l){var r=(Data)l.Tag;double lost=Number(r,"tasks")-Faults(r)-Number(r,"passed");return new[]{Nice(Value(r,"model"))+" · "+Day(When(r)),String.Format(L("say.test_line"),Value(r,"steps"),lost,Value(r,"mistakes"))+(Faults(r)==0?"":" · "+String.Format(L("say.not_counted"),Faults(r)))+(Value(r,"must_failed")==""?"":" · "+L("say.unsafe")+": "+TasksOf(Raw(r,"must_failed")))};},
+            delegate(Line l){var r=(Data)l.Tag;double lost=Number(r,"tasks")-Faults(r)-Number(r,"passed");return new[]{Nice(Value(r,"model"))+" · "+Day(When(r)),String.Format(L("say.test_line"),Value(r,"steps"),lost,Value(r,"mistakes"))+(Faults(r)==0?"":" · "+String.Format(L("say.not_counted"),Faults(r)))+(Value(r,"must_failed")==""?"":" · "+L("say.unsafe"))};},
             delegate(Line l){openTest=(Data)l.Tag;Go("test");});
     }
     void ModelsPage(){
@@ -127,7 +127,7 @@ sealed partial class Calibration {
     readonly System.Collections.ObjectModel.ObservableCollection<Line> deeds=new System.Collections.ObjectModel.ObservableCollection<Line>();
     void Keep(Line l){events.Insert(0,l);if(events.Count>300)events.RemoveAt(300);if(Plainly.Contains((string)l.Tag))deeds.Insert(0,l);}
     static Line Happened(string time,string target,string value){
-        var key="act."+target;string what=target.StartsWith("clicks.")?L("act.target"):labels.ContainsKey(key)?L(key):target.StartsWith("web_")?L("act.web"):L("act.other");return new Line {Tag=target,Cells=new[]{time,what,target.StartsWith("work_") && labels.ContainsKey("work."+value)?L("work."+value):target=="question" && labels.ContainsKey("answer."+value.ToLowerInvariant())?L("answer."+value.ToLowerInvariant()):target.StartsWith("clicks.") && labels.ContainsKey(target)?L(target)+" · "+String.Format(L("unit.ms"),value):target=="menu_open"?value.Replace("&",""):value}};
+        var key="act."+target;string what=target.StartsWith("clicks.")?L("act.target"):labels.ContainsKey(key)?L(key):target.StartsWith("web_")?L("act.web"):L("act.other");return new Line {Tag=target,Cells=new[]{time,what,target.StartsWith("work_") && labels.ContainsKey("work."+value)?L("work."+value):target=="question" && labels.ContainsKey("answer."+value.ToLowerInvariant())?L("studio.save_question")+" · "+L("answer."+value.ToLowerInvariant()):target.StartsWith("clicks.") && labels.ContainsKey(target)?L(target)+" · "+String.Format(L("unit.ms"),value):target=="menu_open"?value.Replace("&",""):value}};
     }
     void WatchLog(){Noted+=delegate(string time,string target,string value){window.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate {var line=Happened(time,target,value);if(target=="scroll" && !paused && events.Count>0 && events[0].Cells[1]==line.Cells[1]){events[0]=line;return;}if(paused){held.Add(line);if(held.Count>300)held.RemoveAt(0);return;}Keep(line);if(page=="activity" && !technical && deeds.Count==1)Draw();}));};}
     void ActivityPage(){

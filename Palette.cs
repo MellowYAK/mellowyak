@@ -145,6 +145,8 @@ sealed class ColorsView {
             foreach(var role in new[]{"Flag","Accent","Chosen","Side","Text","info"})swatches.Children.Add(new Border {Width=30,Height=30,CornerRadius=new CornerRadius(6),Margin=new Thickness(5,0,0,0),BorderThickness=new Thickness(1),BorderBrush=Palette.Of("Edge"),Background=new SolidColorBrush(Palette.Parse(colors[role]))});
             row.Children.Add(Line(Palette.Title(one),16,"Text",true));
             var pick=new Pick {GroupName="theme",Content=row,IsChecked=one==Palette.Mine.chosen,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,6),Padding=new Thickness(10,0,0,0),FontSize=16};
+            // On a page of Yak Studio a theme is chosen in the same kind of row as everything else.
+            var row_=Application.Current==null?null:Application.Current.TryFindResource("Choice") as Style;if(row_!=null){pick.ClearValue(Control.PaddingProperty);pick.Style=row_;swatches.Margin=new Thickness(0,0,8,0);}
             System.Windows.Automation.AutomationProperties.SetName(pick,Palette.Title(one));pick.Click+=delegate {Use(one);};list.Children.Add(pick);
         }
     }
