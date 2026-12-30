@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.840 Clearer results and engine versions
+2026-12-30. From alpha.839. Partly failed work is named as such, an uncounted test says so, the installed engine version comes first, and test details no longer repeat the table.
+
 ### Alpha.839 Predictable buttons, one task count, simple engine list
 2026-12-30. From alpha.838. Reviewed every page of Yak Studio with ChatGPT and applied the agreed list. Results no longer count failures of Yak against the model. Manage engines is one list with details in place. Downloads are blocked without room. Style and colours is a page. Activity shows what happened and hides technical events. Improving further asks first. Mouse clicks moved to Diagnostics.
 

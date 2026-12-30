@@ -123,6 +123,8 @@ sealed partial class Calibration {
     }
     // Four kinds of work and how much of each was done. The words say the same as the bar.
     static string SuitLevel(List<double> n){return n.Count<2 || n[1]<1?"none":n[1]<2?"unknown":n[0]/n[1]>=.8?"good":n[0]/n[1]>=.4?"some":"bad";}
+    // In words a part that worked is never called a plain failure, and a part that failed never a plain success.
+    static string ShownLevel(List<double> n){string s=SuitLevel(n);return s=="good" && n[0]<n[1]?"most":s=="bad" && n[0]>0?"few":s;}
     static List<double> Pair(Data d,string k){object v;var many=d!=null && d.TryGetValue(k,out v)?v as System.Collections.IEnumerable:null;return many==null?new List<double>():many.Cast<object>().Select(x=>Convert.ToDouble(x,CultureInfo.InvariantCulture)).ToList();}
     static readonly string[] Kinds={"windows","web","text","pictures"};
     FrameworkElement SuitsPicture(Data suits){
@@ -131,7 +133,7 @@ sealed partial class Calibration {
             var n=Pair(suits,kind);string level=SuitLevel(n);double part=n.Count>1 && n[1]>0?n[0]/n[1]:0;
             var row=new DockPanel {Margin=new Thickness(0,0,0,9),LastChildFill=true};
             bool wished=kind==Goal();var name=T(wished?String.Format(L("suits.choice"),L("suits."+kind)):L("suits."+kind),15,wished?"ChosenText":"Text",true);name.TextWrapping=TextWrapping.Wrap;name.Width=230;DockPanel.SetDock(name,Dock.Left);row.Children.Add(name);
-            var says=T(L("suits.level_"+(level=="good" && n[0]<n[1]?"most":level))+(n.Count>1 && n[1]>0?" · "+String.Format(L("say.of"),n[0],n[1]):""),15,level=="good"?"goodText":level=="bad"?"badText":level=="some"?"warnText":"Soft",true);says.Width=210;says.Margin=new Thickness(14,0,0,0);DockPanel.SetDock(says,Dock.Right);row.Children.Add(says);
+            var says=T(L("suits.level_"+ShownLevel(n))+(n.Count>1 && n[1]>0?" · "+String.Format(L("say.of"),n[0],n[1]):""),15,level=="good"?"goodText":level=="bad"?"badText":level=="some"?"warnText":"Soft",true);says.Width=210;says.Margin=new Thickness(14,0,0,0);DockPanel.SetDock(says,Dock.Right);row.Children.Add(says);
             var bar=new Grid {Height=10,VerticalAlignment=VerticalAlignment.Center};bar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(Math.Max(.0001,part),GridUnitType.Star)});bar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(Math.Max(.0001,1-part),GridUnitType.Star)});
             var back=new Border {CornerRadius=new CornerRadius(5)};back.SetResourceReference(Border.BackgroundProperty,"Line");Grid.SetColumnSpan(back,2);bar.Children.Add(back);
             if(part>0){var fill=new Border {CornerRadius=new CornerRadius(5)};fill.SetResourceReference(Border.BackgroundProperty,level=="good"?"goodText":level=="bad"?"badText":level=="some"?"warnText":"Soft");bar.Children.Add(fill);}
@@ -146,7 +148,7 @@ sealed partial class Calibration {
     }
     // A model that is weak in general can still be right for some work, and improving may help the rest.
     string SuitedWords(){var good=Kinds.Where(k=>SuitLevel(Pair(Part(map,"suits"),k))=="good").Select(k=>L("goal."+k)).ToList();return good.Count>0?String.Format(L("suits.good_for"),String.Join(", ",good)):L("suits.good_for_none");}
-    string GoalWords(){if(Goal()=="all")return "";var n=Pair(Part(map,"suits"),Goal());return L("suits."+Goal())+": "+L("suits.level_"+(SuitLevel(n)=="good" && n[0]<n[1]?"most":SuitLevel(n)))+(n.Count>1 && n[1]>0?" ("+String.Format(L("say.of"),n[0],n[1])+")":"");}
+    string GoalWords(){if(Goal()=="all")return "";var n=Pair(Part(map,"suits"),Goal());return L("suits."+Goal())+": "+L("suits.level_"+ShownLevel(n))+(n.Count>1 && n[1]>0?" ("+String.Format(L("say.of"),n[0],n[1])+")":"");}
     void NearCard(){
         ReadNear();var other=new StackPanel();int count=(int)Number(near,"count");
         if(count>0){other.Children.Add(T(String.Format(L("near.count"),count),15,"Text",false,8));other.Children.Add(SuitsPicture(Part(near,"suits")));if(Number(near,"step")>0)other.Children.Add(T(String.Format(L("near.step"),Number(near,"step").ToString("0.0",CultureInfo.CurrentCulture)),15,"Soft"));Put(Under(L("near.title")));Put(Frame(other,"Page","Line",18));}

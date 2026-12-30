@@ -4186,7 +4186,7 @@ run.whole_step|Estimated Yak step · {0} for reading, writing and images when us
 run.worker_error|Search stopped in {0} · {1}|Поиск остановлен в {0} · {1}
 way.grouped|{0} recorded tries grouped into {1} distinct configurations during migration|При переносе {0} попыток объединены в {1} уникальных конфигураций
 eng.build_details|Build details|Сведения о сборке
-eng.place|Where it lies|Где находится
+eng.place|Engine folder|Папка движка
 eng.place_program|The engine's folder|Папка движка
 eng.place_files|The folder of its prepared model copies|Папка подготовленных копий моделей
 eng.place_ask|{0}: {1}\nChoose another folder?|{0}: {1}\nВыбрать другую папку?
@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.839|• Manage engines is one short list; details open under each engine.\n• Results and skills show the same task count everywhere.\n• Try to improve further asks before it starts.\n• Style and colours is a page inside Yak Studio.|• Управление движками — один короткий список; подробности открываются под каждым.\n• Результаты и умения везде показывают одинаковый счёт задач.\n• Улучшение спрашивает перед началом.\n• Стиль и цвета — страница внутри Yak Studio.
+whatsnew.840|• Manage engines is one short list; details open under each engine, the installed version first.\n• Results and skills show the same task count everywhere.\n• Try to improve further asks before it starts.\n• Style and colours is a page inside Yak Studio.|• Управление движками — один короткий список; подробности открываются под каждым, установленная версия первая.\n• Результаты и умения везде показывают одинаковый счёт задач.\n• Улучшение спрашивает перед началом.\n• Стиль и цвета — страница внутри Yak Studio.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4947,3 +4947,5 @@ work.see|Screen reading test|Проверка чтения экрана
 work.skills|Skills test|Проверка умений
 work.speed|Speed test|Проверка скорости
 work.strain|Text capacity test|Проверка объёма текста
+suits.level_few|Mostly did not pass|В основном не пройдено
+say.none_counted|Not counted|Не учтено

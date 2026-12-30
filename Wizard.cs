@@ -112,6 +112,7 @@ sealed partial class Calibration {
     // A part that stays folded until somebody wants it, and stays as it was left.
     readonly HashSet<string> folds=new HashSet<string>();
     Expander Fold(string title,string id,UIElement content){
+        var inner=content as FrameworkElement;if(inner!=null)inner.Margin=new Thickness(0,10,0,4);
         var one=new Expander {Header=T(title,16,"Text",true),Content=content,IsExpanded=folds.Contains(id),Margin=new Thickness(0,8,0,8)};AutomationProperties.SetName(one,title);AutomationProperties.SetAutomationId(one,"Fold_"+id);
         one.Expanded+=delegate {folds.Add(id);};one.Collapsed+=delegate {folds.Remove(id);};return one;
     }
@@ -1363,14 +1364,14 @@ sealed partial class Calibration {
         entries=entries.GroupBy(e=>e[1]).SelectMany(g=>{var keep=g.Where(e=>e[0]==now || e[0]=="own").ToList();if(keep.Count==0)keep.Add(g.OrderBy(e=>Number(Part(Part(kept,e[0]),"result"),"step")).First());return keep;}).OrderByDescending(e=>e[0]==now).ToList();
         var known=builds.Where(b=>buildsFor==model).ToList();
         Func<Data,bool> odd=b=>!Yes(b,"installed") && (Value(b,"reason")!="" || Yes(b,"unavailable") || Value(b,"status")=="experimental" || Value(b,"status")=="unofficial");
-        Func<string,List<Data>> versions=k=>known.Where(b=>Value(b,"engine")==(k==""?"base":k) && !odd(b)).ToList();
+        Func<string,List<Data>> versions=k=>known.Where(b=>Value(b,"engine")==(k==""?"base":k) && !odd(b)).OrderByDescending(b=>Yes(b,"installed")).ToList();
         // What belongs to an engine opens right under it.
         Func<string,string,string,string,string,Button,Action<StackPanel>,FrameworkElement> unfold=delegate(string key,string kind,string head,string text,string badge,Button use,Action<StackPanel> fill){
             bool open=moreFor==key;string says=L(open?"eng.less":"eng.more");
             var line=WithSign(kind,Entry(head,text,badge,use,B(says,delegate {moreFor=open?"":key;Draw();},"Plain","EngineMore_"+key,says+", "+head)),true);if(!open)return line;
             var all=new StackPanel();all.Children.Add(line);var inside=new StackPanel {Margin=new Thickness(52,0,18,12)};fill(inside);all.Children.Add(inside);return all;
         };
-        Action<StackPanel,string> builtOf=delegate(StackPanel box,string kind){var own=versions(kind);if(own.Count>0)box.Children.Add(Group(own.Select(b=>BuildRow(b,false)).ToList()));else if(loadingBuilds)box.Children.Add(T(L("task.wait"),14,"Soft"));};
+        Action<StackPanel,string> builtOf=delegate(StackPanel box,string kind){var own=versions(kind);if(own.Count>0)box.Children.Add(Group(own.Select(b=>BuildRow(b,false)).ToList()));else if(loadingBuilds)box.Children.Add(T(L("wizard.looking"),14,"Soft"));};
         Func<string,Button> dropOf=delegate(string kind){return kind=="" || known.Any(b=>Value(b,"engine")==kind && Yes(b,"managed"))?null:B(L("btn.drop_engine"),delegate {if(Sure(String.Format(L("layout.engine_drop_ask"),Motor(kind)),L("btn.drop_engine")))Ask("models.py","--engine-remove "+kind,true,delegate {},delegate {moreFor="";Refresh();});},"Plain",null,L("btn.drop_engine")+" "+Engine(kind));};
         foreach(var one in entries){
             string way=one[0],kind=one[1];var p=Part(kept,way);var r=Part(p,"result");string says=Engine(kind)+(way=="own"?" · "+L("layout.own"):"");
@@ -1394,7 +1395,7 @@ sealed partial class Calibration {
         others.AddRange(known.Where(b=>!named.Contains(Value(b,"engine")) && !odd(b)).Select(b=>BuildRow(b,true)));
         if(others.Count>0)Put(Fold(L("eng.others")+" ("+others.Count+")","eng.others",Group(others)));
         var strange=known.Where(odd).Select(b=>BuildRow(b,true)).ToList();if(strange.Count>0)Put(Fold(L("eng.odd")+" ("+strange.Count+")","eng.odd",Group(strange)));
-        if(loadingBuilds)Put(T(L("task.wait"),15,"Soft"));
+        if(loadingBuilds)Put(T(L("wizard.looking"),15,"Soft"));
         var advanced=new StackPanel {Margin=new Thickness(0,10,0,0)};var repo=Edit(repository,false,L("eng.repo"));AutomationProperties.SetName(repo,L("eng.repo"));repo.TextChanged+=delegate {repository=repo.Text.Trim();};
         var newer=B(L("eng.check_newer"),delegate {ReadBuilds(true);Draw();},"Plain","CheckNewer");newer.IsEnabled=!loadingBuilds;
         advanced.Children.Add(Labelled(L("eng.repo"),repo));advanced.Children.Add(Buttons(newer,B(L("page.manual"),delegate {draft=null;Go("manual.cpu");},"Plain","OpenManual")));Put(Fold(L("eng.advanced"),"eng.advanced",advanced));

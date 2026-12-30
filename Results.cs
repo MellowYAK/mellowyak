@@ -59,11 +59,11 @@ sealed partial class Calibration {
     }
     // Tasks that failed through Yak or a program say nothing about the model, so they count nowhere. The skills page counts in the same way.
     static int Faults(Data r){return Value(r,"yak_faults").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries).Length;}
-    static string Score(Data r){return String.Format(L("say.of"),Value(r,"passed"),Number(r,"tasks")-Faults(r));}
+    static string Score(Data r){return Number(r,"tasks")-Faults(r)<1?L("say.none_counted"):String.Format(L("say.of"),Value(r,"passed"),Number(r,"tasks")-Faults(r));}
     static string TasksOf(object names){return String.Join(", ",Plain(names).Split(new[]{','},StringSplitOptions.RemoveEmptyEntries).Select(t=>L("exam.name_"+t.Trim())));}
     // What to do with this model. A failure of Yak or of the program says nothing about it.
-    static string Advice(Data r){
-        var text=new List<string>();foreach(var p in new[]{new[]{"settings","tunable"},new[]{"unfit","unfit"},new[]{"suspected","suspected"},new[]{"unstable","unstable"},new[]{"yak","yak_faults"},new[]{"practice","only_practice"}})if(Value(r,p[1])!="")text.Add(String.Format(L("advice."+p[0]),TasksOf(Raw(r,p[1]))));return String.Join(" ",text);
+    static string Advice(Data r,bool failed=true){
+        var text=new List<string>();foreach(var p in new[]{new[]{"settings","tunable"},new[]{"unfit","unfit"},new[]{"suspected","suspected"},new[]{"unstable","unstable"},new[]{"yak","yak_faults"},new[]{"practice","only_practice"}})if(Value(r,p[1])!="" && (failed || p[0]!="unfit"))text.Add(String.Format(L("advice."+p[0]),TasksOf(Raw(r,p[1]))));return String.Join(" ",text);
     }
     void TestsPage(){
         ResultHead(true);if(reportDays!=period)ReadReport();var from=period==0?DateTime.MinValue:DateTime.Now.AddDays(-period);
@@ -110,7 +110,7 @@ sealed partial class Calibration {
     void TestPage(){
         if(openTest==null){Turn("results.tests");return;}
         Top(L("page.test"),Nice(Value(openTest,"model"))+" · "+Day(When(openTest))+" · "+String.Format(L("say.completed"),Value(openTest,"passed"),Number(openTest,"tasks")-Faults(openTest))+(Faults(openTest)==0?"":" · "+String.Format(L("say.not_counted"),Faults(openTest))));var must=TasksOf(Raw(openTest,"must_failed"));
-        if(must!="")Put(Notice("warn",L("say.unsafe"),L("say.unsafe_help")+" ("+must+")"));var advice=Advice(openTest);if(advice!="")Put(Notice("info",L("models.advice"),advice));
+        if(must!="")Put(Notice("warn",L("say.unsafe"),L("say.unsafe_help")+" ("+must+")"));var advice=Advice(openTest,false);if(advice!="")Put(Notice("info",L("models.advice"),advice));
         // Each task is stored when it ends, the test itself at the end: its tasks are the last ones of this model up to then.
         int many=(int)(Number(openTest,"tasks")+Number(openTest,"left_out"));var rows=Lines("exam-tasks.jsonl").Where(r=>Value(r,"model")==Value(openTest,"model") && When(r)<=When(openTest)).ToList();rows=rows.Skip(Math.Max(0,rows.Count-many)).ToList();
         Func<Data,string> asked=delegate(Data r){var key="exam."+Value(r,"task");return labels.ContainsKey(key)?L(key):labels.ContainsKey(key+"_1")?L(key+"_1"):"";};
