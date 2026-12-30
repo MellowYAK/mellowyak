@@ -645,7 +645,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     def leader(g):return choose(g["rows"])
     def leaders():return sorted([r for g in groups if (r:=leader(g))],key=rank)
     stand=lift["key"] if lift else "" # The base of an improvement stands as the best until another one was confirmed.
-    def champion():return all_local.get(stand) or lift if lift else choose(all_local.values())
+    def champion():return all_local.get(stand) or lift if lift else choose([r for r in all_local.values() if r.get("arm") in {g["arm"] for g in groups}])
     def metrics(r):
         return {k:r.get(k) for k in ("cold","warm","cached","cv","older","health","arm","key","reading","writing","first_word","estimated","score","step","ok","right","quality","why")} if r else {}
     def status(g,state):
@@ -823,6 +823,10 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         star=dict(before["result"],layout=before["layout"])
         star.update(history.fields(about,before["layout"]))
     if lift:star=lift # The base stands for "before", whatever the model uses now.
+    # Owner's rule: a search is compared only with the engines and setups that were chosen. A best result of another setup is no starting point here.
+    chosen_arms={g["arm"] for g in groups}
+    elsewhere=star if star and not lift and star.get("arm") not in chosen_arms else None
+    if elsewhere:star=None
     starred=next((g for g in groups if star and g["arm"]==star["arm"]),None)
     if starred and starred is not groups[0] and options.order=="engine" and starred["engine"]==groups[0]["engine"]:
         groups.remove(starred);groups.insert(0,starred)
@@ -960,6 +964,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     elif best.get("key")==baseline.get("key"):reason="current"
     elif session_only(best["layout"]):reason="session"
     elif best not in ranked:reason="outside"
+    # The model keeps a faster setup of another engine or place that was not part of this search.
+    elif elsewhere and elsewhere.get("step") and elsewhere["step"]<=best.get("step",math.inf):reason="outside"
     elif best.get("quality") is None or best.get("right",0)<baseline.get("right",0):reason="quality"
     elif baseline.get("ok") and not optimizer.score(best,options.objective)*(1+floor())<optimizer.score(baseline,options.objective):reason="noise"
     saved=not reason
@@ -968,7 +974,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     elif saved:engine.store(model,best["layout"].get("engine") or "fast",best["layout"],metrics(best),choose=not held)
     gain=round(100*(baseline["step"]/max(.001,best["step"])-1),1) if baseline.get("ok") and best else None
     # Out of the box: the engine as a person installs it. First that of the best result, else the quickest one that was measured.
-    plains=[r for r in all_local.values() if r.get("stage")=="stock" and r.get("ok") and r.get("step")]
+    plains=[r for r in all_local.values() if r.get("stage")=="stock" and r.get("ok") and r.get("step") and str(r.get("arm")).split("|")[0] in {g["build"] for g in groups}]
     # The fair comparison is the first run in the same place. The free choice of the engine stands in where there is none.
     bare=next((r for r in all_local.values() if best and r.get("arm")==best.get("arm") and r["layout"].get("zero") and r.get("ok") and r.get("step")),None)
     plain=bare or next((r for r in plains if best and r.get("build")==best.get("build")),None) or min(plains,key=lambda r:r["step"],default=None)

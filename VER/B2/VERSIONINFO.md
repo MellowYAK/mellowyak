@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.794 A search is compared only with what was chosen
+2026-12-30. From alpha.793. Owner saw Strata running on the P40 alone while 'Before this search' and 'Best found so far' showed llama.cpp split results. The worker took the model's overall star as starting point and the best of every setup as champion. Now a search is compared only with the chosen engines and setups (start point, champion, out-of-the-box); a faster stored setup outside the search stays the model's choice (keep_outside).
+
 ### Alpha.793 Strata tries start with the settings it knows
 2026-12-30. From alpha.792. Owner saw Strata tries on the P40 end in seconds with about 1 GB used. strata.log: 'unknown argument: 8/4/1' — Strata 0.1.97 takes --resident-experts as a switch without a value, and 'unknown argument: --kv-streaming'. resident is now a switch, KV streaming is no longer searched. The run screen draws only the cards of the chosen setups.
 
