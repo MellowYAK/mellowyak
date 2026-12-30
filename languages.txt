@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.841|• Manage engines is one short list; details open under each engine, the installed version first.\n• Results and skills show the same task count everywhere.\n• Try to improve further asks before it starts.\n• Style and colours is a page inside Yak Studio.|• Управление движками — один короткий список; подробности открываются под каждым, установленная версия первая.\n• Результаты и умения везде показывают одинаковый счёт задач.\n• Улучшение спрашивает перед началом.\n• Стиль и цвета — страница внутри Yak Studio.
+whatsnew.842|• Manage engines is one short list; details open under each engine, the installed version first.\n• Results and skills show the same task count everywhere.\n• Try to improve further asks before it starts.\n• Style and colours is a page inside Yak Studio.|• Управление движками — один короткий список; подробности открываются под каждым, установленная версия первая.\n• Результаты и умения везде показывают одинаковый счёт задач.\n• Улучшение спрашивает перед началом.\n• Стиль и цвета — страница внутри Yak Studio.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4953,3 +4953,6 @@ eng.newer_none|You have the newest versions that Yak can check.|У вас сам
 eng.newer_some|A newer version is available: {0}. Open Details and versions to get it.|Есть более новая версия: {0}. Откройте «Подробности и версии», чтобы её получить.
 eng.newer_failed|The engine websites could not be reached. Check the internet connection and try again.|Не удалось связаться с сайтами движков. Проверьте интернет и попробуйте снова.
 eng.checking|Checking the engine websites. This takes a few seconds.|Проверяю сайты движков. Это займёт несколько секунд.
+answer.yes|Yes|Да
+answer.no|No|Нет
+answer.cancel|Cancel|Отмена
