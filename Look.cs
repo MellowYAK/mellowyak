@@ -663,11 +663,37 @@ sealed partial class Yak {
                 var side=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(side,Dock.Right);
                 if(!here){var use=Press(side,"local.use",Role.Second,delegate {if(child!=null)return;configsShown="";savedLocal=name;llama.IsChecked=false;managedSelected=false;provider.SelectedIndex=0;model.Text=name;HostLog("installed_chosen");ListInstalled();});use.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(use,L("local.use")+" "+name);row.Children.Add(side);}
                 var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};var title=Words(name,15,InkMain,here);title.FlowDirection=FlowDirection.LeftToRight;words.Children.Add(title);if(says.Count>0)words.Children.Add(Words(String.Join(" · ",says),14,here?Teal:InkSoft));
+                Dictionary<string,object> layout=null;if(r.TryGetValue("best_layout",out v))layout=v as Dictionary<string,object>;
+                if(layout!=null){var pcRow=found.ContainsKey("pc")?found["pc"] as Dictionary<string,object>:null;words.Children.Add(SetupLine(layout,r.TryGetValue("best_result",out v)?v as Dictionary<string,object>:null,pcRow));}
                 row.Children.Add(words);installedList.Children.Add(new Border {Child=row,Background=Ink("Page"),BorderBrush=Ink(here?"Accent":"Line"),BorderThickness=new Thickness(here?2:1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,6,0,0)});
             }
         }catch(Exception ex){HostLog(ex.GetType().Name);wait.Text=L("local.unread");}
         finally{installedBusy=false;}
         if(installedAgain)ListInstalled();
+    }
+    // What choosing a model will start: the engine (a round sign of its own colour), small pictures of the cards and memory, where it runs and the settings it starts with.
+    static readonly Dictionary<string,string> EngineColours=new Dictionary<string,string>{{"llama","#2F6FE0"},{"base","#2F6FE0"},{"ik","#1F8A9E"},{"strata","#7A3FD1"},{"kobold","#1E9E6A"},{"lmstudio","#D9822B"},{"ollama","#5F6B7A"},{"lemonade","#C9A400"},{"localmaxxer","#B0306A"}};
+    FrameworkElement SetupLine(Dictionary<string,object> layout,Dictionary<string,object> result,Dictionary<string,object> pc){
+        object v;string kind=layout.TryGetValue("engine",out v) && v!=null?Convert.ToString(v):"";if(kind=="")kind="base";string engineName=Configs.Motor(L,layout);
+        var cards=new List<Dictionary<string,object>>();if(pc!=null && pc.TryGetValue("cards",out v) && v is System.Collections.IEnumerable)cards=((System.Collections.IEnumerable)v).OfType<Dictionary<string,object>>().ToList();
+        Func<string,Dictionary<string,object>> card=id=>cards.FirstOrDefault(c=>c.TryGetValue("id",out v) && Convert.ToString(v)==id);
+        Func<string,string> cardName=id=>{var c=card(id);return c==null?id:Configs.Card(Convert.ToString(c["name"]));};
+        string colour;if(!EngineColours.TryGetValue(kind,out colour))colour="#5F6B7A";var brush=(SolidColorBrush)new BrushConverter().ConvertFromString(colour);
+        var strip=new WrapPanel {Margin=new Thickness(0,6,0,0)};
+        var dot=new Border {Width=20,Height=20,CornerRadius=new CornerRadius(10),Background=brush,VerticalAlignment=VerticalAlignment.Center,Child=new TextBlock {Text=engineName.Length>0?engineName.Substring(0,1).ToUpperInvariant():"?",Foreground=Brushes.White,FontWeight=FontWeights.Bold,FontSize=11,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+        var sign=new StackPanel {Orientation=Orientation.Horizontal};sign.Children.Add(dot);sign.Children.Add(new TextBlock {Text=engineName,Margin=new Thickness(6,0,0,0),FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Foreground=Ink(InkMain)});
+        var tag=new Border {CornerRadius=new CornerRadius(12),BorderBrush=brush,BorderThickness=new Thickness(1),Padding=new Thickness(3,2,10,2),Child=sign,VerticalAlignment=VerticalAlignment.Center};
+        System.Windows.Automation.AutomationProperties.SetName(tag,String.Format(L("setup.engine_of"),engineName));strip.Children.Add(tag);
+        var ids=(layout.TryGetValue("cards",out v) && v is System.Collections.IEnumerable && !(v is string)?((System.Collections.IEnumerable)v).Cast<object>().Select(x=>Convert.ToString(x)).Where(x=>x!="").ToList():new List<string>());
+        double layers=layout.TryGetValue("layers",out v) && v!=null?Convert.ToDouble(v,CultureInfo.InvariantCulture):0,out_=layout.TryGetValue("experts_out",out v) && v!=null?Convert.ToDouble(v,CultureInfo.InvariantCulture):0;
+        if(!Configs.Whole(kind) && kind!="ollama"){
+            var devices=ids.Select(id=>{var c=card(id);string n=c==null?id:Convert.ToString(c["name"]);return new DeviceArt.Device {Id=id,Name=n,Vendor=c!=null && c.TryGetValue("vendor",out v)?Convert.ToString(v):"",Mb=c!=null && c.TryGetValue("total",out v)?Convert.ToDouble(v,CultureInfo.InvariantCulture):8192,Display=!System.Text.RegularExpressions.Regex.IsMatch(n,@"Tesla|Instinct|Data ?Center|\b[AHLB]\d{2,3}\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)};});
+            strip.Children.Add(new Viewbox {Height=30,Stretch=Stretch.Uniform,Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center,Child=DeviceArt.Picture(devices,ids.Count==0 || layers>0 && layers<999 || out_>0,ids.Count==0,L)});
+        }
+        strip.Children.Add(new TextBlock {Text=Configs.Place(L,layout,result,cardName),Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap,Foreground=Ink(InkSoft),FontSize=14});
+        var box=new StackPanel();box.Children.Add(strip);
+        string extras=Configs.Extras(L,layout,cardName);if(!String.IsNullOrEmpty(extras))box.Children.Add(Words(String.Format(L("local.starts_with"),extras),13,InkSoft));
+        return box;
     }
     async void FillConfigs(){
         string name=configsShown.Length>0?configsShown:model.Text.Trim();if(configsBusy)return;

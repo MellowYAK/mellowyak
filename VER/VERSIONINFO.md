@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.797 Yak's model list shows what a model starts with
+2026-12-30. From alpha.796. Owner: in Yak's 'Models on this computer' it must be clear what 'Use this model' starts. Each model now shows its engine sign, small pictures of the cards and memory, where it runs and the settings it starts with (local.starts_with). DeviceArt.cs is now also built into HeyYak.exe.
+
 ### Alpha.796 Engine signs on the engine choice and engines page
 2026-12-30. From alpha.795. Engine signs also beside each engine on the speed page's engine choice and on the engines page. Small card pictures without the hardware probe draw server cards (Tesla, Instinct) as they look.
 

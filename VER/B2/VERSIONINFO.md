@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.797 Yak's model list shows what a model starts with
+2026-12-30. From alpha.796. Owner: in Yak's 'Models on this computer' it must be clear what 'Use this model' starts. Each model now shows its engine sign, small pictures of the cards and memory, where it runs and the settings it starts with (local.starts_with). DeviceArt.cs is now also built into HeyYak.exe.
+
 ### Alpha.796 Engine signs on the engine choice and engines page
 2026-12-30. From alpha.795. Engine signs also beside each engine on the speed page's engine choice and on the engines page. Small card pictures without the hardware probe draw server cards (Tesla, Instinct) as they look.
 
