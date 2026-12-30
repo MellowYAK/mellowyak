@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.806
+# Hey Yak · Windows companion · 0.1.0-alpha.807
 
 Hey Yak is a personal assistant for Windows. You say or write what you want, and Yak does it in your programs: it opens, clicks, types, reads and checks. It is made for everybody, and first of all for people who cannot easily use a mouse or a keyboard.
 

@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.807 The live search page answers first
+2026-12-30. From alpha.806. The owner could not tell from the live search page what is running, what the last try gave, and why a setup wins. After consulting on the design: the page now starts with the answer (fastest found, per Yak step, and how much less time than that setup's first run without settings), then one line on the try that just ended (new best kept, or how much longer and not kept, or failed and why), then what runs now with a smaller card picture, then the setups side by side with gold, silver and bronze medals for the three quickest. The setup table now counts stored tries too, so it no longer shows dashes for a setup that the headline calls fastest. One line says what a Yak step is; the four number boxes, reading and writing speeds moved under Show details.
+
 ### Alpha.806 The search page says plainly what was found
 2026-12-30. From alpha.805. The owner could not tell from the search page whether anything faster was found, whether the last try helped, or how the P40 alone compares with the P40 and another card or memory. The live page now opens with one sentence: found faster or not, by what percent against that setup's first run without settings, and what the last try gave against the best before it on its setup (or that it failed and why). Under the four boxes an always visible table puts the setups side by side: first run without settings, best, percent against the first run, tries and state, with a star on the leading setup.
 

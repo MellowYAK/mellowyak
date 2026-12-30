@@ -661,7 +661,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     def status(g,state):
         top=leader(g)
         detail=metrics(top);detail["arm"]=g["arm"]
-        say(event="speed_way",way=g["way"],state=state,tries=count(g),best_step=top["step"] if top else None,error=g.get("error",""),**detail)
+        plain=current(g) # The setup's own first run without settings, measured now or stored from an earlier search.
+        say(event="speed_way",way=g["way"],state=state,tries=count(g),best_step=top["step"] if top else None,first_step=plain["step"] if plain and plain.get("ok") else None,error=g.get("error",""),**detail)
     def ident(layout):return history.fields(about,layout)["key"]
     def current(g):
         key=ident(g["zero"])

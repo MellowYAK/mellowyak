@@ -659,6 +659,7 @@ sealed partial class Calibration {
         if(job==null){Left(B(L("wizard.back"),delegate {Turn("speed");}));return;}
         // One sentence on top that answers the questions a person has: was something faster found, by how much, and did the last try help.
         var headline=T(L("run.head_wait"),17,"Text",true,10);headline.TextWrapping=TextWrapping.Wrap;AutomationProperties.SetLiveSetting(headline,AutomationLiveSetting.Polite);Put(headline);
+        var justNow=T("",15,"Soft",true,10);justNow.TextWrapping=TextWrapping.Wrap;justNow.Visibility=Visibility.Collapsed;AutomationProperties.SetLiveSetting(justNow,AutomationLiveSetting.Polite);Put(justNow);
         var box=new StackPanel();var title=T(L("run.now_testing"),18,"Accent",true);var device=T("",18,"Text",true);
         var counts=T("");var phase=T("");var change=T("",15,"Soft");var eta=T("",15,"Soft");
         // The card says only what is needed at a glance: what runs, how far it is, what happens now and how long is left. The rest is under Show details.
@@ -669,7 +670,7 @@ sealed partial class Calibration {
         var inUse=new HashSet<string>(SelectedArms().SelectMany(x=>Rows(x,"devices")).Select(d=>Value(d,"id")));
         var art=new DeviceArt(Rows(advice,"cards").Where(c=>inUse.Count==0 || inUse.Contains(Value(c,"id"))).Select(c=>{var h=gpus.FirstOrDefault(x=>Value(x,"name")==Value(c,"name"));
             return new DeviceArt.Device {Id=Value(c,"id"),Name=Value(c,"name"),Vendor=Value(c,"vendor"),Mb=Number(c,"total"),Integrated=Yes(c,"integrated"),Display=h==null || Drives(h)};}),L);
-        var artFit=new Viewbox {Stretch=System.Windows.Media.Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,10,0,6),Child=art};
+        var artFit=new Viewbox {Stretch=System.Windows.Media.Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,HorizontalAlignment=HorizontalAlignment.Left,MaxHeight=72,Margin=new Thickness(0,8,0,4),Child=art};
         // The engine of the try sits beside its name, as everywhere in Studio.
         var head=new DockPanel();var signHolder=new ContentControl {VerticalAlignment=VerticalAlignment.Center,Focusable=false};DockPanel.SetDock(signHolder,Dock.Left);head.Children.Add(signHolder);head.Children.Add(device);string signFor=null;
         // A setup or engine that could not run is said plainly, in red, and not passed over as if it had worked.
@@ -678,12 +679,13 @@ sealed partial class Calibration {
         Put(Frame(box,"Page","Line",16));
         // Four numbers that say where the search stands: the first run without settings, the best before this search, the best of all, and the try that just ended.
         var pair=new System.Windows.Controls.Primitives.UniformGrid {Columns=2};
-        var first=new Border();var start=new Border();var best=new Border();var now=new Border();var reason=T("",15,"Soft",false,8);foreach(var b in new[]{first,start,best,now})pair.Children.Add(b);Put(pair);
-        // The setups side by side: the first run without settings of each, its best, and how much the search gained there.
+        var first=new Border();var start=new Border();var best=new Border();var now=new Border();var reason=T("",15,"Soft",false,8);foreach(var b in new[]{first,start,best,now})pair.Children.Add(b);
+        // The setups side by side: the first run without settings of each, its best, and how much the search gained there; the three quickest get a medal.
         var compare=new StackPanel();Put(compare);
+        Put(T(L("run.step_means"),14,"Soft",false,8));
         var ladder=new StackPanel();if(climb!=null){Put(Under(L("improve.title")));Put(T(L("improve.how"),15,"Soft",false,8));Put(Frame(ladder,"Page","Line",14));}
-        Put(T(L("explain.numbers"),13,"Soft",false,8));   // one quiet line: what reading, writing and the step time mean
         var inside=new StackPanel();
+        inside.Children.Add(pair);inside.Children.Add(T(L("explain.numbers"),13,"Soft",false,8));   // what reading, writing and the step time mean
         inside.Children.Add(reason);inside.Children.Add(change);
         var chart=new Canvas {Height=145,ClipToBounds=true,Focusable=true};inside.Children.Add(chart);
         inside.Children.Add(T(L("run.legend"),14,"Soft",false,12));
@@ -748,20 +750,41 @@ sealed partial class Calibration {
              Func<string,Data> zeroOf=a=>all.LastOrDefault(r=>Value(r,"event")=="speed_stock" && Yes(r,"ok") && Value(r,"arm")==a) ?? all.LastOrDefault(r=>Value(r,"event")=="speed_zero" && Yes(r,"ok") && Value(r,"arm")==a);
              Func<string,Data> bestOf=a=>all.Where(r=>Yes(r,"ok") && Value(r,"arm")==a && Number(r,"step")>0).OrderBy(r=>Number(r,"step")).FirstOrDefault();
              Func<Data,double,string> gain=(r,b)=>r==null || b<=0?"":Math.Abs(100*(b/Number(r,"step")-1))<1?L("run.same_as_first"):String.Format(L(b>Number(r,"step")?"run.faster_pct":"run.slower_pct"),Math.Abs(100*(b/Number(r,"step")-1)).ToString("0",CultureInfo.CurrentCulture));
-             string bestArmNow=Value(liveBest,"arm");var z=zeroOf(bestArmNow);var lastTry=all.LastOrDefault(r=>Value(r,"event")=="speed_result");
-             var bestGroup=Rows(speedPlan,"ways").FirstOrDefault(x=>Value(x,"arm")==bestArmNow);string bestName=bestGroup==null?"":Joined(" · ",PlainBuild(Value(bestGroup,"build")),WayName(Value(bestGroup,"requested")));
-             string top=liveBest==null?L("run.head_wait"):z!=null && Number(z,"step")>0 && Number(liveBest,"step")<Number(z,"step")*.99?String.Format(L("run.head_found"),StepOf(liveBest),bestName,gain(liveBest,Number(z,"step")),StepOf(z)):String.Format(L("run.head_none"),StepOf(liveBest),bestName);
-             if(lastTry!=null){int at=all.IndexOf(lastTry);var before=all.Take(at).Where(r=>Yes(r,"ok") && Value(r,"arm")==Value(lastTry,"arm") && Number(r,"step")>0).OrderBy(r=>Number(r,"step")).FirstOrDefault();
-                top+="\n"+(!Yes(lastTry,"ok")?String.Format(L("run.head_last_failed"),Why(Value(lastTry,"why"))):before==null?String.Format(L("run.head_last_first"),StepOf(lastTry)):String.Format(L("run.head_last"),StepOf(lastTry),gain(lastTry,Number(before,"step"))));}
-             headline.Text=top;
-             compare.Children.Clear();
+             Func<string,Data> wayOf=a=>wayNow.ContainsKey(a)?wayNow[a]:null;
+             // A setup's first run and best come from the worker, which counts the stored tries too; this search's rows fill in until it says.
+             Func<string,double> firstStep=a=>{var st=wayOf(a);if(st!=null && Number(st,"first_step")>0)return Number(st,"first_step");var zr=zeroOf(a);return zr==null?0:Number(zr,"step");};
+             Func<string,double> bestStep=a=>{var st=wayOf(a);double b1=st==null?0:Number(st,"best_step");var br=bestOf(a);double b2=br==null?0:Number(br,"step");return b1>0 && b2>0?Math.Min(b1,b2):Math.Max(b1,b2);};
+             Func<double,string> secs=v=>String.Format(L("report.seconds"),v.ToString("0.0",CultureInfo.CurrentCulture));
+             Func<double,double,string> less=(v,b)=>b<=0 || v<=0?"":Math.Abs(100*(1-v/b))<1?L("run.same_as_first"):v<b?String.Format(L("run.less_time"),(100*(1-v/b)).ToString("0",CultureInfo.CurrentCulture)):String.Format(L("run.times_as_long"),(v/b).ToString("0.0",CultureInfo.CurrentCulture));
              var ways=Rows(speedPlan,"ways");
+             Func<string,string> setupName=a=>{var g=ways.FirstOrDefault(x=>Value(x,"arm")==a);return g==null?"":WayName(Value(g,"requested"));};
+             var ranked=ways.Select(x=>Value(x,"arm")).Where(a=>bestStep(a)>0).OrderBy(a=>bestStep(a)).ToList();
+             string lead=ranked.FirstOrDefault()??"";
+             string top;
+             if(lead==""){top=L("run.head_wait");}
+             else{double bs=bestStep(lead),fs=firstStep(lead);
+                 top=String.Format(L("run.head_fastest"),secs(bs),setupName(lead))+(fs>0 && bs<fs*.99?"\n"+String.Format(L("run.head_vs_first"),less(bs,fs),secs(fs)):fs>0?"\n"+L("run.head_not_yet"):"");}
+             var lastTry=all.LastOrDefault(r=>Value(r,"event")=="speed_result");
+             string just="";
+             if(lastTry!=null){string a=Value(lastTry,"arm");double v=Number(lastTry,"step"),b=bestStep(a);
+                 just=!Yes(lastTry,"ok")?String.Format(L("run.just_failed"),setupName(a),Why(Value(lastTry,"why"))):Yes(lastTry,"better")?String.Format(L("run.just_better"),setupName(a),secs(v)):String.Format(L("run.just_worse"),setupName(a),secs(v),less(v,b));}
+             headline.Text=top;justNow.Text=just;justNow.Visibility=just==""?Visibility.Collapsed:Visibility.Visible;
+             justNow.Foreground=Ink(lastTry!=null && Yes(lastTry,"ok") && Yes(lastTry,"better")?"Success":lastTry!=null && !Yes(lastTry,"ok")?"Danger":"Soft");
+             compare.Children.Clear();
              if(ways.Count>0){
                  compare.Children.Add(Under(L("run.compare_title")));
-                 compare.Children.Add(LiveTable(new[]{L("col.way"),L("run.col_first"),L("run.col_best"),L("run.col_gain"),L("col.tries"),L("col.state")},new[]{2.6,1.2,1.2,1.3,.7,1.6},ways.Select(wy=>{
-                     string a=Value(wy,"arm");var zr=zeroOf(a);var br=bestOf(a);Data st;wayNow.TryGetValue(a,out st);
-                     return new Line {Cells=new[]{Joined(" · ",PlainBuild(Value(wy,"build")),WayName(Value(wy,"requested"))),zr==null?"–":StepOf(zr),br==null?"–":StepOf(br)+(a==bestArmNow?" ★":""),zr==null || br==null?"–":gain(br,Number(zr,"step")),all.Count(r=>Value(r,"event")=="speed_result" && Value(r,"arm")==a).ToString(),st==null?L("way.waiting"):WayState(st)}};
-                 }).ToList()));
+                 var grid=new Grid {Margin=new Thickness(0,4,0,4)};
+                 foreach(double share in new[]{.45,2.6,1.2,1.2,1.5,.7,1.4})grid.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(share,GridUnitType.Star)});
+                 var heads=new[]{"",L("col.way"),L("run.col_first"),L("run.col_best"),L("run.col_gain"),L("col.tries"),L("col.state")};
+                 grid.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+                 for(int c=0;c<heads.Length;c++){var h=T(heads[c],14,"Accent",true);h.Margin=new Thickness(6,6,6,6);h.TextWrapping=TextWrapping.Wrap;Grid.SetColumn(h,c);grid.Children.Add(h);}
+                 foreach(var wy in ways){string a=Value(wy,"arm");var st=wayOf(a);double fs=firstStep(a),bs=bestStep(a);int place=ranked.IndexOf(a)+1;
+                     int row=grid.RowDefinitions.Count;grid.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+                     if(place>=1 && place<=3){var m=Medal(place);Grid.SetRow(m,row);grid.Children.Add(m);}
+                     var cells=new[]{Joined(" · ",PlainBuild(Value(wy,"build")),WayName(Value(wy,"requested"))),fs>0?secs(fs):"–",bs>0?secs(bs):"–",fs>0 && bs>0?less(bs,fs):"–",st!=null?Value(st,"tries"):all.Count(r=>Value(r,"event")=="speed_result" && Value(r,"arm")==a).ToString(),st==null?L("way.waiting"):WayState(st)};
+                     for(int c=0;c<cells.Length;c++){var t=T(cells[c],14,"Text",place==1 && c==2);t.Margin=new Thickness(6,6,6,6);t.TextWrapping=TextWrapping.Wrap;Grid.SetRow(t,row);Grid.SetColumn(t,c+1);grid.Children.Add(t);}
+                     AutomationProperties.SetName(grid,L("run.compare_title"));}
+                 compare.Children.Add(Frame(grid,"Page","Line",8));
              }}
             SpeedChart(chart);tables.Children.Clear();SpeedTables(tables);
         };
@@ -800,6 +823,14 @@ sealed partial class Calibration {
             var dotKey=new System.Windows.Shapes.Ellipse {Width=8,Height=8,Fill=colours[arms.IndexOf(a)%colours.Length]};Canvas.SetLeft(dotKey,keyX);Canvas.SetTop(dotKey,2);chart.Children.Add(dotKey);
             var word=T(label,12,"Soft");Canvas.SetLeft(word,keyX+12);Canvas.SetTop(word,-3);chart.Children.Add(word);keyX+=24+label.Length*6.5;}
         AutomationProperties.SetName(chart,String.Format(L("run.chart_summary"),Rate(rows[0],"writing"),rows.Max(r=>Number(r,"writing")),samples.Count));
+    }
+    // A small gold, silver or bronze medal with its place number, for the three quickest setups.
+    FrameworkElement Medal(int place){
+        string[] fill={"#D4A017","#A7ADB4","#B87333"};
+        var g=new Grid {Width=22,Height=22,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,4,2,4)};
+        g.Children.Add(new System.Windows.Shapes.Ellipse {Fill=new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(fill[place-1]))});
+        g.Children.Add(new TextBlock {Text=place.ToString(CultureInfo.CurrentCulture),Foreground=System.Windows.Media.Brushes.White,FontWeight=FontWeights.Bold,FontSize=12,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center});
+        AutomationProperties.SetName(g,L("run.place_"+place));return g;
     }
     // Read-only live rows have no selection, row indices or automatically generated column peers.
     FrameworkElement LiveTable(string[] heads,double[] shares,IEnumerable<Line> lines){
