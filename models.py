@@ -136,6 +136,16 @@ def unload(model):
     """Frees the cards of a model that Ollama holds, so that the next one finds room."""
     try:ask("/api/generate",dict(model=model,keep_alive=0),20);time.sleep(1.5)
     except (OSError,ValueError):pass
+def free_cards():
+    """Owner's rule: Studio holds nothing on any card. Yak's own engine leaves, and every model that Ollama holds is unloaded, so a test measures only what was chosen."""
+    engine.release()
+    try:loaded=[m.get("name") for m in json.loads(urllib.request.urlopen(SERVER+"/api/ps",timeout=5).read()).get("models",[])]
+    except (OSError,ValueError):loaded=[]
+    for name in loaded:
+        try:ask("/api/generate",dict(model=name,keep_alive=0),20)
+        except (OSError,ValueError):pass
+    if loaded:time.sleep(1.5)
+    return loaded
 class Ollama:
     """The usual way, as Yak works without a stored layout. It answers in the same form as the engine."""
     def __init__(self,model,options,url=SERVER):self.model=model;self.options=options;self.url=url
@@ -679,7 +689,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     checks=not options.no_checks and (continuing or total>=20)
     def fits_checks(seconds):
         return checks and check_time+seconds<=.05*(time.monotonic()-started) and time.time()+seconds<end
-    engine.release()
+    say(event="speed_freed",ollama=free_cards()) # Nothing else stays on the cards while this search measures.
     def climb(g):
         """One setting after another around the result that the person chose."""
         nonlocal total,stand
@@ -890,7 +900,7 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
         if not active:break
         previous=number
         for g in active:
-            target=count(g)+max(1,options.rounds_block)-int(turn==0 and g is groups[0] and not star and number==1) if continuing else (count(g)+min(10,total-number) if turn else 3) if adaptive else g["tries_planned"]
+            target=count(g)+max(1,options.rounds_block)-int(turn==0 and g is groups[0] and not star and number==1) if continuing else max(g["tries_planned"],count(g)+1) if adaptive else g["tries_planned"]
             g["target"]=target
             if not more():break
             if turn==0:
@@ -1373,6 +1383,7 @@ def main():
     ap.add_argument("--build-offer")
     ap.add_argument("--build-get")
     ap.add_argument("--build-remove")
+    ap.add_argument("--free-cards",action="store_true")
     ap.add_argument("--engine-place")
     ap.add_argument("--place-what",default="program")
     ap.add_argument("--place-folder",default="")
@@ -1492,6 +1503,7 @@ def main():
     if a.layout:return own_layout(a.layout,a.values)
     if a.engine:return run_with(a.engine,a.name)
     if a.standard:keep(a.standard,None);engine.choose(a.standard,"");engine.hold(a.standard,False);return say(event="standard",model=a.standard)
+    if a.free_cards:return say(event="freed",ollama=free_cards())
     if a.use:
         if not any(m["name"]==a.use for m in installed()[1]):raise SystemExit("not installed")
         old=studio.switch(a.use,"0")[11];studio.reopen();return say(event="used",model=a.use,before=old)

@@ -6762,6 +6762,12 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.803 One setup after another, and nothing beside a test
+2026-12-30. From alpha.802. Also: a speed search finishes one setup before the next (planner no longer jumps by rank in the adaptive mode), and while Studio holds its measuring lock Yak's own engine does not load a model (engine.studio_measuring). Seen in the owner's GUI-Owl run: Ollama held Qwen3.5-4B (7.9 GB) on the Tesla P40 during the test, so tries measured 14 s against 10 s.
+
+### Alpha.802 Studio frees every card
+2026-12-30. From alpha.801. Owner's rule: whenever Studio opens, and before any test, nothing stays on any card. models.py free_cards() releases Yak's own engine and unloads every model Ollama holds (/api/ps then keep_alive 0); Studio runs --free-cards when its window first shows, and every speed search does it before measuring. Seen: during a Studio test of GUI-Owl, Ollama held Qwen3.5-4B (7.9 GB) on the Tesla P40 beside it.
+
 ### Alpha.801 A model without a measured setup is changed to at once
 2026-12-30. From alpha.800. Owner chose gui-owl-1.5-8b (no measured setup): the panel waited 86 s and more while the earlier gpt-oss engine stayed on the Tesla P40. Cause: engine.py --ready returned at once for a model without a stored setup, so the old engine was never released and nothing reported an outcome. Now ready() frees the cards, lets Ollama load such a model (or reports that Ollama does not have it), and writes the outcome to engine-ready.json, which the switch panel reads for every change (ready, Ollama, failed, why).
 

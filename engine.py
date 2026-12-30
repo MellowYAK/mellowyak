@@ -557,8 +557,18 @@ def lives(owner):
     import psutil
     try:return abs(psutil.Process(owner[0]).create_time()-owner[1])<2
     except (psutil.Error,IndexError,TypeError):return False
+def studio_measuring():
+    """True while Studio measures a model: then Yak puts nothing on the cards, so the numbers are only those of the chosen model."""
+    import msvcrt
+    try:file=open(HOME/"model-studio.lock","a+b")
+    except OSError:return False
+    try:
+        file.seek(0);msvcrt.locking(file.fileno(),msvcrt.LK_NBLCK,1);file.seek(0);msvcrt.locking(file.fileno(),msvcrt.LK_UNLCK,1);return False
+    except OSError:return True
+    finally:file.close()
 def ensure(model,check=lambda:None,limit=240,owner=None,loading=lambda:None,again=False):
     """The port where this model answers with its stored layout. Nothing when there is none, or when it could not start. With an owner the model stays on the cards as long as that Yak is open, and leaves them with it."""
+    if owner and studio_measuring():return None # Yak waits while Studio measures; Studio's own runs have no owner.
     one=chosen(model)
     if not one:awake();return None
     now=read(NOW);mark=json.dumps(one["layout"],sort_keys=True)
@@ -638,7 +648,7 @@ def ready(model):
     import psutil
     try:host=psutil.Process(os.getppid());owner=[host.pid,host.create_time()] if host.name().lower()=="heyyak.exe" else None
     except psutil.Error:owner=None
-    if not owner:return
+    if not owner or studio_measuring():return
     began=time.time()
     def told(ok,kind,why=""):write(READY,dict(model=model,ok=ok,kind=kind,why=why,time=time.time(),began=began))
     if not chosen(model):

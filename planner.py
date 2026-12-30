@@ -74,8 +74,5 @@ def ordered(groups,turn,adaptive,continuing,leader,rank):
     if continuing:
         index=turn%len(groups)
         return groups[index:]+groups[:index]
-    if adaptive and turn:
-        ranked=sorted((g for g in groups if leader(g)),key=lambda g:rank(leader(g)))
-        if turn%3==0 and len(ranked)>1 and leader(ranked[1])["step"]<=leader(ranked[0])["step"]*1.15:return ranked[1:2]
-        return ranked[:1]
+    # Owner's rule: one setup is finished before the next begins, in the order that was planned. No jumping between setups.
     return groups
