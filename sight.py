@@ -181,7 +181,7 @@ def measure(models,about,layout,data,passes,devices):
         if not server.ready:return None if stop.is_set() else dict(bad,why="no_room" if engine.ran_out(server) else "failed")
         images={t["picture"]:packed(SET/(t["picture"]+".png"),layout.get("side")) for t in targets};sizes={k:Image.open(SET/(k+".png")).size for k in images}
         def ask(target):
-            return server.chat([dict(role="user",content=[dict(type="image_url",image_url=dict(url=images[target["picture"]])),dict(type="text",text=ASK.format(target["what"]))])],30,180,cache_prompt=False)["choices"][0]["message"]["content"].strip()
+            return server.chat([dict(role="user",content=[dict(type="image_url",image_url=dict(url=images[target["picture"]])),dict(type="text",text=ASK.format(target["what"]))])],30,180,cache_prompt=False,chat_template_kwargs=dict(enable_thinking=False))["choices"][0]["message"]["content"].strip()
         ask(targets[0]) # The first answer after loading is slower for reasons that are not the settings.
         times=[];far=[];score=[];right={g:[0,0] for g in GROUPS};lost={};most=dict(used())
         for turn in range(passes):
@@ -240,8 +240,8 @@ def search(models,model,setups,passes,fresh=False):
         say(event="eyes_pictures");data=prepare(stop.is_set)
         if stop.is_set():return end("stopped")
         if not data:return end("pictures")
-    import devices as probe
-    info=probe.probe(cache=True);cards=probe.devices(info,here);own=about.get("model_id") or history.identify(about["file"]);start=dict(engine=kind) if kind else {};ident=lambda layout:history.fields(about,layout)["key"];number=0;ran=False
+    import hardware
+    info=hardware.probe(cache=True);cards=hardware.devices(info,here);own=about.get("model_id") or history.identify(about["file"]);start=dict(engine=kind) if kind else {};ident=lambda layout:history.fields(about,layout)["key"];number=0;ran=False
     say(event="eyes_set",targets=len(data["targets"]),groups={g:sum(t["group"]==g for t in data["targets"]) for g in GROUPS})
     def one(stage,setup,layout,change,again=False):
         """The stored result of this setting, or a new one. Nothing when the person stopped."""
