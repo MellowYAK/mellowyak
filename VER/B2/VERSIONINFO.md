@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.793 Strata tries start with the settings it knows
+2026-12-30. From alpha.792. Owner saw Strata tries on the P40 end in seconds with about 1 GB used. strata.log: 'unknown argument: 8/4/1' — Strata 0.1.97 takes --resident-experts as a switch without a value, and 'unknown argument: --kv-streaming'. resident is now a switch, KV streaming is no longer searched. The run screen draws only the cards of the chosen setups.
+
 ### Alpha.792 A search shows only what was chosen
 2026-12-30. From alpha.791. Owner rule: a search runs only the engine and setup that were chosen and says plainly when it cannot. Studio's run screen now takes its 'before' and 'best' only from the chosen engines and setups (it showed the split llama.cpp best while Strata on the P40 alone ran). A search that ran no try shows the reason of each setup (run.nothing_tried) and is not shown as a finished search or added to the results.
 

@@ -97,7 +97,7 @@ def settings(kind,seed,flags=None):
     if kind=="lmstudio":return {"C":{"batch":[128,256,512,1024]},"M":{"flash":["on","off"],"talk":["memory","device"]}}
     if kind=="strata":
         return {"C":{"batch":[256,512,1024,2048],"adapt_every":[4,8,16],"adapt_swaps":[1,2,4],"adapt_decay":[.8,.95]},
-                "M":{"kv":["int8","q4_0","k8v4"],"kv_streaming":[True],"reserve":[512,1024,2048],"resident":[1,2,4,8],"dense":[True],"prefetch":[1],"pin_gib":[1,2]}}
+                "M":{"kv":["int8","q4_0","k8v4"],"reserve":[512,1024,2048],"resident":[True],"dense":[True],"prefetch":[1],"pin_gib":[1,2]}}
     if kind=="mistral":
         if flags is None:
             exe,env,_=engine.for_layout(seed)

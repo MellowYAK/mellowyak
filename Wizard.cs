@@ -662,7 +662,9 @@ sealed partial class Calibration {
         var progress=new ProgressBar {Height=8,Minimum=0,Maximum=1,Margin=new Thickness(0,8,0,8)};AutomationProperties.SetName(progress,L("run.progress"));
         // A drawing of this computer's devices, built from what the probe found; the ones in use light up and move with the phase.
         var gpus=Rows(Part(advice,"hardware"),"gpus");
-        var art=new DeviceArt(Rows(advice,"cards").Select(c=>{var h=gpus.FirstOrDefault(x=>Value(x,"name")==Value(c,"name"));
+        // Only the cards of the setups that this search runs are drawn.
+        var inUse=new HashSet<string>(SelectedArms().SelectMany(x=>Rows(x,"devices")).Select(d=>Value(d,"id")));
+        var art=new DeviceArt(Rows(advice,"cards").Where(c=>inUse.Count==0 || inUse.Contains(Value(c,"id"))).Select(c=>{var h=gpus.FirstOrDefault(x=>Value(x,"name")==Value(c,"name"));
             return new DeviceArt.Device {Id=Value(c,"id"),Name=Value(c,"name"),Vendor=Value(c,"vendor"),Mb=Number(c,"total"),Integrated=Yes(c,"integrated"),Display=h==null || Drives(h)};}),L);
         var artFit=new Viewbox {Stretch=System.Windows.Media.Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,10,0,6),Child=art};
         foreach(var t in new FrameworkElement[]{title,device,artFit,counts,progress,phase,eta})box.Children.Add(t);

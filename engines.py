@@ -393,10 +393,12 @@ class Strata(engine.Server):
         put("--prompt-cache-every","1024");put("--prompt-cache","16");put("--conversation-cache-min-tokens","2000")
         # Yak puts the newest state of the screen into the last message of the person. The place before it is kept, so that only the new state is read.
         put("--tail-role-token",self.person_token(words))
-        for key,flag in (("kv","--kv"),("reserve","--vram-reserve-mib"),("resident","--resident-experts"),("adapt_every","--adapt-every"),("adapt_swaps","--adapt-swaps"),("adapt_decay","--adapt-decay")):
+        for key,flag in (("kv","--kv"),("reserve","--vram-reserve-mib"),("adapt_every","--adapt-every"),("adapt_swaps","--adapt-swaps"),("adapt_decay","--adapt-decay")):
             if key in layout:put(flag,str(layout[key]))
         indices=[c[4:] for c in layout.get("cards",[]) if re.fullmatch(r"CUDA\d+",c)]
         if len(indices)>1:put("--gpus",",".join(indices))
+        # Strata takes --resident-experts as a switch without a value; a number after it is refused as an unknown argument.
+        if layout.get("resident") and "--resident-experts" not in words:words.append("--resident-experts")
         if layout.get("kv_streaming") and "--kv-streaming" not in words:words.append("--kv-streaming")
         config.update(args=words,gpu=self.card(layout),host="127.0.0.1",open_browser=False,drafting="mtp" if guesses else "off",log=str(self.LOG))
         config["thinking"]=config["ui_thinking_written"]="on" if layout.get("think") else "off"
