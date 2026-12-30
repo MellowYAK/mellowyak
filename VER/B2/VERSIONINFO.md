@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.791 A setup is not ended while untried settings remain
+2026-12-30. From alpha.790. Owner saw: Studio, Strata ticked, Tesla P40 only, Start 10 new tries; after 3 s the results page said everything was tried, 0 new tests. Cause: when the settings that mattered (here only the batch) had all their values tried, the wider search looked only among those and gave up, so the setup was marked as having nothing left (overnight Strata on the P40 also stopped at 18 tries this way). Now it falls back to all settings. Also seen overnight: Strata on both cards failed three times with 'unknown argument: --gpus' (an IQ pack runs native on one card), so that setup is marked not compatible.
+
 ### Alpha.790 What is new after an update
 2026-12-30. From alpha.789. Yak and Studio each show once, after an update, what is new in the running version (WhatsNew.cs, keys whatsnew.title and whatsnew.N). Studio now embeds VERSION. CHANGELOG brought up to date for 784-790. Not installed yet, so the overnight speed search of 789 keeps running.
 

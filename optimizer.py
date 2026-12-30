@@ -313,8 +313,11 @@ def propose(g,about,top,rank,seen,options,continuing,least=.03):
             if fresh(candidate):return "refine",candidate
     # When screening and refining are used up before the tries the person set, the search goes on among the remaining values, so a setup gets the number of tries that was asked for.
     if True:
-        result=tpe({k:v for k,v in table.items() if k in strong and k not in ALLOWED_ENV} or {k:v for k,v in table.items() if k not in ALLOWED_ENV},base,rows,rank,rng,fresh)
-        if result:return "audit",result
+        # First among the settings that mattered; when every value of those was tried, among all of them, so a setup is not ended while untried settings remain.
+        wide={k:v for k,v in table.items() if k not in ALLOWED_ENV}
+        for space in ({k:v for k,v in wide.items() if k in strong},wide):
+            result=tpe(space,base,rows,rank,rng,fresh) if space else None
+            if result:return "audit",result
     return None
 
 def score(row,objective,reading_floor=0):
