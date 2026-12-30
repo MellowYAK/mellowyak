@@ -116,7 +116,7 @@ sealed partial class Calibration {
             // One short line a person can compare at a glance; sizes, tokens/s and counts are under Settings and details.
             var best=Part(m,"best_result");string fit=Value(m,"fit");
             var text=Joined(" · ",L(Yes(m,"sees")?"say.sees":"say.blind"),L("fit."+(fit==""?"card":fit=="card" && Number(m,"table_gb")>0?"card_memory":fit)),String.Format(L("size.short"),Number(m,"gb").ToString("0.0",CultureInfo.CurrentCulture)))+"\n"+
-                Joined(" · ",Number(m,"tasks")==0?L("say.skills_not_tested"):String.Format(L("say.completed"),Value(m,"done"),Value(m,"tasks")),Number(m,"in_use_step")>0?String.Format(L("say.in_use_step"),String.Format(L("report.seconds"),Number(m,"in_use_step").ToString("0.0",CultureInfo.CurrentCulture))):"",
+                Joined(" · ",Number(m,"tasks")==0?L("say.skills_not_tested"):String.Format(L("say.completed"),Value(m,"done"),Value(m,"tasks")),Number(m,"in_use_step")>0?String.Format(L(now?"say.in_use_step":"say.saved_step"),String.Format(L("report.seconds"),Number(m,"in_use_step").ToString("0.0",CultureInfo.CurrentCulture))):"",
                     Number(m,"fastest_step")>0 && (Number(m,"in_use_step")<=0 || Number(m,"fastest_step")<Number(m,"in_use_step")*.99)?String.Format(L("say.fastest_known"),String.Format(L("report.seconds"),Number(m,"fastest_step").ToString("0.0",CultureInfo.CurrentCulture))):"");
             var more=Sizes.Of(m,L)+" · "+L(Yes(m,"sees")?"say.sees":"say.blind")+" · "+Skilled(m)+(Number(m,"tried")>0?" · "+String.Format(L("say.configs_measured"),Value(m,"tried")):"")+(Number(m,"best_writing")>0?"\n"+String.Format(L("say.best_speed"),Value(m,"best_reading"),Value(m,"best_writing"),FirstWord(m))+(Value(m,"best_quality")!=""?" · "+String.Format(L("say.best_quality"),Value(m,"best_quality")):" · "+String.Format(L("say.best_right"),Value(m,"best_right"),Value(m,"best_of"))):"")+(Value(m,"fit")=="too_big"?" · "+L("say.too_big"):Value(m,"fit")!="card"?" · "+L("say.slow_here"):"");
             var used=Part(m,"best_layout");
@@ -270,7 +270,7 @@ sealed partial class Calibration {
                 var bigT=T(big,15,"Text",true,0);bigT.HorizontalAlignment=HorizontalAlignment.Right;price.Children.Add(bigT);
                 if(cost>0){var small=T(L(measured?"net.measured":"net.estimated"),13,"Soft",false,0);small.HorizontalAlignment=HorizontalAlignment.Right;price.Children.Add(small);}
                 DockPanel.SetDock(price,Dock.Right);inside.Children.Add(price);
-                bool recommended=t!=null && t[1]==t[2];
+                bool recommended=t!=null && t[1]==t[2] && Tried.Where(x=>x[1]==x[2]).OrderBy(x=>Double.Parse(x[3],CultureInfo.InvariantCulture)).First()[0]==id;
                 string line=String.Join(" · ",new[]{L(can?"net.sees":"net.cannot_see"),t!=null?String.Format(L("net.passed"),t[1],t[2]):L("net.not_tested")});
                 var named=Named(NetName(m),line,!local && id==model?L("say.current"):recommended?L("net.recommended"):"");
                 named.ToolTip=id+(Value(m,"about")==""?"":"\n\n"+Value(m,"about"));inside.Children.Add(named);
@@ -400,11 +400,14 @@ sealed partial class Calibration {
         }
         Put(Buttons(B(L("arm.install"),delegate {Go("engines");},"Plain")));
     }
+    bool alreadyFastest;
     void SpeedPage(){
         Top(L("page.speed"),local?String.Format(L("say.on_pc"),Friendly(model)):Friendly(model));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
         var known=local?Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"ok") && Value(r,"way")!="ollama" && Value(r,"way")!="stock"):null;
         {var inUse=Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"star") && Yes(r,"ok"));var fastest=Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"ok"));
-         if(fastest!=null)Put(T(Joined("   ·   ",inUse==null?"":String.Format(L("speed.in_use"),StepOf(inUse)),String.Format(L("speed.fastest_known"),StepOf(fastest))),16,"Text",true,6));
+         alreadyFastest=fastest!=null && inUse!=null && Number(inUse,"step")<=Number(fastest,"step")*1.01;
+         if(alreadyFastest)Put(T(String.Format(L("speed.already_fastest"),StepOf(inUse)),16,"goodText",true,6));
+         else if(fastest!=null)Put(T(Joined("   ·   ",inUse==null?"":String.Format(L("speed.in_use"),StepOf(inUse)),String.Format(L("speed.fastest_known"),StepOf(fastest))),16,"Text",true,6));
          if(fastest!=null && !Yes(fastest,"star") && !Yes(fastest,"session_only") && (inUse==null || Number(inUse,"step")>Number(fastest,"step")*1.01)){string fid=Value(fastest,"id");var use=B(L("res.use"),delegate {starring=fid;Star();},"Primary","UseFastestNow");use.HorizontalAlignment=HorizontalAlignment.Left;use.Margin=new Thickness(0,0,0,12);use.IsEnabled=job==null;Put(use);}}
         if(known==null)speedGoal="find";
         if(known!=null){
@@ -528,7 +531,7 @@ sealed partial class Calibration {
         {var reset=B(L("adv.restore"),delegate {testMode="even";objective="balanced";recheck=true;webTips=true;pauseWork=null;lengthPreset="standard";budgetUnit="per_way";perWay=10;Draw();},"Plain","RestoreRecommended");reset.HorizontalAlignment=HorizontalAlignment.Left;reset.Margin=new Thickness(0,12,0,0);inside.Children.Add(reset);}
         var more=new Expander {Header=T(L("advice.advanced"),16,"Text",true),Content=inside,IsExpanded=advancedOpen,Margin=new Thickness(0,0,0,12)};AutomationProperties.SetName(more,L("advice.advanced"));
         more.Expanded+=delegate {advancedOpen=true;};more.Collapsed+=delegate {advancedOpen=false;};Put(more);
-        Left(B(L("wizard.back"),back));if(known==null && local)Left(B(L("tests.load"),delegate {TestFile(false);},"Plain","TestLoad"));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));Right(B(L("btn.skip_speed"),delegate {Go("skills");}),start);
+        Left(B(L("wizard.back"),back));if(known==null && local)Left(B(L("tests.load"),delegate {TestFile(false);},"Plain","TestLoad"));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));if(alreadyFastest && start!=null){start.Style=Look("Plain");Right(start,B(L("btn.to_skills"),delegate {Go("skills");},"Primary"));}else Right(B(L("btn.skip_speed"),delegate {Go("skills");}),start);
     }
     // How many tries a way already has on this computer.
     string budgetUnit="per_way",untilTime="07:00",speedGoal="find",lengthPreset="standard";bool picksOpen;
@@ -630,7 +633,8 @@ sealed partial class Calibration {
             long had=(long)Number(arm,"tries_done");sum+=had+target;done+=had;
         }
         fresh=(int)Math.Min(Int32.MaxValue-2,sum-done);
-        return String.Format(L("arm.counts"),arms.Count,sum,done,sum-done);
+        long minutes=(long)Math.Max(1,Math.Ceiling((sum-done)*0.75+arms.Count*0.5));
+        return String.Format(L("arm.counts"),arms.Count,sum,done,sum-done,minutes);
 
     }
     // Reads the hardware and the model once for each model; no model is loaded for this.
@@ -889,7 +893,11 @@ sealed partial class Calibration {
              var lines=new List<Line>();
              Action<string,Data> add=(label,r)=>{if(r==null)return;bool ok=Number(r,"step")>0 && (Value(r,"ok")=="" || Yes(r,"ok"));
                  lines.Add(new Line {Cells=new[]{label,ok?StepOf(r):L("run.failed_short"),place(r),ok?Rate(r,"reading"):"–",ok?Rate(r,"writing"):"–",ok?fw(r):"–"}});};
-             add(L("run.first_plain"),z0);add(L("run.before_search"),liveStart);add(L("run.best_this_search"),liveBest);add(L("run.this_try"),l0);
+             add(L("run.first_plain"),z0);add(L("run.before_search"),liveStart);add(L("run.best_this_search"),liveBest);
+             string lastLabel=L("run.this_try");
+             if(l0!=null && liveBest!=null && Yes(l0,"ok") && Number(l0,"step")>0 && Number(liveBest,"step")>0){double gap=Number(l0,"step")-Number(liveBest,"step");
+                 lastLabel+="\n"+(gap>0.05?String.Format(L("run.slower_not_kept"),gap.ToString("0.0",CultureInfo.InvariantCulture)):L("run.kept"));}
+             add(lastLabel,l0);
              numbers.Children.Clear();
              if(lines.Count>0)numbers.Children.Add(LiveTable(new[]{"",L("col.step_time"),L("col.way"),L("col.reading"),L("col.writing"),L("col.first_word")},new[]{1.8,1.0,2.2,1.1,1.1,1.0},lines));}
             best.Child=StepBox(L("run.best_found"),score,Joined("\n",ratio>1.01?String.Format(L("run.times_before"),ratio.ToString("0.##")):"",bestWay==""?"":WayName(bestWay),Rates(liveBest)),true);
@@ -1007,7 +1015,7 @@ sealed partial class Calibration {
         if(lines.Count>0)tables.Children.Add(LiveTable(new[]{L("col.engine"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.answers"),L("col.tries")},new[]{1.6,1.3,1.3,1.2,2.3,.8},lines));
         if(speedPlan!=null && Rows(speedPlan,"ways").Count>0){
             tables.Children.Add(Under(L("way.title")));
-            tables.Children.Add(LiveTable(new[]{L("col.way"),L("col.state"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.tries")},new[]{2.6,1.8,1.3,1.3,1.2,.8},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"arm"),out now);return new Line {Cells=new[]{PlainBuild(Value(w,"build"))+" · "+WayName(Value(w,"requested")),Value(livePhase,"arm")==Value(w,"arm") && Value(livePhase,"arm")!=""?L("way.testing"):WayState(now),Rate(now,"reading"),Rate(now,"writing"),FirstWord(now),now==null?"0":Value(now,"tries")}};})));
+            tables.Children.Add(LiveTable(new[]{L("col.way"),L("col.state"),L("col.step_time"),L("col.reading"),L("col.writing"),L("col.first_word"),L("col.tries")},new[]{2.6,1.5,1.0,1.2,1.2,1.1,.7},Rows(speedPlan,"ways").Select(w=>{Data now;wayNow.TryGetValue(Value(w,"arm"),out now);return new Line {Cells=new[]{PlainBuild(Value(w,"build"))+" · "+WayName(Value(w,"requested")),Value(livePhase,"arm")==Value(w,"arm") && Value(livePhase,"arm")!=""?L("way.testing"):WayState(now),now==null || Number(now,"best_step")<=0?"–":String.Format(L("report.seconds"),Number(now,"best_step").ToString("0.0",CultureInfo.CurrentCulture)),Rate(now,"reading"),Rate(now,"writing"),FirstWord(now),now==null?"0":Value(now,"tries")}};})));
             var left=Texts(speedPlan,"skipped");if(left.Count>0)tables.Children.Add(T(String.Format(L("way.skipped"),String.Join(" · ",left.Select(WayName))),15,"Soft"));
         }
     }
@@ -1087,7 +1095,7 @@ sealed partial class Calibration {
         {var placesAll=allTries.Where(r=>Yes(r,"ok")).GroupBy(r=>Value(r,"way")).Select(g=>g.First()).ToList();
          if(placesAll.Count>1){
             Put(Under(L("res.compare")));
-            var firsts=Sheet(new[]{L("col.way"),L("run.col_first"),L("res.best_time"),L("res.col_less")},new[]{3.6,1.5,1.3,2.2},placesAll.Select((r,i)=>{var f0=FirstRun(allTries,r);return new Line {Tag=r,Cells=new[]{WayName(Value(r,"way"))+(i==0?" · "+L("run.fastest_tag"):""),f0==null?"–":StepOf(f0),StepOf(r),f0==null || f0==r?"–":LessTime(Number(r,"step"),Number(f0,"step"))}};}).ToList(),delegate {},delegate {});
+            var firsts=Sheet(new[]{L("col.way"),L("run.col_first"),L("res.best_time"),L("res.col_less")},new[]{4.4,1.3,1.3,2.0},placesAll.Select((r,i)=>{var f0=FirstRun(allTries,r);return new Line {Tag=r,Cells=new[]{WayName(Value(r,"way"))+(i==0?" · "+L("run.fastest_tag"):""),f0==null?"–":StepOf(f0),StepOf(r),f0==null || f0==r?"–":LessTime(Number(r,"step"),Number(f0,"step"))}};}).ToList(),delegate {},delegate {});
             AutomationProperties.SetName(firsts,L("res.compare"));Put(Boxed(firsts));
          }}
         // Every number and every test, for whoever wants them.
