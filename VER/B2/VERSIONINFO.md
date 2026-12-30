@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.836 Practice windows and pages from right to left
+2026-12-30. From alpha.835. The practice programs, their questions and the practice web pages are turned for Hebrew and Arabic. Number keys keep their usual order, 7 8 9 from the left.
+
 ### Alpha.835 The skills test knows Stop in the language of the request
 2026-12-30. From alpha.834. Yak speaks the language of the request, so his Stop can be Hebrew while the screens are not. The test and the chat bridge know every word for it.
 

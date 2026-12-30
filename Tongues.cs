@@ -18,6 +18,12 @@ static class Tongues {
     public static bool FromRight {get {return Language>1;}}
     public static FlowDirection Way {get {return FromRight?FlowDirection.RightToLeft:FlowDirection.LeftToRight;}}
     public static CultureInfo Culture {get {var c=(CultureInfo)CultureInfo.GetCultureInfo(new[]{"en-GB","ru-RU","he-IL","ar-EG"}[Language]).Clone();c.DateTimeFormat.Calendar=new GregorianCalendar();return c;}}
+    /// <summary>A practice window, turned like the others. Its drawing areas keep their own places.</summary>
+    public static T Turned<T>(T form) where T:System.Windows.Forms.Form {
+        if(FromRight){form.RightToLeft=System.Windows.Forms.RightToLeft.Yes;form.RightToLeftLayout=true;Lists(form.Controls);}
+        return form;
+    }
+    static void Lists(System.Windows.Forms.Control.ControlCollection all){foreach(System.Windows.Forms.Control one in all){var list=one as System.Windows.Forms.ListView;if(list!=null)list.RightToLeftLayout=true;Lists(one.Controls);}}
     /// <summary>Every text in every language, by key.</summary>
     public static Dictionary<string,string[]> Read(){
         var all=new Dictionary<string,string[]>();
@@ -59,6 +65,7 @@ static class Tongues {
 }
 /// <summary>Windows' own question box, turned for languages that are written from the right.</summary>
 static class AskBox {
+    public static System.Windows.Forms.DialogResult Practice(System.Windows.Forms.IWin32Window owner,string text,string title,System.Windows.Forms.MessageBoxButtons buttons=System.Windows.Forms.MessageBoxButtons.OK){return System.Windows.Forms.MessageBox.Show(owner,text,title,buttons,System.Windows.Forms.MessageBoxIcon.None,System.Windows.Forms.MessageBoxDefaultButton.Button1,Tongues.FromRight?System.Windows.Forms.MessageBoxOptions.RtlReading|System.Windows.Forms.MessageBoxOptions.RightAlign:0);}
     static MessageBoxOptions Way {get {return Tongues.FromRight?MessageBoxOptions.RtlReading|MessageBoxOptions.RightAlign:MessageBoxOptions.None;}}
     static MessageBoxResult Usual(MessageBoxButton buttons){return buttons==MessageBoxButton.OK || buttons==MessageBoxButton.OKCancel?MessageBoxResult.OK:MessageBoxResult.Yes;}
     public static MessageBoxResult Show(Window owner,string text,string title,MessageBoxButton buttons,MessageBoxImage sign,MessageBoxResult first){return owner==null?Show(text,title,buttons,sign,first):MessageBox.Show(owner,text,title,buttons,sign,first,Way);}

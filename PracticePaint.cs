@@ -22,7 +22,7 @@ static class Surprise {
             using(var box=new Forms.Form {Text=text("surprise.title"),ClientSize=new Size(380,150),FormBorderStyle=Forms.FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,StartPosition=Forms.FormStartPosition.CenterParent,ShowInTaskbar=false}){
                 box.Controls.Add(new Forms.Label {Text=text("surprise.text"),Left=18,Top=18,Width=344,Height=60});
                 var close=new Forms.Button {Text=text("surprise.close"),Left=250,Top=100,Width=110,Height=30,DialogResult=Forms.DialogResult.OK};box.Controls.Add(close);box.CancelButton=close;
-                note("surprise","shown");box.ShowDialog(form);note("surprise","closed");
+                note("surprise","shown");Tongues.Turned(box).ShowDialog(form);note("surprise","closed");
             }
         };
         wait.Start();form.FormClosed+=delegate {wait.Dispose();};
@@ -57,7 +57,7 @@ sealed class PracticePaint : Forms.Form {
             var show=new Forms.CheckBox {Text=text("paint.grid"),Checked=grid,Left=18,Top=20,Width=280};box.Controls.Add(show);
             var ok=new Forms.Button {Text=text("studio.ok"),Left=110,Top=84,Width=90,DialogResult=Forms.DialogResult.OK};var cancel=new Forms.Button {Text=text("studio.cancel"),Left=210,Top=84,Width=90,DialogResult=Forms.DialogResult.Cancel};
             box.Controls.Add(ok);box.Controls.Add(cancel);box.AcceptButton=ok;box.CancelButton=cancel;note("paint_settings","opened");
-            if(box.ShowDialog(this)==Forms.DialogResult.OK){grid=show.Checked;sheet.Invalidate();note("paint_settings","grid "+(grid?"on":"off"));}
+            if(Tongues.Turned(box).ShowDialog(this)==Forms.DialogResult.OK){grid=show.Checked;sheet.Invalidate();note("paint_settings","grid "+(grid?"on":"off"));}
         }
     }
     static Rectangle Tool(int i){return new Rectangle(12,14+i*48,40,40);}

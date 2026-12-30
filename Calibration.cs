@@ -341,7 +341,7 @@ sealed partial class Calibration {
         System.Windows.Forms.Form open;lock(places)places.TryGetValue(name,out open);
         if(open!=null){try{open.BeginInvoke(new Action(delegate {open.WindowState=System.Windows.Forms.FormWindowState.Normal;open.Activate();}));}catch(InvalidOperationException){}return;}
         var thread=new System.Threading.Thread(delegate(){
-            System.Windows.Forms.Application.EnableVisualStyles();var form=make();lock(places)places[name]=form;
+            System.Windows.Forms.Application.EnableVisualStyles();var form=(name=="command"?make():Tongues.Turned(make()));lock(places)places[name]=form;
             var presses=new PressFilter(Note,L);System.Windows.Forms.Application.AddMessageFilter(presses);
             try{System.Windows.Forms.Application.Run(form);}finally{lock(places)places.Remove(name);}
         });
@@ -370,7 +370,7 @@ sealed partial class Calibration {
         // Keypad
         var pad=new StackPanel();var display=line("PracticeDisplay","0");display.FontSize=26;display.TextAlignment=TextAlignment.Right;pad.Children.Add(display);
         var modes=new WrapPanel();var simple=new RadioButton {Content=L("practice.simple"),IsChecked=true,MinHeight=40,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,16,4)};var more=new RadioButton {Content=L("practice.more"),MinHeight=40,VerticalContentAlignment=VerticalAlignment.Center};modes.Children.Add(simple);modes.Children.Add(more);pad.Children.Add(modes);
-        var keys=new UniformGrid {Columns=4};var extra=new UniformGrid {Columns=4,Visibility=Visibility.Collapsed};
+        var keys=new UniformGrid {Columns=4,FlowDirection=FlowDirection.LeftToRight};var extra=new UniformGrid {Columns=4,FlowDirection=FlowDirection.LeftToRight,Visibility=Visibility.Collapsed};
         decimal total=0;string typed="",pending="";
         Func<decimal,string> number=delegate(decimal v){return v.ToString("0.########",System.Globalization.CultureInfo.InvariantCulture);};
         Func<bool> settle=delegate {

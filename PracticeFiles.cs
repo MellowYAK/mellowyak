@@ -93,7 +93,7 @@ sealed class PracticeFiles : Forms.Form {
     void OpenChosen(){
         var path=Chosen();if(path==null)return;if(disk.Folders.Contains(path)){place=path;Fill();return;}
         // A window of its own, as in Windows: the files can lie in front of it again. It ends with the practice files.
-        var editor=new PracticeEditor(text,disk,path);FormClosed+=delegate {if(!editor.IsDisposed)editor.Dispose();};editor.Show();editor.Activate();
+        var editor=Tongues.Turned(new PracticeEditor(text,disk,path));FormClosed+=delegate {if(!editor.IsDisposed)editor.Dispose();};editor.Show();editor.Activate();
     }
 }
 // A plain text editor. It asks when changed text would be lost.
@@ -105,7 +105,7 @@ sealed class PracticeEditor : Forms.Form {
         Action save=delegate {disk.Write(path,box.Text);changed=false;};
         file.DropDownItems.Add(new Forms.ToolStripMenuItem(text("pfiles.save"),null,delegate {save();},Forms.Keys.Control|Forms.Keys.S));file.DropDownItems.Add(text("pfiles.close"),null,delegate {Close();});ActiveControl=box;
         FormClosing+=delegate(object s,Forms.FormClosingEventArgs e){
-            if(!changed)return;var answer=Forms.MessageBox.Show(this,text("pfiles.question"),text("pfiles.editor"),Forms.MessageBoxButtons.YesNoCancel);
+            if(!changed)return;var answer=AskBox.Practice(this,text("pfiles.question"),text("pfiles.editor"),Forms.MessageBoxButtons.YesNoCancel);
             if(answer==Forms.DialogResult.Cancel)e.Cancel=true;else if(answer==Forms.DialogResult.Yes)save();
         };
     }

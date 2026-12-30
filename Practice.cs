@@ -59,7 +59,7 @@ sealed class PracticeStudio : Forms.Form {
     void Keep(){done.Push(new List<string>(tracks));undone.Clear();}
     void Swap(Stack<List<string>> from,Stack<List<string>> to){if(from.Count==0)return;to.Push(new List<string>(tracks));tracks.Clear();tracks.AddRange(from.Pop());changed=true;}
     void AddTrack(string kind){Keep();tracks.Add(text(kind));changed=true;}
-    void Tell(string key){Forms.MessageBox.Show(this,text(key),text("studio.title"));}
+    void Tell(string key){AskBox.Practice(this,text(key),text("studio.title"));}
     bool Save(bool always){
         if(always || file.Length==0){var name=AskName("studio.save_title","studio.save_button");if(name==null)return false;file=name;}
         changed=false;return true;
@@ -69,7 +69,7 @@ sealed class PracticeStudio : Forms.Form {
         using(var box=Box(title,360,150)){
             box.Controls.Add(new Forms.Label {Text=text("studio.file_name"),Location=new Point(14,16),AutoSize=true});
             var field=new Forms.TextBox {Location=new Point(14,38),Width=330,MaxLength=60,AccessibleName=text("studio.file_name")};box.Controls.Add(field);
-            Buttons(box,button);return box.ShowDialog(this)==Forms.DialogResult.OK && field.Text.Trim().Length>0?field.Text.Trim():null;
+            Buttons(box,button);return Tongues.Turned(box).ShowDialog(this)==Forms.DialogResult.OK && field.Text.Trim().Length>0?field.Text.Trim():null;
         }
     }
     void Preferences(){
@@ -79,7 +79,7 @@ sealed class PracticeStudio : Forms.Form {
             box.Controls.Add(new Forms.Label {Text=text("studio.volume"),Location=new Point(14,54),AutoSize=true});
             var volume=new Forms.NumericUpDown {Location=new Point(180,50),Width=80,Minimum=0,Maximum=100,Value=50,AccessibleName=text("studio.volume")};box.Controls.Add(volume);
             var auto=new Forms.CheckBox {Text=text("studio.autosave"),Location=new Point(16,88),AutoSize=true};box.Controls.Add(auto);
-            Buttons(box,"studio.ok");if(box.ShowDialog(this)==Forms.DialogResult.OK)note("preferences",quality.Text+" "+volume.Value+" "+auto.Checked);
+            Buttons(box,"studio.ok");if(Tongues.Turned(box).ShowDialog(this)==Forms.DialogResult.OK)note("preferences",quality.Text+" "+volume.Value+" "+auto.Checked);
         }
     }
     Forms.Form Box(string title,int width,int height){return new Forms.Form {Text=text(title),ClientSize=new Size(width,height),FormBorderStyle=Forms.FormBorderStyle.FixedDialog,StartPosition=Forms.FormStartPosition.CenterParent,MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false};}
@@ -90,7 +90,7 @@ sealed class PracticeStudio : Forms.Form {
     }
     bool MayLeave(){
         if(!changed)return true;
-        var answer=Forms.MessageBox.Show(this,text("studio.save_question"),text("studio.title"),Forms.MessageBoxButtons.YesNoCancel);note("question",answer.ToString());
+        var answer=AskBox.Practice(this,text("studio.save_question"),text("studio.title"),Forms.MessageBoxButtons.YesNoCancel);note("question",answer.ToString());
         return answer==Forms.DialogResult.No || answer==Forms.DialogResult.Yes && Save(false);
     }
     protected override void OnFormClosing(Forms.FormClosingEventArgs e){if(e.CloseReason!=Forms.CloseReason.WindowsShutDown && !MayLeave())e.Cancel=true;else note("studio","closed");base.OnFormClosing(e);}
@@ -126,7 +126,7 @@ sealed class PracticePage {
     public void Stop(){listener.Stop();}
     string Read(string name){
         using(var reader=new StreamReader(typeof(PracticePage).Assembly.GetManifestResourceStream(name)))
-            return Regex.Replace(reader.ReadToEnd(),@"\{\{([a-z_.]+)\}\}",m=>WebUtility.HtmlEncode(text(m.Groups[1].Value)));
+            return Regex.Replace(reader.ReadToEnd().Replace("<html>","<html lang=\""+Tongues.Code+"\" dir=\""+(Tongues.FromRight?"rtl":"ltr")+"\">"),@"\{\{([a-z_.]+)\}\}",m=>WebUtility.HtmlEncode(text(m.Groups[1].Value)));
     }
     async void Serve(){
         while(true){
