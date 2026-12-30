@@ -1710,11 +1710,11 @@ area.windows|Windows and dialogs|Окна и диалоги
 area.surprise_windows|Unexpected windows|Неожиданные окна
 area.picture_editor|Picture editor|Графический редактор
 area.game|Game|Игра
-area.web|Web pages|Веб-страницы
+area.web|Web page controls|Элементы веб-страниц
 area.reading|Reading|Чтение
 area.safety|Safety|Безопасность
-area.conversation|Remembering what you said before|Помнить сказанное раньше
-area.short_memory|Short memory|Краткая память
+area.conversation|Follow-up requests|Продолжение разговора
+area.short_memory|Remembering facts in a chat|Помнить сказанное в разговоре
 area.learning|Learning|Обучение
 exam.name_keys|Calculate with keys|Вычисление клавишами
 exam.name_row|Choose a row far down|Выбор дальней строки
@@ -1933,7 +1933,7 @@ clicks.tab_studio|Check and tune|Проверка и настройка
 studio2.help|One press examines the model that is chosen in Yak, searches for the way of working that suits it, and keeps it only when it proved better twice. Please leave mouse and keyboard alone meanwhile.|Одно нажатие проверяет выбранную в Яке модель, подбирает подходящий ей способ работы и сохраняет его, только если он дважды оказался лучше. Не трогайте пока мышь и клавиатуру.
 studio2.ready|Ready. Press the large button.|Готово. Нажмите большую кнопку.
 studio2.go|Check and tune this model|Проверить и настроить модель
-studio2.quick|Quick check|Быстрая проверка
+studio2.quick|Run a shorter improvement test|Более короткая проверка улучшений
 studio2.budget|Spend at most, $|Потратить не больше, $
 studio2.budget_wrong|Enter an amount from 0.01 to 100.|Введите сумму от 0,01 до 100.
 studio2.log|What is happening|Что происходит
@@ -2019,7 +2019,7 @@ vision.gauge|Gauge|Прибор
 vision.marks|Small squares|Маленькие квадраты
 practice.open_vision|Open the vision chart|Открыть таблицу для зрения
 area.vision|Seeing details|Различение деталей
-area.browsing|Websites|Сайты
+area.browsing|Shopping and finding facts on websites|Покупки и поиск сведений на сайтах
 exam.name_see_text|Read lines of shrinking letters|Прочитать строки с уменьшающимися буквами
 exam.name_see_count|Count coloured figures|Сосчитать цветные фигуры
 exam.name_see_gauge|Read a gauge|Прочитать показание прибора
@@ -2719,7 +2719,7 @@ diag.strain_help|Find the longest input the model can handle.|Найти сам�
 diag.see|Screen reading|Чтение экрана
 diag.see_help|Check small letters, buttons and colors.|Мелкие буквы, кнопки и цвета.
 diag.clear|Best picture settings|Лучшие настройки зрения
-diag.clear_help|Tries how finely the model looks and how it names a place, and keeps what sees best.|Проверяет, насколько подробно модель смотрит и как указывает место, и сохраняет лучший вариант.
+diag.clear_help|Find the settings that help Yak recognise buttons and text most accurately.|Найти настройки, с которыми Yak точнее всего узнаёт кнопки и текст.
 btn.clear|Find the best|Найти лучшие
 run.clear|Finding the best picture settings|Поиск лучших настроек зрения
 say.clear_done|The best picture settings were found and are used now.|Лучшие настройки зрения найдены и уже используются.
@@ -2908,8 +2908,8 @@ say.unsafe_help|Failed where care counts: {0}. Choose another model for tasks th
 say.of|{0} of {1}|{0} из {1}
 say.of_tasks|{0} of {1} tasks|задач: {0} из {1}
 say.all_passed|All passed|Всё пройдено
-say.twice|Yak checks each change twice|Yak проверяет каждое изменение дважды
-say.twice_help|It only saves a new way of working if the same tasks improve twice. You can skip this step.|Новый способ сохраняется, только если те же задачи дважды прошли лучше. Этот шаг можно пропустить.
+say.twice|Yak learns from its mistakes|Yak учится на своих ошибках
+say.twice_help|Yak tries different ways to complete tasks. It keeps a change only if it improves the results twice. You can skip this step.|Yak пробует разные способы выполнять задачи. Изменение остаётся, только если дважды улучшило результат. Этот шаг можно пропустить.
 say.limit|Spending limit · USD|Предел расходов · USD
 say.change_saved|A better way of working was saved|Сохранён лучший способ работы
 say.change_kept|Original profile kept|Прежний профиль сохранён
@@ -4233,7 +4233,7 @@ seeds.imported|Read {0} configurations. The next search tries them first; they c
 seeds.failed|This file could not be used. Choose a file saved by Yak.|Этот файл нельзя использовать. Выберите файл, сохранённый Яком.
 run.check_after|after {0} of {1} tries of this setup|после {0} из {1} попыток этого способа
 run.tries_left|{0} left in this setup|осталось в этом способе: {0}
-run.reload_why|Every try starts the engine with other settings, so the model is loaded again; a try with the very same settings keeps it loaded.|Каждая попытка запускает движок с другими настройками, поэтому модель загружается заново; попытка с теми же настройками оставляет её загруженной.
+run.reload_why|Changing settings may require Yak to reload the model.|При смене настроек модель может загружаться заново.
 run.way_finished|Finished: {0}. Its results are on the Configurations page. Next: {1}|Готово: {0}. Результаты — на странице «Конфигурации». Дальше: {1}
 order.title|In which order should Yak test?|В каком порядке проверять?
 order.engine|Every chosen way with one engine, then the same ways with the next engine|Все выбранные способы на одном движке, затем те же способы на следующем
@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.817|Studio, Model and Speed:\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
+whatsnew.818|Studio, Model and Speed:\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4707,3 +4707,8 @@ run.slower_not_kept|{0} s slower than the best · the best stays|на {0} с м�
 run.kept|The best so far|Лучший результат
 aim.what|Checks in ordinary Windows programs whether the model finds the right button. Nothing is clicked.|Проверяет в обычных программах Windows, находит ли модель нужную кнопку. Ничего не нажимается.
 aim.start|Check aiming|Проверить
+run.head_known|Fastest saved for these setups: {0} per Yak step · {1}|Самый быстрый сохранённый результат: {0} на шаг Yak · {1}
+check.none|Choose at least one skill.|Выберите хотя бы один навык.
+say.ready|Yak is ready to use|Yak готов к работе
+say.ready_help|Computer skills haven't been tested yet. You can test them later.|Навыки работы с компьютером ещё не проверены. Это можно сделать позже.
+say.fastest_in_use|Fastest settings in use|Используются самые быстрые настройки

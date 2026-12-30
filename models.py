@@ -682,7 +682,8 @@ def run_search(live,model,minutes,most=10,web=False,scope="auto",only_cards=None
     def metrics(r):
         return {k:r.get(k) for k in ("cold","warm","cached","cv","older","health","arm","key","reading","writing","first_word","estimated","score","step","ok","right","quality","why")} if r else {}
     def status(g,state):
-        top=leader(g)
+        # What the person sees is the fastest measured, as on the results page. leader() may keep an equal one to search from.
+        good=[r for r in g["rows"] if r.get("ok") and r.get("step")];top=min(good,key=bench.order) if good else leader(g)
         detail=metrics(top);detail["arm"]=g["arm"]
         plain=current(g) # The setup's own first run without settings, measured now or stored from an earlier search.
         say(event="speed_way",way=g["way"],state=state,tries=count(g),best_step=top["step"] if top else None,first_step=plain["step"] if plain and plain.get("ok") else None,error=g.get("error",""),**detail)
