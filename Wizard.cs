@@ -563,7 +563,7 @@ sealed partial class Calibration {
         var b=new Border {CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(strong?2:1),Padding=new Thickness(16,12,16,14),Margin=new Thickness(0,0,10,10)};
         b.SetResourceReference(Border.BorderBrushProperty,strong?"Accent":"Edge");
         var st=new StackPanel();st.Children.Add(T(head,15,strong?"Accent":"Soft",true,2));
-        st.Children.Add(T(step>0?String.Format(L("report.seconds"),step.ToString("0.0",CultureInfo.CurrentCulture)):L("say.none"),26,strong?"Accent":"Text",true,4));
+        st.Children.Add(T(step>0?String.Format(L("report.seconds"),step.ToString("0.0",CultureInfo.CurrentCulture)):"–",26,strong?"Accent":"Text",true,4));
         st.Children.Add(T(body,14,"Soft"));b.Child=st;return b;
     }
     // What the search was worth: the gain in one sentence, the times side by side, what was broken, and what the computer still allows.
@@ -725,7 +725,7 @@ sealed partial class Calibration {
         var details=new Expander {Header=T(L("run.details"),16,"Text",true),Content=inside,IsExpanded=runDetailsOpen,Margin=new Thickness(0,12,0,0)};
         details.Expanded+=delegate {runDetailsOpen=true;SpeedChart(chart);};details.Collapsed+=delegate {runDetailsOpen=false;};
         AutomationProperties.SetName(details,L("run.details"));Put(details);
-        int revision=-1;string said="";Data announced=null;string lastArm="";double lastNumber=0,lastOf=0;
+        int revision=-1;string said="",tableArm="";Data announced=null;string lastArm="";double lastNumber=0,lastOf=0;
         chart.SizeChanged+=delegate {if(job!=null && page=="speed.run")SpeedChart(chart);};
         tickJob=delegate {
             var p=livePhase;string name=Value(p,"phase"),w=Value(p,"way");
@@ -760,6 +760,7 @@ sealed partial class Calibration {
                 job.Detail=Joined(" · ",action,w==""?"":WayName(w),announced!=liveBest?L("run.best_so_far")+" "+Rates(liveBest):"");
                 said=action;announced=liveBest;ShowStrip();
             }
+            if(Value(p,"arm")!=tableArm){tableArm=Value(p,"arm");revision=-1;}
             if(revision==liveRevision)return;
             revision=liveRevision;if(climb!=null)ShowClimb(ladder,true);
             double score=Number(liveBest,"step"),ratio=score>0?Number(liveStart,"step")/score:0;
@@ -768,6 +769,8 @@ sealed partial class Calibration {
             {var results=job.Rows.Where(r=>Value(r,"event")=="speed_result" || Value(r,"event")=="speed_zero" || Value(r,"event")=="speed_stock").ToList();
              var zero=results.LastOrDefault(r=>Value(r,"event")=="speed_zero" && Yes(r,"ok")) ?? results.LastOrDefault(r=>Value(r,"event")=="speed_stock" && Yes(r,"ok"));
              string zeroArm=Value(zero,"arm"),zeroWay=zeroArm.Contains("|")?zeroArm.Substring(zeroArm.LastIndexOf('|')+1):"";
+             double storedFirst=0;{Data st0;if(zero==null && wayNow.TryGetValue(Value(liveBest,"arm"),out st0))storedFirst=Number(st0,"first_step");}
+             if(zero==null && storedFirst>0)first.Child=StepBox(L("run.first_plain"),storedFirst,L("run.first_stored"),false);else
              first.Child=StepBox(L("run.first_plain"),Number(zero,"step"),zero==null?L("run.first_plain_wait"):Joined("\n",zeroWay==""?L("way.stock"):WayName(zeroWay),Rates(zero)),false);
              var last=results.LastOrDefault(r=>Value(r,"event")=="speed_result");
              if(last==null)now.Child=StepBox(L("run.this_try"),0,L("run.this_try_wait"),false);
