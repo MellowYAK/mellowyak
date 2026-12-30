@@ -79,7 +79,7 @@ sealed partial class Calibration {
             using(var reader=new StreamReader(typeof(Calibration).Assembly.GetManifestResourceStream("languages.txt"))){
                 string line;while((line=reader.ReadLine())!=null){if(line.StartsWith("#") || line.Length==0)continue;var parts=line.Split('|');labels.Add(parts[0],parts[language+1]);}
             }
-            Palette.DrawSafely();var program=new Calibration();var app=new Application();var win=program.Build();
+            Palette.DrawSafely();var program=new Calibration();var app=new Application();var win=program.Build();win.ContentRendered+=delegate {WhatsNew.Once(win,"studio",L);};
             // When Yak is closed, Studio closes with it.
             using(var leaving=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,"Local\\HeyYak-Leaving")){
                 var waiting=System.Threading.ThreadPool.RegisterWaitForSingleObject(leaving,delegate {app.Dispatcher.BeginInvoke(new Action(app.Shutdown));},null,System.Threading.Timeout.Infinite,true);

@@ -1,3 +1,11 @@
+## Alpha.790 what is new
+
+After an update, Yak and Studio each show once what is new in the running version, from the key whatsnew.N in languages.txt.
+
+## Alpha.784–789 engines and speed search
+
+Each engine folder, and the prepared-models folder of Strata, can be chosen by hand on the engines page. A first-time Strata preparation is shown as its own step with real progress. The first run without settings of an IQ model in Strata keeps the setting it needs. Each setup of a speed search runs to its planned number of tries, changing one to three settings at a time, in order, each beginning with a run without settings.
+
 ## Alpha.172 window activation
 
 Window focus uses the existing identity-checked activation helper and reports whether the foreground change was confirmed. Stale window identities can be refreshed through window discovery.

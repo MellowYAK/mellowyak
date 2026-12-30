@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.790 What is new after an update
+2026-12-30. From alpha.789. Yak and Studio each show once, after an update, what is new in the running version (WhatsNew.cs, keys whatsnew.title and whatsnew.N). Studio now embeds VERSION. CHANGELOG brought up to date for 784-790. Not installed yet, so the overnight speed search of 789 keeps running.
+
 ### Alpha.789 The wider search finds tries that fit
 2026-12-30. From alpha.788. The 788 search still ended each setup after about five tries. The wider search changed every setting at once, so nearly every guess did not fit in the memory of the card and none was left to try. A wide guess now changes one to three settings of the best so far, and up to 240 guesses are drawn.
 

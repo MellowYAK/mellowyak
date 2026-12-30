@@ -1329,7 +1329,7 @@ sealed partial class Yak : Window {
                 program.Resources=look;look["OnWord"]=L("switch.on");look["OffWord"]=L("switch.off");EasyToHit(look);Palette.Shape=button=>{Dress(button,Role.Second);};Palette.Begin(L);
                 // Work that is begun while the window is being built has to come back to this thread too, otherwise it ends the program.
                 System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
-                var yak=new Yak();yak.ContentRendered+=delegate {yak.TellRestored();};
+                var yak=new Yak();yak.ContentRendered+=delegate {yak.TellRestored();WhatsNew.Once(yak,"yak",L);};
                 if(Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--animation-lab"))yak.ContentRendered+=delegate {yak.OpenAnimationLab();};
                 var waiting=System.Threading.ThreadPool.RegisterWaitForSingleObject(show,delegate {
                     yak.Dispatcher.BeginInvoke(new Action(delegate {yak.Open();}));

@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.790 What is new after an update
+2026-12-30. From alpha.789. Yak and Studio each show once, after an update, what is new in the running version (WhatsNew.cs, keys whatsnew.title and whatsnew.N). Studio now embeds VERSION. CHANGELOG brought up to date for 784-790. Not installed yet, so the overnight speed search of 789 keeps running.
+
 ### Alpha.789 The wider search finds tries that fit
 2026-12-30. From alpha.788. The 788 search still ended each setup after about five tries. The wider search changed every setting at once, so nearly every guess did not fit in the memory of the card and none was left to try. A wide guess now changes one to three settings of the best so far, and up to 240 guesses are drawn.
 
