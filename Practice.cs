@@ -90,7 +90,7 @@ sealed class PracticeStudio : Forms.Form {
     }
     bool MayLeave(){
         if(!changed)return true;
-        var answer=AskBox.Practice(this,text("studio.save_question"),text("studio.title"),Forms.MessageBoxButtons.YesNoCancel);note("question",answer.ToString());
+        var answer=AskBox.Front(this,text("studio.save_question"),text("studio.title"),Forms.MessageBoxButtons.YesNoCancel);note("question",answer.ToString());
         return answer==Forms.DialogResult.No || answer==Forms.DialogResult.Yes && Save(false);
     }
     protected override void OnFormClosing(Forms.FormClosingEventArgs e){if(e.CloseReason!=Forms.CloseReason.WindowsShutDown && !MayLeave())e.Cancel=true;else note("studio","closed");base.OnFormClosing(e);}

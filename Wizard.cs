@@ -89,7 +89,7 @@ sealed partial class Calibration {
         if(!Named(name)){Say(L("studio2.models_wrong"));return;}
         bool fine=false;Ask("models.py",(here?"--use":"--use-cloud")+" \""+name+"\"",true,delegate(Data row){fine=Value(row,"event")=="used";},delegate {
             if(!fine){note=L("wizard.not_used");return;}
-            if(name!=model)map=speed=tuned=failed=null;model=pick=name;local=here;RefreshMap();Go(next);
+            if(name!=model){map=speed=tuned=failed=null;Note("model_used",Nice(name));}model=pick=name;local=here;RefreshMap();Go(next);
         });
     }
 
@@ -98,16 +98,23 @@ sealed partial class Calibration {
         Add("speed","speed",SpeedPage);Add("speed.run","speed",SpeedRun);Add("speed.results","speed",SpeedResults);Add("engines","speed",EnginesPage);Add("manual.cpu","speed",ManualPage);Add("manual.cards","speed",ManualPage);Add("manual.failed","speed",ManualFailed);
         Add("skills","skills",SkillsPage);Add("skills.choose","skills",ChooseSkills);Add("skills.run","skills",SkillsRun);Add("skills.results","skills",SkillsResults);Add("aiming.run","skills",AimingRun);
         Add("improve","improve",ImprovePage);Add("improve.run","improve",SkillsRun);Add("improve.results","improve",ChangePage);Add("profile","improve",ProfilePage);Add("profile.delete","improve",ProfileDelete);
-        Add("summary","summary",SummaryPage);Add("diagnostics","diagnostics",DiagnosticsPage);Add("diagnostics.results","diagnostics",DiagnosticResults);Add("diagnostics.details","diagnostics",DiagnosticDetails);
+        Add("colors","colors",ColorsPage);Add("summary","summary",SummaryPage);Add("diagnostics","diagnostics",DiagnosticsPage);Add("diagnostics.results","diagnostics",DiagnosticResults);Add("diagnostics.details","diagnostics",DiagnosticDetails);
     }
     bool Tuned {get {return speed!=null || Rows(Own,"tries").Count>0;}}
     // Where a place at the side leads: to its results when there are some, otherwise to its first page.
     void OpenPart(string key){
-        if(key=="colors"){new ColorsWindow(window).ShowDialog();return;}
         if(job!=null && job.Page!="" && homes[job.Page]==key){Go(job.Page);return;}
         Go(key=="speed" && local && Tuned?"speed.results":key=="skills" && Tested?"skills.results":key=="practice"?"practice.apps":key=="clicks"?"clicks.buttons":key=="results"?"results.tests":key);
     }
     bool Tested {get {return map!=null && Number(map,"tasks")>0;}}
+
+    void ColorsPage(){Top(L("colors.title"),L("colors.help"));Put(new ColorsView(window).Body);Left(B(L("wizard.back"),delegate {Back("model");}));}
+    // A part that stays folded until somebody wants it, and stays as it was left.
+    readonly HashSet<string> folds=new HashSet<string>();
+    Expander Fold(string title,string id,UIElement content){
+        var one=new Expander {Header=T(title,16,"Text",true),Content=content,IsExpanded=folds.Contains(id),Margin=new Thickness(0,8,0,8)};AutomationProperties.SetName(one,title);AutomationProperties.SetAutomationId(one,"Fold_"+id);
+        one.Expanded+=delegate {folds.Add(id);};one.Collapsed+=delegate {folds.Remove(id);};return one;
+    }
 
     // ---- 1 model ----
     void ModelPage(){
@@ -131,19 +138,21 @@ sealed partial class Calibration {
             bool isOpen=openDetails.Contains(name);moreText.Visibility=isOpen?Visibility.Visible:Visibility.Collapsed;
             var head=T((isOpen?"▴ ":"▾ ")+L("say.details"),13,"Soft",true);
             var link=new Button {Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))},Content=head,Cursor=Cursors.Hand,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,4,0,0),FocusVisualStyle=Look("Ring")};
-            AutomationProperties.SetName(link,L("say.details"));AutomationProperties.SetAutomationId(link,"ModelDetails");
+            AutomationProperties.SetName(link,L("say.details")+", "+Friendly(name));AutomationProperties.SetAutomationId(link,"ModelDetails");
             link.Click+=delegate {bool o=!openDetails.Contains(name);if(o)openDetails.Add(name);else openDetails.Remove(name);moreText.Visibility=o?Visibility.Visible:Visibility.Collapsed;head.Text=(o?"▴ ":"▾ ")+L("say.details");};
             below.Children.Add(link);below.Children.Add(moreText);
-            rows.Add(Marked(name,Choice("models",Friendly(name),text,now?L("say.current"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,below)));
+            rows.Add(Marked(name,Choice("models",Friendly(name),text,now?L("say.current"):pick==name?L("say.selected"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,below)));
         }
         if(rows.Count>0)Put(Group(rows));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));
         var chosen=Mine(pick);
-        if(chosen!=null && Yes(chosen,"weak"))Put(Notice("warn",L("say.stay_near"),String.Format(L("say.stay_near_help"),Value(chosen,"done"),Value(chosen,"tasks"))));
-        else if(chosen!=null && !Yes(chosen,"sees"))Put(Notice("info",L("say.text_only"),L("say.text_only_help")));
+        // A model that cannot see is the wrong one for work on the screen. That comes before how well it did.
+        bool blind=chosen!=null && !Yes(chosen,"sees");
+        if(chosen!=null && !blind && Yes(chosen,"weak"))Put(Notice("warn",L("say.stay_near"),Number(chosen,"tasks")<4?L("say.stay_near_answers"):String.Format(L("say.stay_near_help"),Value(chosen,"done"),Value(chosen,"tasks"))));
+        else if(blind)Put(Notice(Goal()=="text"?"info":"warn",L("say.text_only"),L("say.text_only_help")));
         if(!local && model!="")Put(Notice("info",String.Format(L("say.online_now"),Short(model)),L("say.online_now_help")));
         Put(Buttons(mine.Count>0?B(L("btn.compare"),delegate {Go("compare");}):null,B(L("btn.find"),delegate {finding=!finding;Draw();if(finding)FocusOn("TextBox|"+L("say.find_field"));}),B(L("btn.add_file"),AddFile)));
         if(finding)FindModels();
-        if(chosen!=null)Right(B(L(local && pick==model?"btn.to_speed":"btn.use_to_speed"),delegate {if(local && pick==model)Go("speed");else Use(pick,true,"speed");},"Primary"));
+        if(chosen!=null)Right(B(L(local && pick==model?"btn.to_speed":"btn.use_to_speed"),delegate {if(local && pick==model)Go("speed");else Use(pick,true,"speed");},blind && Goal()!="text"?"Plain":"Primary"));
         else if(!local && model!="")Right(B(L("btn.to_skills"),delegate {Go("skills");},"Primary"));
     }
     bool folderAsked;
@@ -439,8 +448,7 @@ sealed partial class Calibration {
             if(speedGoal=="improve"){
                 string id=Value(known,"id");var card=new StackPanel();card.Children.Add(T(L("speed.start_from"),15,"Soft",true));card.Children.Add(T(String.Format(L("res.per_step"),Number(known,"step").ToString("0.0",CultureInfo.CurrentCulture)),22,"Text",true));
                 card.Children.Add(T(Joined(" · ",WayName(Value(known,"way")),Engine(Value(Part(known,"layout"),"engine"))),15,"Text"));card.Children.Add(T(L("speed.improve_how"),14,"Soft",false,0));Put(Frame(card,"Page","Line",16));
-                Left(B(L("wizard.back"),delegate {Back("model");}));var go=B(L("improve.start"),delegate {StartImprove(id);},"Primary","ImproveBest");go.IsEnabled=job==null;Right(go);
-                Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));return;
+                Left(B(L("wizard.back"),delegate {Back("model");}));var go=B(L("improve.start"),delegate {StartImprove(id);},"Primary","ImproveBest");go.IsEnabled=job==null;Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}),B(L("btn.to_skills"),delegate {Go("skills");}),go);return;
             }
         }
         Advise();ReadArms();Action back=delegate {Back("model");};
@@ -555,7 +563,7 @@ sealed partial class Calibration {
         {var reset=B(L("adv.restore"),delegate {testMode="even";objective="balanced";recheck=true;webTips=true;pauseWork=null;lengthPreset="standard";budgetUnit="per_way";perWay=10;Draw();},"Plain","RestoreRecommended");reset.HorizontalAlignment=HorizontalAlignment.Left;reset.Margin=new Thickness(0,12,0,0);inside.Children.Add(reset);}
         var more=new Expander {Header=T(L("advice.advanced"),16,"Text",true),Content=inside,IsExpanded=advancedOpen,Margin=new Thickness(0,0,0,12)};AutomationProperties.SetName(more,L("advice.advanced"));
         more.Expanded+=delegate {advancedOpen=true;};more.Collapsed+=delegate {advancedOpen=false;};Put(more);
-        Left(B(L("wizard.back"),back));if(known==null && local)Left(B(L("tests.load"),delegate {TestFile(false);},"Plain","TestLoad"));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));if(alreadyFastest && start!=null){start.Style=Look("Plain");Right(start,B(L("btn.to_skills"),delegate {Go("skills");},"Primary"));}else Right(B(L("btn.skip_speed"),delegate {Go("skills");}),start);
+        Left(B(L("wizard.back"),back));if(known==null && local)Left(B(L("tests.load"),delegate {TestFile(false);},"Plain","TestLoad"));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));Right(B(L("btn.to_skills"),delegate {Go("skills");}),start);
     }
     // How many tries a way already has on this computer.
     string budgetUnit="per_way",untilTime="07:00",speedGoal="find",lengthPreset="standard";bool picksOpen;
@@ -1113,8 +1121,7 @@ sealed partial class Calibration {
     void SpeedResults(){
         Top(L("page.configs_short"),Friendly(model));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
         var allTries=Rows(Own,"tries");if(local)Advise();
-        // The one run that the engine places by itself is no place to choose. It stands in the table of first runs.
-        var setups=allTries.GroupBy(SetupOf).Where(g=>g.Key!="own" || g.Any(r=>!Yes(Part(r,"layout"),"stock"))).OrderBy(g=>g.Key.StartsWith("card:")?0:g.Key=="cards"?1:g.Key.Contains("_ram")?2:g.Key=="cpu"?3:4).ThenBy(g=>g.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"step")).DefaultIfEmpty(9999).First()).Select(g=>g.Key).ToList();
+        var setups=allTries.GroupBy(SetupOf).OrderBy(g=>g.Key.StartsWith("card:")?0:g.Key=="cards"?1:g.Key.Contains("_ram")?2:g.Key=="cpu"?3:4).ThenBy(g=>g.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"step")).DefaultIfEmpty(9999).First()).Select(g=>g.Key).ToList();
         if(resultKind!="all" && !setups.Contains(resultKind))resultKind="all";
         bool every=resultKind=="all";
         winnerInUse=false;{var best=allTries.FirstOrDefault(r=>Yes(r,"ok"));if(best!=null)Answer(best,allTries);}
@@ -1157,7 +1164,7 @@ sealed partial class Calibration {
                 if(use!=null){use.Visibility=winner!=null && Value(r,"id")==Value(winner,"id")?Visibility.Collapsed:Visibility.Visible;use.IsEnabled=fine && !Yes(r,"session_only") && !Yes(r,"star") && job==null;}
             };
             bool builds=tries.Select(r=>Value(r,"build")).Distinct().Count()>1,place=every || tries.Select(r=>Value(r,"way")).Distinct().Count()>1;
-            var view=Sheet(new[]{"",L("col.config"),L("col.step_time"),L("col.reading"),L("col.writing")},new[]{1.0,4.4,1.1,1.25,1.25},sorted.Take(shown).Select((r,i)=>new Line {Tag=r,Cells=new[]{Yes(r,"star")?"★ "+(i+1):(i+1).ToString(),Special(r,place,builds),Yes(r,"ok")?String.Format(L("report.seconds"),Number(r,"step").ToString("0.0",CultureInfo.CurrentCulture)):L("configs.no_time"),Rate(r,"reading"),Rate(r,"writing")}}),
+            var view=Sheet(new[]{"",L("col.config"),L("col.step_time"),L("col.reading"),L("col.writing")},new[]{.5,4.9,1.1,1.25,1.25},sorted.Take(shown).Select((r,i)=>new Line {Tag=r,Cells=new[]{(i+1).ToString(),(Yes(r,"star")?L("say.current")+" · ":"")+Special(r,place,builds),Yes(r,"ok")?String.Format(L("report.seconds"),Number(r,"step").ToString("0.0",CultureInfo.CurrentCulture)):L("configs.no_time"),Rate(r,"reading"),Rate(r,"writing")}}),
                 delegate(Line l){starring=Value((Data)l.Tag,"id");show();},delegate(Line l){if(!Yes((Data)l.Tag,"session_only")){starring=Value((Data)l.Tag,"id");Star();}});
             view.SelectedIndex=sorted.FindIndex(r=>Value(r,"id")==starring);AutomationProperties.SetName(view,L("page.configs_list"));
             use=B(L("btn.star"),Star,"Primary");show();Put(about);Put(Boxed(view));if(shown<sorted.Count)Put(Buttons(B(String.Format(L("setup.show_all"),sorted.Count),delegate {everyTest=true;Draw();},"Plain","ShowAllTests")));Right(B(L("btn.next_tests"),delegate {Go("speed");}));Right(use);
@@ -1187,7 +1194,7 @@ sealed partial class Calibration {
         var buttons=new WrapPanel {Margin=new Thickness(0,10,0,0)};
         if(used){var done=T(L("res.in_use"),15,"goodText",true);done.Margin=new Thickness(0,0,16,0);done.VerticalAlignment=VerticalAlignment.Center;buttons.Children.Add(done);}
         else if(!Yes(winner,"session_only")){string id=Value(winner,"id");var take=B(L("res.use"),delegate {starring=id;Star();},"Primary","UseWinner");take.Margin=new Thickness(0,0,10,0);take.IsEnabled=job==null;buttons.Children.Add(take);}
-        if(local && Value(winner,"way")!="ollama" && Value(winner,"way")!="stock"){string id=Value(winner,"id");var more=B(L("res.improve"),delegate {StartImprove(id);},"Plain","ImproveWinner");more.IsEnabled=job==null;buttons.Children.Add(more);}
+        if(local && Value(winner,"way")!="ollama" && Value(winner,"way")!="stock"){var more=B(L("res.improve"),delegate {speedGoal="improve";Go("speed");},"Plain","ImproveWinner");more.IsEnabled=job==null;buttons.Children.Add(more);}
         box.Children.Add(buttons);
         var card=Frame(box,"Page","Accent",18);card.BorderThickness=new Thickness(2);Put(card);
         string reason=WhyPlace(winner,true);{int dot=reason.IndexOf(". ");if(dot>0)reason=reason.Substring(0,dot+1);}
@@ -1219,13 +1226,13 @@ sealed partial class Calibration {
         Ask("models.py","--star \""+model+"\" --name "+starring,true,delegate(Data r){if(Value(r,"event")=="star")done=Yes(r,"done");},delegate {
             // The page shows the choice at once; the full list from the worker follows a few seconds later.
             if(done)foreach(var r in Rows(Own,"tries"))r["star"]=r==row;
-            speed=null;note=L(done?"configs.starred":"configs.not_starred");Draw();Refresh();});
+            if(done)Note("settings_used",Nice(model));speed=null;note=L(done?"configs.starred":"configs.not_starred");Draw();Refresh();});
     }
     // The engine of a result as a small round sign of its own colour and its name, so a person sees at a glance which engine runs what.
     static readonly Dictionary<string,string> EngineColours=new Dictionary<string,string>{{"llama","#2F6FE0"},{"base","#2F6FE0"},{"ik","#1F8A9E"},{"strata","#7A3FD1"},{"kobold","#1E9E6A"},{"lmstudio","#D9822B"},{"ollama","#5F6B7A"},{"lemonade","#C9A400"},{"localmaxxer","#B0306A"}};
     // The round sign alone, beside a line that already names the engine.
     FrameworkElement EngineDot(string kind){var sign=(Border)EngineSign(new Data{{"engine",kind}});var dot=(FrameworkElement)((StackPanel)sign.Child).Children[0];((StackPanel)sign.Child).Children.Clear();dot.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,10,0));return dot;}
-    FrameworkElement WithSign(string kind,FrameworkElement line){var row=new DockPanel();var dot=EngineDot(kind);DockPanel.SetDock(dot,Dock.Left);row.Children.Add(dot);row.Children.Add(line);return row;}
+    FrameworkElement WithSign(string kind,FrameworkElement line,bool inGroup=false){var row=new DockPanel();var dot=EngineDot(kind);if(inGroup)dot.Margin=new Thickness(18,0,-6,0);DockPanel.SetDock(dot,Dock.Left);row.Children.Add(dot);row.Children.Add(line);return row;}
     FrameworkElement EngineSign(Data layout){
         string kind=Value(layout,"engine");if(kind=="")kind="base";string name=Configs.Motor(L,layout);
         string colour;if(!EngineColours.TryGetValue(kind,out colour))colour="#5F6B7A";var brush=(System.Windows.Media.SolidColorBrush)new System.Windows.Media.BrushConverter().ConvertFromString(colour);
@@ -1311,34 +1318,27 @@ sealed partial class Calibration {
             });
         });
     }
-    void BuildCatalogue(){
-        Put(Under(L("eng.title")));
-        var repo=Edit(repository,false,L("eng.repo"));AutomationProperties.SetName(repo,L("eng.repo"));repo.TextChanged+=delegate {repository=repo.Text.Trim();};
-        Put(Labelled(L("eng.repo"),repo));
-        Put(Buttons(B(L("eng.list"),delegate {ReadBuilds();}),B(L("eng.check_newer"),delegate {ReadBuilds(true);},"Plain")));
-        if(loadingBuilds)Put(T(L("task.wait")));
-        if(buildsFor!=model)return;
-        var list=new List<FrameworkElement>();
-        foreach(var item in builds.OrderByDescending(r=>Yes(r,"installed")).ThenByDescending(r=>Yes(r,"recommended"))){
-            var row=item;string name=BuildName(row),id=Value(row,"build");
-            Button get=null,drop=null;
-            if(Yes(row,"downloadable") && (!Yes(row,"installed") || Value(row,"latest")!="" && Value(row,"latest")!=Value(row,"version")))get=B(L("eng.download"),delegate {GetBuild(row);},"Plain",null,L("eng.download")+" "+name);
-            if(Value(row,"engine")=="localmaxxer" && Value(row,"reason")=="")get=B(L("eng.local_key"),delegate {
-                var bytes=new byte[32];
-                using(var rng=System.Security.Cryptography.RandomNumberGenerator.Create())rng.GetBytes(bytes);
-                var token=Convert.ToBase64String(bytes);
-                Environment.SetEnvironmentVariable("YAK_LOCALMAXXER_KEY",token);
-                AskBox.Show(window,L("eng.local_instructions")+Environment.NewLine+token,name);
-                armsFor=buildsFor="";ReadBuilds();
-            },"Plain");
-            else if(Yes(row,"managed"))drop=B(L("btn.drop_engine"),delegate {
-                if(Sure(String.Format(L("layout.engine_drop_ask"),name),L("btn.drop_engine")))Ask("models.py","--build-remove \""+id+"\"",true,delegate(Data d){if(!Yes(d,"ok"))note=L("layout.engine_bad_failed");},delegate {armsFor=buildsFor="";ReadBuilds();});
-            },"Plain",null,L("btn.drop_engine")+" "+name);
-            string kindHere=Value(row,"engine");Button where=null;
-            if(Yes(row,"installed") && (kindHere=="strata" || kindHere=="kobold" || kindHere=="llama"))where=B(L("eng.place"),delegate {PlaceEngine(kindHere,name);},"Plain",null,L("eng.place")+" "+name);
-            list.Add(WithSign(kindHere,Entry(name,BuildInfo(row),Yes(row,"recommended")?L("advice.recommended"):"",get,drop,where,B(L("eng.read"),delegate {AskBox.Show(window,L("readme."+Value(row,"engine")),name);},"Plain",null,L("eng.read")+" "+name))));
-        }
-        if(list.Count>0)Put(Group(list));
+    // Asked once for each model, so that a failure is not asked again and again.
+    string buildsAsked="";
+    FrameworkElement BuildRow(Data row,bool sign){
+        string name=BuildName(row),id=Value(row,"build"),kind=Value(row,"engine");Button get=null,drop=null,where=null;
+        if(Yes(row,"downloadable") && (!Yes(row,"installed") || Value(row,"latest")!="" && Value(row,"latest")!=Value(row,"version")))get=B(L("eng.download"),delegate {GetBuild(row);},"Plain",null,L("eng.download")+" "+name);
+        if(kind=="localmaxxer" && Value(row,"reason")=="")get=B(L("eng.local_key"),delegate {
+            var bytes=new byte[32];
+            using(var rng=System.Security.Cryptography.RandomNumberGenerator.Create())rng.GetBytes(bytes);
+            var token=Convert.ToBase64String(bytes);
+            Environment.SetEnvironmentVariable("YAK_LOCALMAXXER_KEY",token);
+            AskBox.Show(window,L("eng.local_instructions")+Environment.NewLine+token,name);
+            armsFor=buildsFor="";ReadBuilds();
+        },"Plain");
+        else if(Yes(row,"managed"))drop=B(L("btn.drop_engine"),delegate {
+            if(Sure(String.Format(L("layout.engine_drop_ask"),name),L("btn.drop_engine")))Ask("models.py","--build-remove \""+id+"\"",true,delegate(Data d){if(!Yes(d,"ok"))note=L("layout.engine_bad_failed");},delegate {armsFor=buildsFor="";ReadBuilds();});
+        },"Plain",null,L("btn.drop_engine")+" "+name);
+        if(Yes(row,"installed") && (kind=="strata" || kind=="kobold" || kind=="llama"))where=B(L("eng.place"),delegate {PlaceEngine(kind,name);},"Plain",null,L("eng.place")+" "+name);
+        // One recommendation at most. Five of them would recommend nothing.
+        var first=builds.FirstOrDefault(b=>Yes(b,"recommended") && Yes(b,"installed")) ?? builds.FirstOrDefault(b=>Yes(b,"recommended"));
+        var line=Entry(name,BuildInfo(row),row==first?L("advice.recommended"):"",get,drop,where,B(L("eng.read"),delegate {AskBox.Show(window,L("readme."+kind),name);},"Plain",null,L("eng.read")+" "+name));
+        return sign?WithSign(kind,line,true):line;
     }
     // Where an engine lies, chosen by the person: its own folder, and for Strata the folder of its prepared copies. Nothing is moved.
     void PlaceEngine(string kind,string name){
@@ -1355,30 +1355,50 @@ sealed partial class Calibration {
     }
     void EnginesPage(){
         Top(L("page.engines"),String.Format(L("page.engines_help"),Nice(model)));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
+        Put(T(L("eng.what"),15,"Soft",false,12));if(buildsAsked!=model){buildsAsked=model;ReadBuilds();}
         var kept=Part(Part(Own,"layout"),"profiles") ?? new Data();string now=ChosenWay(Own);var rows=new List<FrameworkElement>();var entries=new List<string[]>();
         Func<string,bool> there=delegate(string k){return k=="" || motors.Any(m=>Value(m,"name")==k && Yes(m,"installed"));};
         foreach(var name in kept.Keys){var kind=Value(Part(Part(kept,name),"layout"),"engine");if(there(kind))entries.Add(new[]{name,kind});}
         // Of the ways that nobody typed or chose only the quickest of each engine is shown, so that one engine is one row.
         entries=entries.GroupBy(e=>e[1]).SelectMany(g=>{var keep=g.Where(e=>e[0]==now || e[0]=="own").ToList();if(keep.Count==0)keep.Add(g.OrderBy(e=>Number(Part(Part(kept,e[0]),"result"),"step")).First());return keep;}).OrderByDescending(e=>e[0]==now).ToList();
+        var known=builds.Where(b=>buildsFor==model).ToList();
+        Func<Data,bool> odd=b=>!Yes(b,"installed") && (Value(b,"reason")!="" || Yes(b,"unavailable") || Value(b,"status")=="experimental" || Value(b,"status")=="unofficial");
+        Func<string,List<Data>> versions=k=>known.Where(b=>Value(b,"engine")==(k==""?"base":k) && !odd(b)).ToList();
+        // What belongs to an engine opens right under it.
+        Func<string,string,string,string,string,Button,Action<StackPanel>,FrameworkElement> unfold=delegate(string key,string kind,string head,string text,string badge,Button use,Action<StackPanel> fill){
+            bool open=moreFor==key;string says=L(open?"eng.less":"eng.more");
+            var line=WithSign(kind,Entry(head,text,badge,use,B(says,delegate {moreFor=open?"":key;Draw();},"Plain","EngineMore_"+key,says+", "+head)),true);if(!open)return line;
+            var all=new StackPanel();all.Children.Add(line);var inside=new StackPanel {Margin=new Thickness(52,0,18,12)};fill(inside);all.Children.Add(inside);return all;
+        };
+        Action<StackPanel,string> builtOf=delegate(StackPanel box,string kind){var own=versions(kind);if(own.Count>0)box.Children.Add(Group(own.Select(b=>BuildRow(b,false)).ToList()));else if(loadingBuilds)box.Children.Add(T(L("task.wait"),14,"Soft"));};
+        Func<string,Button> dropOf=delegate(string kind){return kind=="" || known.Any(b=>Value(b,"engine")==kind && Yes(b,"managed"))?null:B(L("btn.drop_engine"),delegate {if(Sure(String.Format(L("layout.engine_drop_ask"),Motor(kind)),L("btn.drop_engine")))Ask("models.py","--engine-remove "+kind,true,delegate {},delegate {moreFor="";Refresh();});},"Plain",null,L("btn.drop_engine")+" "+Engine(kind));};
         foreach(var one in entries){
-            string way=one[0],kind=one[1];var p=Part(kept,way);var r=Part(p,"result");string says=Motor(kind)+(way=="own"?" · "+L("layout.own"):"");
-            rows.Add(Entry(says,Joined(" · ",Yes(r,"ok")?Rates(r):Why(Value(r,"why")),Where(Part(p,"layout"),r)),way==now?L("say.current"):"",
-                way==now?null:B(L("btn.use"),delegate {Ask("models.py","--choose \""+model+"\" --name "+way,true,delegate {},delegate {speed=null;note=L("layout.engine_set");Refresh();});},"Plain",null,L("btn.use")+" "+says),B(L("layout.row_more"),delegate {moreFor=moreFor==way?"":way;Draw();if(moreFor!="")FocusOn("Button|"+L("btn.export"));},"Plain",null,L("layout.row_more")+" "+says)));
+            string way=one[0],kind=one[1];var p=Part(kept,way);var r=Part(p,"result");string says=Engine(kind)+(way=="own"?" · "+L("layout.own"):"");
+            rows.Add(unfold(way,kind,says,!Yes(r,"ok")?Why(Value(r,"why")):Number(r,"step")>0?String.Format(L("res.per_step"),Number(r,"step").ToString("0.0",CultureInfo.CurrentCulture)):Rates(r),way==now?L("say.current"):"",
+                way==now?null:B(L("btn.use"),delegate {Ask("models.py","--choose \""+model+"\" --name "+way,true,delegate {},delegate {speed=null;note=L("layout.engine_set");Refresh();});},"Plain",null,L("btn.use")+" "+says),delegate(StackPanel box){
+                    box.Children.Add(T(L("layout.about_"+(kind==""?"base":kind)),15,"Soft",false,6));box.Children.Add(T(Joined(" · ",Yes(r,"ok")?Rates(r):"",Where(Part(p,"layout"),r)),15,"Text",false,10));builtOf(box,kind);
+                    box.Children.Add(Buttons(B(L("btn.export"),delegate {Export(way);},"Plain",null,L("btn.export")+" "+says),B(L("btn.compare_file"),OpenShared),B(L("btn.forget"),delegate {if(Sure(String.Format(L("ask.forget"),Motor(kind),Nice(model)),L("btn.forget")))Ask("models.py","--forget \""+model+"\" --name "+way,true,delegate {},delegate {moreFor="";speed=null;Refresh();});},"Plain",null,L("btn.forget")+" "+says),dropOf(kind)));
+                }));
         }
-        rows.Insert(now==""?0:rows.Count,Entry(L("layout.ollama"),L("say.ollama_help"),now==""?L("say.current"):"",now==""?null:B(L("btn.use"),delegate {SetEngine(model,"ollama",delegate {speed=null;note=L("layout.engine_set");Refresh();});},"Plain",null,L("btn.use")+" "+L("layout.ollama"))));
+        rows.Insert(now==""?0:rows.Count,unfold("ollama","ollama",L("layout.ollama"),L("say.ollama_help"),now==""?L("say.current"):"",now==""?null:B(L("btn.use"),delegate {SetEngine(model,"ollama",delegate {speed=null;note=L("layout.engine_set");Refresh();});},"Plain",null,L("btn.use")+" "+L("layout.ollama")),delegate(StackPanel box){box.Children.Add(T(L("eng.note_ollama"),15,"Soft",false,10));builtOf(box,"ollama");}));
+        var others=new List<FrameworkElement>();
         foreach(var name in new[]{""}.Concat(motors.Select(m=>Value(m,"name"))).Where(k=>entries.All(e=>e[1]!=k))){
-            string kind=name;bool here=there(kind);var m=motors.FirstOrDefault(x=>Value(x,"name")==kind);
-            rows.Add(Entry(Motor(kind),L("layout.about_"+(kind==""?"base":kind))+(here?"":" "+String.Format(L("layout.engine_size"),Value(m,"about_mb"))),"",here?B(L("btn.use"),delegate {SetEngine(model,kind==""?"base":kind,delegate {speed=null;note=L("layout.engine_set");Refresh();});},"Plain",null,L("btn.use")+" "+Engine(kind)):B(L("layout.engine_get"),delegate {GetEngine(kind);},"Plain",null,L("layout.engine_get")+" "+Engine(kind)),here && kind!=""?B(L("layout.row_more"),delegate {moreFor=moreFor=="?"+kind?"":"?"+kind;Draw();},"Plain",null,L("layout.row_more")+" "+Engine(kind)):null));
+            string kind=name;bool here=there(kind);var m=motors.FirstOrDefault(x=>Value(x,"name")==kind);string says=Engine(kind),about=L("layout.about_"+(kind==""?"base":kind));
+            (here?rows:others).Add(unfold("?"+kind,kind,says,here?L("eng.untested"):about+" "+String.Format(L("layout.engine_size"),Value(m,"about_mb")),"",here?B(L("btn.use"),delegate {SetEngine(model,kind==""?"base":kind,delegate {speed=null;note=L("layout.engine_set");Refresh();});},"Plain",null,L("btn.use")+" "+says):B(L("layout.engine_get"),delegate {GetEngine(kind);},"Plain",null,L("layout.engine_get")+" "+says),delegate(StackPanel box){
+                if(here)box.Children.Add(T(about,15,"Soft",false,10));builtOf(box,kind);if(here && kind!="")box.Children.Add(Buttons(dropOf(kind)));
+            }));
         }
-        Put(Group(rows));BuildCatalogue();
-        var open=entries.FirstOrDefault(e=>e[0]==moreFor);string engineOfMore=open!=null?open[1]:moreFor.StartsWith("?")?moreFor.Substring(1):"";
-        if(open!=null || engineOfMore!=""){
-            Put(Under(String.Format(L("say.more_for"),Motor(engineOfMore))));Button drop=null;
-            if(engineOfMore!="")drop=B(L("btn.drop_engine"),delegate {if(Sure(String.Format(L("layout.engine_drop_ask"),Motor(engineOfMore)),L("btn.drop_engine")))Ask("models.py","--engine-remove "+engineOfMore,true,delegate {},delegate {moreFor="";Refresh();});},"Plain",null,L("btn.drop_engine")+" "+Engine(engineOfMore));
-            if(open==null)Put(Buttons(drop));
-            else Put(Buttons(B(L("btn.export"),delegate {Export(open[0]);}),B(L("btn.compare_file"),OpenShared),B(L("btn.forget"),delegate {if(Sure(String.Format(L("ask.forget"),Motor(engineOfMore),Nice(model)),L("btn.forget")))Ask("models.py","--forget \""+model+"\" --name "+open[0],true,delegate {},delegate {moreFor="";speed=null;Refresh();});}),drop));
-        }
-        Left(B(L("wizard.back"),delegate {Back("speed");}));Right(B(L("page.manual"),delegate {draft=null;Go("manual.cpu");},"Primary"));
+        Put(Group(rows));
+        // Engines that this list does not name yet, and versions that are no ordinary choice, wait folded.
+        var named=new HashSet<string>(motors.Select(m=>Value(m,"name")).Concat(new[]{"base","ollama"}));
+        others.AddRange(known.Where(b=>!named.Contains(Value(b,"engine")) && !odd(b)).Select(b=>BuildRow(b,true)));
+        if(others.Count>0)Put(Fold(L("eng.others")+" ("+others.Count+")","eng.others",Group(others)));
+        var strange=known.Where(odd).Select(b=>BuildRow(b,true)).ToList();if(strange.Count>0)Put(Fold(L("eng.odd")+" ("+strange.Count+")","eng.odd",Group(strange)));
+        if(loadingBuilds)Put(T(L("task.wait"),15,"Soft"));
+        var advanced=new StackPanel {Margin=new Thickness(0,10,0,0)};var repo=Edit(repository,false,L("eng.repo"));AutomationProperties.SetName(repo,L("eng.repo"));repo.TextChanged+=delegate {repository=repo.Text.Trim();};
+        var newer=B(L("eng.check_newer"),delegate {ReadBuilds(true);Draw();},"Plain","CheckNewer");newer.IsEnabled=!loadingBuilds;
+        advanced.Children.Add(Labelled(L("eng.repo"),repo));advanced.Children.Add(Buttons(newer,B(L("page.manual"),delegate {draft=null;Go("manual.cpu");},"Plain","OpenManual")));Put(Fold(L("eng.advanced"),"eng.advanced",advanced));
+        Left(B(L("wizard.back"),delegate {Back("speed");}));
     }
     void GetEngine(string kind){
         Data offer=null;Ask("models.py","--engine-offer "+kind,true,delegate(Data r){if(Value(r,"event")=="engine_offer")offer=r;},delegate {
@@ -1440,11 +1460,12 @@ sealed partial class Calibration {
     string shownCheck="";Data divided;
     void DiagnosticsPage(){
         Top(L("nav.diagnostics"),L("page.diagnostics_help"));if(!loaded){Put(T(L("wizard.looking")));return;}
-        if(!local){Put(Notice("info",L("say.no_speed"),L("say.no_diagnostics_help")));Right(B(L("btn.local"),delegate {Go("model");},"Primary"));return;}
+        var clicks=Entry(L("page.clicks"),L("page.clicks_help"),"",B(L("btn.open"),delegate {Go("clicks.buttons");},"Plain","OpenClicks",L("btn.open")+", "+L("page.clicks")));
+        if(!local){Put(Notice("info",L("say.no_speed"),L("say.no_diagnostics_help")));Put(Group(new[]{clicks}));Right(B(L("btn.local"),delegate {Go("model");},"Primary"));return;}
         bool sees=Yes(Own,"sees");Put(Group(new[]{
             Entry(L("diag.prove"),L("diag.prove_help"),"",B(L("btn.verify"),delegate {Verify("diagnostics");})),Entry(L("diag.strain"),L("diag.strain_help"),"",B(L("btn.load"),Strain)),
             Entry(L("diag.see"),sees?L("diag.see_help"):L("see.blind"),"",sees?B(L("btn.sight"),See):null),sees?Entry(L("diag.clear"),L("diag.clear_help"),"",B(L("btn.clear"),Clear)):null,Entry(L("diag.places"),L("diag.places_help"),"",B(L("btn.hardware"),Places)),
-            Entry(L("diag.others"),L("diag.others_help"),"",B(L("btn.open_file"),OpenShared))}.Where(x=>x!=null)));
+            Entry(L("diag.others"),L("diag.others_help"),"",B(L("btn.open_file"),OpenShared)),clicks}.Where(x=>x!=null)));
         Left(B(L("wizard.back"),delegate {Back("speed");}));Right(B(L("btn.last_results"),delegate {Go("diagnostics.results");}),B(L("page.engines"),delegate {Go("engines");}));
     }
     void Strain(){string why="";Run(new Job {Kind="strain",Title=L("run.load")},"models.py","--strain \""+model+"\"",delegate(Data r){if(Value(r,"event")=="strain_end" && !Yes(r,"ok"))why=Value(r,"why");},delegate {shownCheck="strain";Go("diagnostics.results");if(why!="")note=Why(why);Refresh();});}
@@ -1540,26 +1561,30 @@ sealed partial class Calibration {
         if(!Tested && mapComing){Put(T(L("wizard.looking")));return;}
         if(!Tested){Put(Notice("info",L("say.not_tested"),L("say.not_tested_help")));Right(B(L("btn.run_test"),delegate {Go("skills");},"Primary"));return;}
         var verdict=Value(map,"verdict");var unsafeTasks=TaskNames(Raw(map,"unsafe"));
-        if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),unsafeTasks)));else if(verdict=="unfit")Put(Notice("warn",L("suits.not_all"),SuitedWords()));else Put(Notice(verdict=="fits"?"good":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?L("wizard.unknown_help"):L("wizard.go_on_yes")));
+        if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),L("say.unsafe_help")));else if(verdict=="unfit")Put(Notice("warn",L("suits.not_all"),SuitedWords()));else Put(Notice(verdict=="fits"?"good":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?L("wizard.unknown_help"):L("wizard.go_on_yes")));
+        SuitsCard();
+        // The points, the skills one by one and the whole table say the same in more detail.
+        var all=body;var inside=new StackPanel {Margin=new Thickness(0,10,0,0)};body=inside;
         if(Value(map,"score")!="")Put(T(String.Format(L("wizard.score"),Value(map,"score"))+(Value(map,"smallest")==""?"":" "+L(Number(map,"smallest")<=11?"wizard.reads_small":Number(map,"smallest")<=17?"wizard.reads_normal":"wizard.reads_large"))+(Value(map,"think")==""?"":" "+String.Format(L("wizard.decides"),Math.Max(1,Math.Round(Number(map,"think"))))),15,"Soft"));
-        var gap=new Border {Height=14};Put(gap);SuitsCard();if(Rows(map,"areas").Count>2)Put(StrengthsPicture());
+        if(Rows(map,"areas").Count>2)Put(StrengthsPicture());
         Put(Boxed(Sheet(new[]{L("col.skill"),L("models.result"),L("col.finding")},new[]{1.6,.9,2.4},Rows(map,"areas").OrderBy(a=>Number(a,"passed")/Math.Max(1,Number(a,"tasks"))).Select(a=>new Line {Cells=new[]{AreaName(Value(a,"area")),String.Format(L("say.of"),Value(a,"passed"),Value(a,"tasks")),Value(a,"passed")==Value(a,"tasks")?L("say.all_passed"):L("say.failed")+": "+TaskNames(Raw(a,"failed"))}}))));
-        Put(Buttons(B(L("btn.details"),delegate {OpenNewestTest(model);}),verdict=="unknown"?null:B(L("btn.another_test"),delegate {Go("skills");}),B(L("btn.another_model"),delegate {Go("model");})));NearCard();
+        Put(Buttons(B(L("btn.details"),delegate {OpenNewestTest(model);})));body=all;Put(Fold(L("skills.details"),"skills",inside));
+        Put(Buttons(verdict=="unknown"?null:B(L("btn.another_test"),delegate {Go("skills");}),B(L("btn.another_model"),delegate {Go("model");})));NearCard();
         // With too few tasks to say anything, more tests are the next step and not improving.
         bool few=verdict=="unknown";if(few)Right(B(L("btn.to_improve"),delegate {Go("improve");}),B(L("skills.test_more"),delegate {check="short";Go("skills");},"Primary","TestMore"));else Right(B(L("btn.to_improve"),delegate {Go("improve");},"Primary"));
     }
 
     // ---- 4 improve ----
     void ImprovePage(){
-        Top(L("page.improve"),String.Format(L("page.improve_help"),Nice(model)));Put(Notice("info",L("say.twice"),L("say.twice_help")));if(!Tested)freshTest=true;
+        Top(L("page.improve"),String.Format(L("page.improve_help"),Nice(model),quickTune?30:45));Put(Notice("info",L("say.twice"),L("say.twice_help")));if(!Tested)freshTest=true;
         var last=Choice("tune",L("tune.last"),Tested?L("tune.last_help"):L("tune.last_none"),"",!freshTest,delegate {freshTest=false;Draw();});last.IsEnabled=Tested;Put(Group(new FrameworkElement[]{last,Choice("tune",L("tune.fresh"),L("tune.fresh_help"),"",freshTest,delegate {freshTest=true;Draw();})}));
-        var fields=new Fields {Margin=new Thickness(0,0,0,12)};if(!local){var most=Edit(spend);AutomationProperties.SetAutomationId(most,"SpendingLimit");most.TextChanged+=delegate {spend=most.Text;};fields.Children.Add(Labelled(L("say.limit"),most));}var quick=Mark(L("studio2.quick"),quickTune,delegate(bool on){quickTune=on;});quick.VerticalAlignment=VerticalAlignment.Bottom;fields.Children.Add(quick);Put(fields);
-        Put(Buttons(B(L("btn.profile"),delegate {Go("profile");}),B(L("btn.compare"),delegate {Go("compare");})));Put(T(L("say.give_control_help"),15,"Soft"));
+        var fields=new Fields {Margin=new Thickness(0,0,0,12)};if(!local){var most=Edit(spend);AutomationProperties.SetAutomationId(most,"SpendingLimit");most.TextChanged+=delegate {spend=most.Text;};fields.Children.Add(Labelled(L("say.limit"),most));}var quick=Mark(L("studio2.quick"),quickTune,delegate(bool on){quickTune=on;Draw();});quick.VerticalAlignment=VerticalAlignment.Bottom;fields.Children.Add(quick);Put(fields);
+        Put(Buttons(B(L("btn.profile"),delegate {Go("profile");})));Put(T(L("say.give_control_help"),15,"Soft"));
         Left(B(L("wizard.back"),delegate {Back("skills");}));Right(B(L("btn.skip_improve"),delegate {Go("summary");}),B(L("btn.start_improve"),StartImprove,"Primary"));
     }
     void StartImprove(){
         double most=1;if(!local && (!Double.TryParse(spend.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out most) || most<=0 || most>100)){Say(L("studio2.budget_wrong"));FocusOn("TextBox|SpendingLimit");return;}
-        Data end=null;Run(new Job {Kind="improve",Page="improve.run",Title=L("run.improve")},"studio.py",(freshTest?"--all":"--tune")+(quickTune?" --quick":"")+" --minutes 45 --budget "+most.ToString("0.##",CultureInfo.InvariantCulture),delegate(Data r){ReadMap(r);if(Value(r,"event")=="tune_end")end=r;},
+        Data end=null;Run(new Job {Kind="improve",Page="improve.run",Title=L("run.improve")},"studio.py",(freshTest?"--all":"--tune")+(quickTune?" --quick":"")+" --minutes "+(quickTune?30:45)+" --budget "+most.ToString("0.##",CultureInfo.InvariantCulture),delegate(Data r){ReadMap(r);if(Value(r,"event")=="tune_end")end=r;},
             delegate {if(end!=null)tuned=end;Turn(end==null?"improve":"improve.results");if(end==null)note=L("say.ended_early");RefreshMap();});
     }
     Data LastTuning(){
@@ -1603,7 +1628,7 @@ sealed partial class Calibration {
     void SummaryPage(){
         Top(L("page.summary"),L("page.summary_help"));if(!loaded){Put(T(L("wizard.looking")));return;}
         var unsafeTasks=TaskNames(Raw(map,"unsafe"));bool weak=unsafeTasks!="" || local && Yes(Own,"weak") || Value(map,"verdict")=="unfit";
-        if(weak)Put(Notice("warn",L(unsafeTasks!=""?"say.choose_other":"suits.not_all"),unsafeTasks!=""?String.Format(L("say.unsafe_help"),unsafeTasks):SuitedWords()));else if(!Tested)Put(Notice("good",L("say.ready"),L("say.ready_help")));else if(Value(map,"verdict")=="unknown")Put(Notice("good",L("say.can_start"),L("say.can_start_help")+" "+L("wizard.first_words")));else Put(Notice(Value(map,"verdict")=="fits"?"good":"info",L("wizard.verdict_"+Value(map,"verdict")),L("wizard.first_words")));
+        if(weak)Put(Notice("warn",L(unsafeTasks!=""?"say.unsafe":"suits.not_all"),unsafeTasks!=""?L("say.unsafe_help"):SuitedWords()));else if(!Tested)Put(Notice("good",L("say.ready"),L("say.ready_help")));else if(Value(map,"verdict")=="unknown")Put(Notice("good",L("say.can_start"),L("say.can_start_help")+" "+L("wizard.first_words")));else Put(Notice(Value(map,"verdict")=="fits"?"good":"info",L("wizard.verdict_"+Value(map,"verdict")),L("wizard.first_words")));
         var star=local?Rows(Own,"tries").FirstOrDefault(x=>Yes(x,"star") && Yes(x,"ok")):null;
         var best=local?Rows(Own,"tries").FirstOrDefault(x=>Yes(x,"ok")):null; // The list comes with the best first.
         var r=Part(Way(Own),"result");var was=Part(r,"before");var p=Part(stored,model);bool on=p!=null && Value(p,"enabled")!="False";
@@ -1612,7 +1637,7 @@ sealed partial class Calibration {
             Entry(L("nav.speed")+" · "+(!local?L("say.by_provider"):star!=null?String.Format(L("res.per_step"),Number(star,"step").ToString("0.0",CultureInfo.CurrentCulture)):r==null?L("say.not_tested"):Rates(r)),star!=null?Joined(" · ",WayName(Value(star,"way")),best!=null && Number(star,"step")<=Number(best,"step")*1.01?L("say.fastest_in_use"):""):was==null?"":String.Format(L("say.previously"),Rates(was)),"",local?B(L("btn.view_speed"),delegate {OpenPart("speed");}):null),
             Entry(L("say.skills")+" · "+(Tested?String.Format(L("say.of_tasks"),Value(map,"passed"),Value(map,"tasks")):L("say.not_tested")),Joined(" · ",GoalWords(),Value(map,"score")==""?"":String.Format(L("say.points"),Value(map,"score"))),"",B(L("btn.view_skills"),delegate {OpenPart("skills");})),
             Entry(L("say.how_works"),on?SettingsText(new Data(p.Where(x=>!NotSettings.Contains(x.Key)).ToDictionary(x=>x.Key,x=>x.Value))):L("say.default_settings"),"",B(L("nav.improve"),delegate {Go("improve");},"Plain","OpenImprove"))}));
-        if(weak){Left(B(L("wizard.start_yak"),StartYak));Right(B(L("btn.another_model"),delegate {Go("model");},"Primary"));}else {Left(B(L("btn.another_model"),delegate {Go("model");}));Right(B(L("wizard.start_yak"),StartYak,"Primary"));}
+        Left(B(L("btn.another_model"),delegate {Go("model");}));Right(B(L("wizard.start_yak"),StartYak,"Primary"));
     }
     static void StartYak(){
         var file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"HeyYak.exe");

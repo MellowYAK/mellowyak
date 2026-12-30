@@ -80,6 +80,7 @@ def report(days):
         try:stamp=time.mktime(time.strptime(row["time"],"%Y-%m-%d %H:%M"))
         except (KeyError,ValueError):continue
         if stamp<since or str(row.get("cause","")).startswith(("disturbed","environment")):continue
+        if not row.get("passed") and (row.get("verdict") or str(row.get("cause","")).split(" ")[0]) in ("yak","program","practice"):continue # A failure of Yak or of a program says nothing about the model.
         area=exam.setdefault(str(row.get("model")),{}).setdefault(str(row.get("area")),[0,0,0.0,0.0])
         area[0]+=bool(row.get("passed"));area[1]+=1;area[2]+=number(row.get("cost"));area[3]+=number(row.get("seconds"))
     out=[]

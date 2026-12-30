@@ -107,24 +107,31 @@ static class Palette {
 
 // One window for the colours, opened from Yak and from Yak Studio alike. Every choice shows at once in both.
 sealed class ColorsWindow : Window {
+    internal ColorsWindow(Window owner){
+        Title=Palette.Word("colors.title");Owner=owner;Width=720;Height=Math.Min(760,SystemParameters.WorkArea.Height-24);MinWidth=560;MinHeight=420;WindowStartupLocation=WindowStartupLocation.CenterScreen;FontFamily=new FontFamily("Segoe UI");Background=Palette.Of("Page");Topmost=owner!=null && owner.Topmost;
+        var all=new StackPanel {Margin=new Thickness(24,18,24,18)};all.Children.Add(ColorsView.Line(Title,26,"Text",true));var how=ColorsView.Line(Palette.Word("colors.help"),15,"Soft",false);how.Margin=new Thickness(0,4,0,16);all.Children.Add(how);
+        all.Children.Add(new ColorsView(this).Body);Content=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=all};
+        KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e){if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;Close();}};
+    }
+}
+sealed class ColorsView {
+    readonly Window over;internal readonly StackPanel Body=new StackPanel();
     static string L(string key){return Palette.Word(key);}
     readonly StackPanel list=new StackPanel(),edit=new StackPanel();
     readonly TextBlock note=Line("",14,"Soft",false);
-    static TextBlock Line(string text,double size,string role,bool bold){return new TextBlock {Text=text,FontSize=size,Foreground=Palette.Of(role),FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};}
+    internal static TextBlock Line(string text,double size,string role,bool bold){return new TextBlock {Text=text,FontSize=size,Foreground=Palette.Of(role),FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};}
     static Button Press(Panel row,string key,Action action){
         var b=new Button {Content=L(key),MinHeight=44,Padding=new Thickness(14,6,14,6),Margin=new Thickness(0,0,8,8),FontSize=15,FontWeight=FontWeights.SemiBold,Background=Palette.Of("Page"),Foreground=Palette.Of("Text"),BorderBrush=Palette.Of("Edge")};
         System.Windows.Automation.AutomationProperties.SetAutomationId(b,key);Palette.Shape(b);b.Click+=delegate {action();};row.Children.Add(b);return b;
     }
-    internal ColorsWindow(Window owner){
-        Title=L("colors.title");Owner=owner;Width=720;Height=Math.Min(760,SystemParameters.WorkArea.Height-24);MinWidth=560;MinHeight=420;WindowStartupLocation=WindowStartupLocation.CenterScreen;FontFamily=new FontFamily("Segoe UI");Background=Palette.Of("Page");Topmost=owner!=null && owner.Topmost;
-        var body=new StackPanel {Margin=new Thickness(24,18,24,18)};
-        body.Children.Add(Line(L("colors.title"),26,"Text",true));var how=Line(L("colors.help"),15,"Soft",false);how.Margin=new Thickness(0,4,0,16);body.Children.Add(how);
+    internal ColorsView(Window window){
+        over=window;var body=Body;
         body.Children.Add(list);
         var files=new WrapPanel {Margin=new Thickness(0,12,0,4)};body.Children.Add(files);
         Press(files,"colors.save_as",SaveAs);Press(files,"colors.load",Load);Press(files,"colors.export",SaveFile);Press(files,"colors.delete",Delete);
         System.Windows.Automation.AutomationProperties.SetLiveSetting(note,System.Windows.Automation.AutomationLiveSetting.Polite);note.Margin=new Thickness(0,0,0,12);body.Children.Add(note);
-        body.Children.Add(Line(L("colors.each"),18,"Text",true));var each=Line(L("colors.each_help"),14,"Soft",false);each.Margin=new Thickness(0,2,0,10);body.Children.Add(each);
-        body.Children.Add(edit);Content=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=body};
+        var single=new StackPanel();var each=Line(L("colors.each_help"),14,"Soft",false);each.Margin=new Thickness(0,2,0,10);single.Children.Add(each);single.Children.Add(edit);
+        var fold=new Expander {Header=Line(L("colors.each"),18,"Text",true),Content=single,Margin=new Thickness(0,8,0,0)};System.Windows.Automation.AutomationProperties.SetName(fold,L("colors.each"));body.Children.Add(fold);
         DrawList();DrawEdit();
     }
     void Tell(string text){note.Text=text;}
@@ -166,7 +173,7 @@ sealed class ColorsWindow : Window {
         }
     }
     string AskName(string before){
-        var ask=new Window {Owner=this,Title=L("colors.save_as"),SizeToContent=SizeToContent.Height,Width=420,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,FontFamily=FontFamily,Background=Palette.Of("Page"),Topmost=Topmost};
+        var ask=new Window {Owner=over,Title=L("colors.save_as"),SizeToContent=SizeToContent.Height,Width=420,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,FontFamily=over.FontFamily,Background=Palette.Of("Page"),Topmost=over.Topmost};
         var body=new StackPanel {Margin=new Thickness(20)};body.Children.Add(Line(L("colors.name"),16,"Text",true));
         var name=new TextBox {Text=before,FontSize=16,Padding=new Thickness(8),MinHeight=44,MaxLength=40,Margin=new Thickness(0,8,0,14)};System.Windows.Automation.AutomationProperties.SetName(name,L("colors.name"));body.Children.Add(name);
         var row=new WrapPanel();body.Children.Add(row);Press(row,"colors.keep",delegate {ask.DialogResult=true;}).IsDefault=true;Press(row,"colors.cancel",delegate {ask.DialogResult=false;}).IsCancel=true;
@@ -177,16 +184,16 @@ sealed class ColorsWindow : Window {
         name=Palette.Free(name);Palette.Mine.own[name]=new Dictionary<string,string>(Palette.Current());Use(name);DrawList();Tell(String.Format(L("colors.saved"),name));
     }
     void Load(){
-        var pick=new Microsoft.Win32.OpenFileDialog {Filter=L("colors.file")+"|*.json"};if(pick.ShowDialog(this)!=true)return;
+        var pick=new Microsoft.Win32.OpenFileDialog {Filter=L("colors.file")+"|*.json"};if(pick.ShowDialog(over)!=true)return;
         try{var name=Palette.Import(pick.FileName);Use(name);DrawList();Tell(String.Format(L("colors.loaded"),name));}catch(Exception){Tell(L("colors.bad_file"));}
     }
     void SaveFile(){
-        var pick=new Microsoft.Win32.SaveFileDialog {Filter=L("colors.file")+"|*.json",FileName=Palette.Title(Palette.Mine.chosen)+".json"};if(pick.ShowDialog(this)!=true)return;
+        var pick=new Microsoft.Win32.SaveFileDialog {Filter=L("colors.file")+"|*.json",FileName=Palette.Title(Palette.Mine.chosen)+".json"};if(pick.ShowDialog(over)!=true)return;
         try{Palette.Export(pick.FileName,Palette.Mine.chosen);Tell(String.Format(L("colors.saved"),pick.FileName));}catch(Exception){Tell(L("colors.not_kept"));}
     }
     void Delete(){
         string name=Palette.Mine.chosen;if(Palette.Shipped.ContainsKey(name)){Tell(L("colors.shipped"));return;}
-        if(AskBox.Show(this,String.Format(L("colors.delete_ask"),name),Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(AskBox.Show(over,String.Format(L("colors.delete_ask"),name),L("colors.title"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         Palette.Mine.own.Remove(name);Use(Palette.Shipped.Keys.First());DrawList();
     }
 }

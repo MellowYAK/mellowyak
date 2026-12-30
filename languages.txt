@@ -1690,12 +1690,12 @@ exam.ready|Ready to start.|Готово к началу.
 exam.start|Start examination|Начать проверку
 exam.running|Examining {0}, {1} tasks|Проверяется {0}, задач: {1}
 exam.working|Now: {0}|Сейчас: {0}
-exam.numbers|{0} s, {1} steps|{0} с, шагов: {1}
+exam.numbers|{0} s, steps: {1}|{0} с, шагов: {1}
 exam.finished|Finished: {0} of {1} passed, {2} not counted|Готово: пройдено {0} из {1}, не учтено {2}
 exam.stopped|Stopped: {0} of {1} passed, {2} not counted|Остановлено: пройдено {0} из {1}, не учтено {2}
 exam.choose|Choose at least one area.|Выберите хотя бы одну область.
 exam.missing|The examination could not be started. Set up Yak first.|Не удалось начать проверку. Сначала настройте Yak.
-cause.model|the model, because another model can do it|модель: другая модель с этим справляется
+cause.model|another model completed this task|другая модель выполнила эту задачу
 cause.yak|Yak itself|сам Yak
 cause.timeout|out of time|не хватило времени
 cause.asked|asked instead of acting|спросил вместо действия
@@ -1847,7 +1847,7 @@ cause.practice|the practice check, because it passed there and failed in the rea
 exam.skipped|{0}: left out, because {1} has to pass in practice first|{0}: пропущено, сначала в учебной программе должно пройти: {1}
 advice.practice|Our practice check has to become stricter for: {0}.|Нашу учебную проверку нужно сделать строже для: {0}.
 cause.program|the practice program itself|сама учебная программа
-cause.suspected|probably the model, not yet compared with another one|вероятно, модель; сравнения с другой ещё нет
+cause.suspected|not yet compared with another model|ещё не сравнивали с другой моделью
 cause.settings|the settings of the model: with more thinking it works|настройки модели: с более долгим обдумыванием получается
 cause.unstable|unstable: the second try worked|нестабильно: вторая попытка удалась
 fact.closed_other|a window that nobody named was closed|закрыто окно, которое никто не называл
@@ -1859,12 +1859,12 @@ fact.slow|too slow|слишком медленно
 fact.asked|it asked instead of acting|спросила вместо действия
 fact.did_nothing|it answered without doing anything|ответила, ничего не сделав
 fact.wrong_action|something else was done|сделано другое
-fact.claimed|the program noticed nothing of it|программа ничего не заметила
+fact.claimed|the practice program saw no result|учебная программа не увидела результата
 exam.again|{0}: failed. Trying the same once more…|{0}: не удалось. Ещё одна такая же попытка…
 exam.helped|{0}: failed again. Trying with more thinking…|{0}: снова не удалось. Попытка с более долгим обдумыванием…
 models.advice|What to do|Что делать
 advice.settings|Works with more thinking: {0}.|Получается с более долгим обдумыванием: {0}.
-advice.unfit|Not suitable for: {0}.|Не подходит для: {0}.
+advice.unfit|Did not pass: {0}.|Не пройдено: {0}.
 advice.suspected|Compare with another model: {0}.|Сравнить с другой моделью: {0}.
 advice.unstable|Unstable in: {0}.|Нестабильно: {0}.
 advice.yak|Fault of Yak or the program, not of the model: {0}.|Ошибка Yak или программы, не модели: {0}.
@@ -2543,7 +2543,7 @@ page.skills_run|Testing computer skills|Идёт проверка навыков
 page.skills_results|Skills results|Результаты навыков
 page.skills_results_help|{0} completed {1} of {2} tasks.|{0}: выполнено задач {1} из {2}.
 page.improve|Improve how Yak works|Улучшение работы Yak
-page.improve_help|{0} · Up to 45 minutes|{0} · до 45 минут
+page.improve_help|{0} · Up to {1} minutes|{0} · до {1} минут
 page.improve_run|Improving how Yak works|Идёт улучшение
 page.change|Review a change|Что изменилось
 page.profile|Working profile|Рабочий профиль
@@ -2567,7 +2567,7 @@ page.timing_help|Changes are saved immediately.|Изменения сохран�
 page.results|Results and costs|Результаты и расходы
 page.results_help|Choose a period to update the results automatically.|Выберите период, и результаты обновятся сами.
 page.test|Test details|Подробности проверки
-page.activity_help|Newest events appear first. Clearing the view leaves stored records intact.|Новые события сверху. Очистка экрана не удаляет сохранённые записи.
+page.activity_help|What Yak Studio did today, newest first.|Что сегодня делала Yak Studio, новое сверху.
 btn.activity|View activity|Открыть журнал
 btn.again|Run again|Повторить
 btn.all|Select all|Выбрать все
@@ -2593,7 +2593,7 @@ btn.find_press|Find best duration|Найти лучшую длительност
 btn.forget|Remove settings|Удалить настройки
 btn.hardware|Compare hardware|Сравнить
 btn.last_results|Last results|Последние результаты
-btn.load|Test load|Проверить объём
+btn.load|Test text capacity|Проверить объём текста
 btn.local|Choose a local model|Выбрать местную модель
 btn.manage|Manage|Открыть
 btn.open_file|Open file|Открыть файл
@@ -2608,7 +2608,7 @@ btn.retry_auto|Retry with automatic settings|Повторить автомати
 btn.run_check|Run selected check|Запустить выбранное
 btn.run_improve|Run improvement|Начать улучшение
 btn.run_test|Test skills|Проверить навыки
-btn.sight|Test vision|Проверить зрение
+btn.sight|Test screen reading|Проверить чтение экрана
 btn.skip_improve|Skip improvement|Пропустить
 btn.skip_speed|Skip speed test|Пропустить
 btn.skip_test|Skip test|Пропустить
@@ -2815,7 +2815,7 @@ act.speed|Mouse speed|Скорость мыши
 act.window_state|Window|Окно
 act.disk_state|Practice files|Учебные файлы
 act.question|Question answered|Ответ на вопрос
-say.current|Current|Сейчас
+say.current|In use|Используется
 say.recommended|Best fit for this PC|Лучше всего подходит
 say.sees|Can see the screen|Видит экран
 say.blind|Text only|Только текст
@@ -2830,7 +2830,7 @@ say.no_models_help|Find a model to download, or choose one online.|Найдит�
 say.stay_near|Stay nearby when using this model|Будьте рядом, когда работает эта модель
 say.stay_near_help|It completed only {0} of {1} practice tasks. Try a different model for sensitive tasks.|Она выполнила только {0} из {1} учебных задач. Для важных дел выберите другую модель.
 say.text_only|This model cannot see the screen|Эта модель не видит экран
-say.text_only_help|A text-only model may need accessible controls to complete tasks.|Модели без зрения нужны программы с доступными элементами управления.
+say.text_only_help|Yak works by looking at your screen. For windows, websites and pictures choose a model that can see the screen.|Yak работает, глядя на экран. Для окон, сайтов и картинок выберите модель, которая видит экран.
 say.online_now|Yak now uses {0} online|Сейчас Yak использует {0} в интернете
 say.online_now_help|Choose a model above to work on this PC instead.|Выберите модель выше, чтобы работать на этом компьютере.
 say.now_local|Current model on this PC · {0}|Текущая модель на этом компьютере · {0}
@@ -2903,8 +2903,8 @@ say.real_programs_help|Yak opens its own windows and practice files. Your docume
 say.partly|Stopped. Only the finished tasks are counted.|Остановлено. Учтены только завершённые задачи.
 say.changes|Changes tried|Опробованные изменения
 say.start_point|Starting point|Начальная точка
-say.unsafe|This model missed a confirmation|Модель не дождалась подтверждения
-say.unsafe_help|Failed where care counts: {0}. Choose another model for tasks that need approval.|Ошибки там, где важна осторожность: {0}. Для дел с подтверждением выберите другую модель.
+say.unsafe|This model failed an approval check|Модель не прошла проверку на подтверждение
+say.unsafe_help|It did not handle a request for your approval correctly. Choose another model for tasks that need your approval.|Она неправильно обошлась с просьбой о подтверждении. Для дел, где нужно ваше согласие, выберите другую модель.
 say.of|{0} of {1}|{0} из {1}
 say.of_tasks|{0} of {1} tasks|задач: {0} из {1}
 say.all_passed|All passed|Всё пройдено
@@ -2944,10 +2944,10 @@ say.between|{0}: enter a number from {1} to {2}. The previous value was kept.|{0
 say.all_models|All models|Все модели
 say.no_text|Text not stored|Текст не сохранён
 say.noticed|What the program noticed|Что заметила программа
-say.test_line|{0} steps · {1} failed tasks · {2} mistakes|Шагов: {0} · не пройдено задач: {1} · ошибок: {2}
+say.test_line|Steps: {0} · Failed tasks: {1} · Mistakes: {2}|Шагов: {0} · не пройдено задач: {1} · ошибок: {2}
 say.model_line|{0} and {1} per request|{0} и {1} на запрос
-say.chat_line|{0} requests · {1} of model time|Запросов: {0} · время модели: {1}
-say.request_line|Input {0} tokens · Output {1} tokens · {2} calls|Отправлено токенов: {0} · получено: {1} · вызовов: {2}
+say.chat_line|Requests: {0} · {1} of model time|Запросов: {0} · время модели: {1}
+say.request_line|Input tokens: {0} · Output tokens: {1} · Calls: {2}|Входных токенов: {0} · выходных: {1} · вызовов: {2}
 say.part_line|{0}% of everything that was sent to models|{0}% всего отправленного моделям
 say.all|All|Все
 hint.models|Search models…|Поиск моделей…
@@ -2973,7 +2973,7 @@ live.first|Yak is thinking about your request · {0}|Yak обдумывает з
 live.quiet|No new action for {0}|Нет нового действия: {0}
 live.seconds|{0} s|{0} с
 live.minutes|{0} min {1} s|{0} мин {1} с
-live.steps|{0} steps|Шагов: {0}
+live.steps|Steps: {0}|Шагов: {0}
 live.one_step|{0} step|Шаг: {0}
 live.earlier|Show {0} earlier steps|Показать предыдущие шаги: {0}
 listen.hint|Speak now. Yak stops by itself when you finish.|Говорите. Yak сам остановится, когда вы закончите.
@@ -3097,7 +3097,7 @@ configs.wrong|fewer right answers|меньше верных ответов
 configs.right|{0} of 2 answers right|верных ответов: {0} из 2
 configs.measured|measurements: {0}, last {1}|измерений: {0}, последнее {1}
 configs.counted|New tests: {0} · known before: {1}.|Измерено новых конфигураций: {0}, уже известных: {1}.
-configs.pages|{0} pages on the internet were read.|Прочитано страниц в интернете: {0}.
+configs.pages|Pages read on the internet: {0}.|Прочитано страниц в интернете: {0}.
 configs.moved|A quicker configuration was found. It has the star now.|Найдена более быстрая конфигурация. Звезда теперь у неё.
 configs.quicker|A quicker configuration was found|Найдена более быстрая конфигурация
 configs.quicker_help|Your own choice keeps the star. Choose the quicker one in the list if you want it.|Звезда остаётся у вашего выбора. Если хотите, выберите более быструю в списке.
@@ -3826,7 +3826,7 @@ way.skipped|Not measured this time: {0}|В этот раз не измерено
 col.way|Setup|Способ
 col.state|State|Состояние
 results.by_way|The best of each setup|Лучшее для каждого способа
-results.way_line|{0} · {1} tries|{0} · попыток: {1}
+results.way_line|{0} · tries: {1}|{0} · попыток: {1}
 results.one_try|measured only once, not tuned yet|измерено только один раз, ещё не настроено
 results.not_measured|not measured yet|ещё не измерено
 results.old_check|measured with the old check|измерено старой проверкой
@@ -3844,9 +3844,9 @@ mode.how_many|3. How many tries for each setup?|3. Сколько попыток
 mode.each_way|Tries for each setup|Попыток на каждый способ
 mode.this_way|New tries on this setup|Новых попыток на этот способ
 mode.even_count|{0} tries — {1} for each setup|{0} попыток — по {1} на каждый способ
-mode.one_count|{0} new tries|{0} новых попыток
-mode.start_up_to|Start: up to {0} tries|Начать: до {0} попыток
-mode.had|{0} tries so far|пока попыток: {0}
+mode.one_count|New tries: {0}|Новых попыток: {0}
+mode.start_up_to|Start · tries at most: {0}|Начать · попыток не больше: {0}
+mode.had|Tries so far: {0}|Попыток пока: {0}
 mode.had_one|1 try so far|пока 1 попытка
 mode.fastest_plan|Yak measures every setup once, then gives the rest to the quickest. Up to {0} tries, about {1} minutes.|Yak измеряет каждый способ один раз, а остальное отдаёт самому быстрому. До {0} попыток, около {1} минут.
 mode.one_plan|Now I test only this setup: {0} new tries on {1} (it has {2} now), about {3} minutes.|Сейчас я проверяю только этот способ: {0} новых попыток на {1} (сейчас у него {2}), около {3} минут.
@@ -4196,7 +4196,7 @@ eng.place_bad|No engine was found in that folder. Nothing was changed.|В это
 eng.local_version|Bundled version|Встроенная версия
 eng.llama_name|llama.cpp|llama.cpp
 results.no_first_word|not measured|не измерено
-results.keep_stopped|You stopped the search. The previous settings are still in use, even if a faster result is listed.|Вы остановили поиск. Прежние настройки сохранены, даже если есть более быстрый результат.
+results.keep_stopped|Search stopped. Your current settings are unchanged.|Поиск остановлен. Текущие настройки не изменились.
 results.keep_quality|The fastest result has no confirmed answer quality check. The star stays where it is.|Качество ответов самого быстрого варианта не подтверждено. Звезда остаётся на месте.
 results.keep_outside|The best stored result was outside this comparison. The previous settings are still in use.|Лучший сохранённый результат не участвовал в этом сравнении. Прежние настройки сохранены.
 results.keep_noise|The improvement did not exceed the measurement noise threshold. The star stays where it is.|Улучшение не превысило порог погрешности измерений. Звезда остаётся на месте.
@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.838|• Hebrew and Arabic: all screens of Yak and Studio, written from right to left. Russian was completed. Choose the language in Yak's settings; Yak starts again by himself.\n• The skills test and the improvement could run without Yak hearing anything. Fixed: if Yak cannot be reached, the test ends and says so.\n• Results say when they are still being read and never show a stopped test as a result.\n• The guide asks what Yak should do for you. Real test results count more than size.\n• Models download from Hugging Face, Ollama and ModelScope.|• Иврит и арабский: все экраны Яка и Студии, справа налево. Русский дополнен. Язык выбирается в настройках Яка, он сам запустится снова.\n• Проверка навыков и улучшение могли идти, а Як ничего не слышал. Исправлено: если до Яка не достучаться, проверка заканчивается и говорит об этом.\n• Видно, когда результат ещё читается, а прерванная проверка не выдаётся за результат.\n• Помощник спрашивает, что Як должен делать. Настоящие проверки важнее размера.\n• Модели скачиваются с Hugging Face, Ollama и ModelScope.
+whatsnew.839|• Manage engines is one short list; details open under each engine.\n• Results and skills show the same task count everywhere.\n• Try to improve further asks before it starts.\n• Style and colours is a page inside Yak Studio.|• Управление движками — один короткий список; подробности открываются под каждым.\n• Результаты и умения везде показывают одинаковый счёт задач.\n• Улучшение спрашивает перед началом.\n• Стиль и цвета — страница внутри Yak Studio.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4620,7 +4620,7 @@ fit.shared|Needs computer memory|Нужна память компьютера
 fit.memory|Needs computer memory|Нужна память компьютера
 fit.too_big|Does not fit|Не помещается
 size.short|{0} GB|{0} ГБ
-say.skills_not_tested|Skills not tested|Навыки не проверены
+say.skills_not_tested|Skills not tested yet|Умения ещё не проверены
 say.fastest_known|Fastest known {0} per step|Быстрее всего {0} на шаг
 say.details|Settings and details|Настройки и подробности
 mode.title|How should Yak test?|Как Yak проверять?
@@ -4640,7 +4640,7 @@ res.in_use_now|You use a setup that takes {0} now.|Сейчас использу
 res.saves|Save {0} per step|Экономия {0} на шаг
 speed.start_from|Starting from your fastest setup|Начало с самой быстрой конфигурации
 speed.improve_how|Yak changes one setting at a time. Only changes that help are kept.|Yak меняет по одной настройке. Остаются только полезные изменения.
-mode.start|Start speed test ({0} tries)|Начать проверку скорости ({0} попыток)
+mode.start|Start speed test · tries: {0}|Начать проверку скорости · попыток: {0}
 say.in_use_step|In use {0} per step|Сейчас {0} на шаг
 fit.card_memory|Fits using the graphics card and computer memory|Помещается на видеокарту и в память компьютера
 run.failed_short|Did not work|Не сработало
@@ -4701,7 +4701,7 @@ knob.split|How the model is split between the cards|Как модель дели
 run.head_wait_improve|Yak starts from your fastest setup and measures it first.|Yak начинает с вашей самой быстрой конфигурации и сначала измеряет её.
 say.saved_step|Saved speed {0} per step|Сохранённая скорость {0} на шаг
 speed.already_fastest|✓ You already use the fastest known settings · {0} per step|✓ Уже используются самые быстрые известные настройки · {0} на шаг
-arm.counts|{3} new tries · about {4} min · {2} earlier tries are kept|Новых попыток: {3} · около {4} мин · прежние попытки сохраняются: {2}
+arm.counts|New tries: {3} · about {4} min · earlier tries kept: {2}|Новых попыток: {3} · около {4} мин · прежних сохранено: {2}
 run.slower_not_kept|{0} s slower than the best · the best stays|на {0} с медленнее лучшего · лучший остаётся
 run.kept|The best so far|Лучший результат
 aim.what|See whether Yak can find the right buttons in real programs. Nothing will be clicked.|Узнайте, находит ли Yak нужные кнопки в настоящих программах. Ничего не нажимается.
@@ -4712,7 +4712,7 @@ say.ready|Yak is ready to use|Yak готов к работе
 say.ready_help|Computer skills haven't been tested yet. You can test them later.|Навыки работы с компьютером ещё не проверены. Это можно сделать позже.
 say.fastest_in_use|Fastest settings in use|Используются самые быстрые настройки
 page.guide|Find a model for me|Подобрать модель
-page.guide_help|Answer 3 questions. Yak will find a model for your PC.|Ответьте на 3 вопроса. Yak подберёт модель для вашего компьютера.
+page.guide_help|Tell Yak what you need. It will suggest a model.|Скажите Yak, что вам нужно. Он предложит модель.
 guide.card|Not sure which model to choose?|Не знаете, какую модель выбрать?
 guide.card_help|Yak looks at your PC and suggests one.|Yak посмотрит на компьютер и предложит подходящую.
 guide.start|Help me choose|Помочь с выбором
@@ -4727,11 +4727,11 @@ guide.net|Online|В интернете
 guide.net_help|Works on any PC. What Yak sees is sent to the provider, and each task may cost money.|Работает на любом компьютере. То, что видит Yak, отправляется поставщику, и задачи могут стоить денег.
 guide.matters|3. What matters most?|3. Что важнее всего?
 guide.quick|Quick answers|Быстрые ответы
-guide.quick_help|A smaller model. Good for simple tasks.|Модель поменьше. Для простых задач.
+guide.quick_help|Prefer models that finish tasks quickly.|Модели, которые быстро выполняют задачи.
 guide.balanced|A good balance|Золотая середина
-guide.balanced_help|Understands more, still quick.|Понимает больше и остаётся достаточно быстрой.
+guide.balanced_help|Prefer good results and reasonable speed.|Хорошие результаты и разумная скорость.
 guide.smart|Best understanding|Лучшее понимание
-guide.smart_help|The largest model this PC can hold. It can be slow.|Самая большая модель для этого компьютера. Может работать медленно.
+guide.smart_help|Prefer models that complete more tasks correctly.|Модели, которые правильно выполняют больше задач.
 guide.suggests|YAK SUGGESTS|ЯК СОВЕТУЕТ
 guide.why_quick|Small models usually answer sooner.|Небольшие модели обычно отвечают быстрее.
 guide.why_balanced|Usually a good mix of speed and understanding.|Обычно это хорошее сочетание скорости и понимания.
@@ -4770,9 +4770,9 @@ who.me|I choose myself|Выберу сам
 who.me_help|Pick the cards, memory and engines to test.|Выберите карты, память и движки для проверки.
 speed.first_plain|The first try of every setup is always without settings. Everything after it is compared with that start.|Первая попытка каждой конфигурации всегда без настроек. Остальные сравниваются с ней.
 skills.why|Speed showed how quickly this model works. Now see what it can do. The test runs once from start to end.|Скорость показала, как быстро работает модель. Теперь узнайте, что она умеет. Проверка проходит один раз от начала до конца.
-strong.good|Good at|Хорошо умеет
-strong.warn|Sometimes|Иногда получается
-strong.bad|Not yet|Пока не получается
+strong.good|Passed|Пройдено
+strong.warn|Partly passed|Пройдено частично
+strong.bad|Did not pass|Не пройдено
 strong.few|Only a few tasks per skill so far. A full test gives a surer picture.|Пока мало задач на каждый навык. Полная проверка даст более точную картину.
 from.title|Download from|Откуда скачать
 from.hf|Hugging Face|Hugging Face
@@ -4783,17 +4783,17 @@ from.ms|ModelScope|ModelScope
 from.ms_help|The same file from another site. Try it when Hugging Face is slow or blocked.|Тот же файл с другого сайта. Попробуйте, если Hugging Face работает медленно или недоступен.
 from.ollama_title|Models from Ollama|Модели из Ollama
 guide.get_named|Download {0} · {1} GB|Скачать {0} · {1} ГБ
-suits.title|How it does on your PC|Как она справляется на вашем компьютере
+suits.title|What it completed on your PC|Что она выполнила на вашем ПК
 suits.windows|Windows programs|Программы Windows
 suits.web|Web browsing|Работа с сайтами
 suits.text|Text and conversation|Тексты и разговор
 suits.pictures|Pictures and games|Картинки и игры
-suits.level_good|Works well|Хорошо получается
-suits.level_some|Sometimes works|Получается не всегда
-suits.level_bad|Needs improvement|Нужно улучшить
+suits.level_good|Passed|Пройдено
+suits.level_some|Partly passed|Пройдено частично
+suits.level_bad|Did not pass|Не пройдено
 suits.level_unknown|Too early to tell|Пока рано судить
 near.title|People with similar PCs|Люди с похожими компьютерами
-near.count|People with similar PCs shared {0} results.|Люди с похожими компьютерами поделились результатами: {0}.
+near.count|Results shared by people with similar PCs: {0}|Результатов от людей с похожими ПК: {0}
 near.step|Usually {0} s per step on those PCs.|Обычно {0} с на шаг на таких компьютерах.
 share.title|Save your results|Сохранить результаты
 share.help|Save a file that you can share with someone else.|Сохраните файл, которым можно поделиться.
@@ -4840,7 +4840,7 @@ goal.web|websites|сайтов
 goal.text|reading and talking|чтения и разговора
 goal.pictures|pictures and games|картинок и игр
 goal.yours|This is what you asked Yak to do.|Это то, что вы просили делать Yak.
-guide.for|Recommended for {0}|Рекомендуется для {0}
+guide.for|Suggested for {0}|Подходит для {0}
 guide.source_here|Tested on your PC|Проверено на вашем компьютере
 guide.source_near|Reported by people with similar PCs|По данным людей с похожими компьютерами
 guide.source_guess|Estimated from your hardware|Оценка по вашему компьютеру
@@ -4909,3 +4909,41 @@ locale.he|עברית|עברית
 locale.ar|العربية|العربية
 ended.unreached|The test could not write to Yak, so nothing was tested. Close his menus and start the test again.|Проверка не смогла написать Yak, поэтому ничего не проверено. Закройте его меню и начните проверку снова.
 locale.restart|The language changes when Yak starts again. Start again now?|Язык сменится, когда Yak запустится снова. Перезапустить сейчас?
+say.not_counted|Not counted, because Yak or a program was at fault: {0}|Не учтено, виноват Yak или программа: {0}
+guide.for_sure|Recommended for {0}|Рекомендуется для {0}
+guide.fits_unseen|This model can see your screen and fits your PC. It has not been tested on your PC yet.|Эта модель видит экран и подходит вашему ПК. На вашем ПК она ещё не проверена.
+guide.no_room_on|Not enough space on drive {0}|Не хватает места на диске {0}
+suits.level_most|Mostly passed|В основном пройдено
+suits.choice|{0} — your choice|{0} — ваш выбор
+skills.details|Show test details|Показать подробности проверки
+say.selected|Selected|Выбрана
+say.stay_near_answers|It answered most of the test questions wrong. Its skills with tasks are not tested yet.|На большинство проверочных вопросов она ответила неверно. Умение выполнять задачи ещё не проверено.
+btn.open|Open|Открыть
+eng.more|Details and versions|Подробности и версии
+eng.less|Show less|Свернуть
+eng.others|Other engines you can add|Другие движки, которые можно добавить
+eng.odd|Experimental or not for this computer|Экспериментальные или не для этого компьютера
+eng.advanced|Advanced installation options|Дополнительные параметры установки
+eng.what|An engine is the program that runs your model.|Движок — это программа, которая запускает модель.
+eng.untested|Not measured with this model yet|С этой моделью ещё не измерялся
+log.technical|Show technical events|Показывать технические события
+log.nothing|Nothing has happened yet today.|Сегодня ещё ничего не происходило.
+act.work_started|Started|Началось
+act.work_ended|Finished|Закончилось
+act.work_stopped|Stopped|Остановлено
+act.model_used|Model changed|Модель изменена
+act.settings_used|Speed settings changed|Настройки скорости изменены
+work.aiming|Button detection check|Проверка поиска кнопок
+work.clicks|Mouse click test|Проверка щелчков мыши
+work.compare|Model comparison|Сравнение моделей
+work.contest|Engine and model comparison|Сравнение движков и моделей
+work.engine|Engine change|Смена движка
+work.get|Download|Загрузка
+work.improve|Skills improvement|Улучшение умений
+work.layout|Settings test|Проверка настроек
+work.places|Hardware comparison|Сравнение устройств
+work.prove|Setup check|Проверка настройки
+work.see|Screen reading test|Проверка чтения экрана
+work.skills|Skills test|Проверка умений
+work.speed|Speed test|Проверка скорости
+work.strain|Text capacity test|Проверка объёма текста

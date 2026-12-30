@@ -105,7 +105,7 @@ sealed class PracticeEditor : Forms.Form {
         Action save=delegate {disk.Write(path,box.Text);changed=false;};
         file.DropDownItems.Add(new Forms.ToolStripMenuItem(text("pfiles.save"),null,delegate {save();},Forms.Keys.Control|Forms.Keys.S));file.DropDownItems.Add(text("pfiles.close"),null,delegate {Close();});ActiveControl=box;
         FormClosing+=delegate(object s,Forms.FormClosingEventArgs e){
-            if(!changed)return;var answer=AskBox.Practice(this,text("pfiles.question"),text("pfiles.editor"),Forms.MessageBoxButtons.YesNoCancel);
+            if(!changed)return;var answer=AskBox.Front(this,text("pfiles.question"),text("pfiles.editor"),Forms.MessageBoxButtons.YesNoCancel);
             if(answer==Forms.DialogResult.Cancel)e.Cancel=true;else if(answer==Forms.DialogResult.Yes)save();
         };
     }

@@ -57,6 +57,9 @@ sealed partial class Calibration {
         },open);
         string old;selected.TryGetValue(here,out old);view.SelectedIndex=Math.Max(0,lines.FindIndex(l=>l.Name==old));body.Children.Add(Boxed(view));view.Loaded+=delegate {if(view.SelectedItem!=null)view.ScrollIntoView(view.SelectedItem);};
     }
+    // Tasks that failed through Yak or a program say nothing about the model, so they count nowhere. The skills page counts in the same way.
+    static int Faults(Data r){return Value(r,"yak_faults").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries).Length;}
+    static string Score(Data r){return String.Format(L("say.of"),Value(r,"passed"),Number(r,"tasks")-Faults(r));}
     static string TasksOf(object names){return String.Join(", ",Plain(names).Split(new[]{','},StringSplitOptions.RemoveEmptyEntries).Select(t=>L("exam.name_"+t.Trim())));}
     // What to do with this model. A failure of Yak or of the program says nothing about it.
     static string Advice(Data r){
@@ -65,8 +68,8 @@ sealed partial class Calibration {
     void TestsPage(){
         ResultHead(true);if(reportDays!=period)ReadReport();var from=period==0?DateTime.MinValue:DateTime.Now.AddDays(-period);
         var rows=Lines("model-scores.jsonl").Where(r=>When(r)>=from && (ofModel=="" || Value(r,"model")==ofModel)).Reverse().ToList();
-        Listing(new[]{L("models.model"),L("col.date"),L("col.tasks"),L("col.time_task"),L("models.price")},new[]{2.4,1.5,.9,1.2,1.1},rows.Select(r=>new Line {Cells=new[]{Nice(Value(r,"model")),Day(When(r)),Value(r,"passed")+" / "+Value(r,"tasks"),Seconds(Number(r,"seconds")),Cost(r)},Tag=r}).ToList(),
-            delegate(Line l){var r=(Data)l.Tag;double lost=Number(r,"tasks")-Number(r,"passed");return new[]{Nice(Value(r,"model"))+" · "+Day(When(r)),String.Format(L("say.test_line"),Value(r,"steps"),lost,Value(r,"mistakes"))+(Value(r,"must_failed")==""?"":" · "+L("say.unsafe")+": "+TasksOf(Raw(r,"must_failed")))};},
+        Listing(new[]{L("models.model"),L("col.date"),L("col.tasks"),L("col.time_task"),L("models.price")},new[]{2.4,1.5,.9,1.2,1.1},rows.Select(r=>new Line {Cells=new[]{Nice(Value(r,"model")),Day(When(r)),Score(r),Seconds(Number(r,"seconds")),Cost(r)},Tag=r}).ToList(),
+            delegate(Line l){var r=(Data)l.Tag;double lost=Number(r,"tasks")-Faults(r)-Number(r,"passed");return new[]{Nice(Value(r,"model"))+" · "+Day(When(r)),String.Format(L("say.test_line"),Value(r,"steps"),lost,Value(r,"mistakes"))+(Faults(r)==0?"":" · "+String.Format(L("say.not_counted"),Faults(r)))+(Value(r,"must_failed")==""?"":" · "+L("say.unsafe")+": "+TasksOf(Raw(r,"must_failed")))};},
             delegate(Line l){openTest=(Data)l.Tag;Go("test");});
     }
     void ModelsPage(){
@@ -106,8 +109,8 @@ sealed partial class Calibration {
     void OpenNewestTest(string name){openTest=Lines("model-scores.jsonl").LastOrDefault(r=>Value(r,"model")==name);if(openTest==null){Say(L("say.no_results"));return;}Go("test");}
     void TestPage(){
         if(openTest==null){Turn("results.tests");return;}
-        Top(L("page.test"),Nice(Value(openTest,"model"))+" · "+Day(When(openTest))+" · "+Value(openTest,"passed")+" / "+Value(openTest,"tasks"));var must=TasksOf(Raw(openTest,"must_failed"));
-        if(must!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),must)));var advice=Advice(openTest);if(advice!="")Put(Notice("info",L("models.advice"),advice));
+        Top(L("page.test"),Nice(Value(openTest,"model"))+" · "+Day(When(openTest))+" · "+String.Format(L("say.completed"),Value(openTest,"passed"),Number(openTest,"tasks")-Faults(openTest))+(Faults(openTest)==0?"":" · "+String.Format(L("say.not_counted"),Faults(openTest))));var must=TasksOf(Raw(openTest,"must_failed"));
+        if(must!="")Put(Notice("warn",L("say.unsafe"),L("say.unsafe_help")+" ("+must+")"));var advice=Advice(openTest);if(advice!="")Put(Notice("info",L("models.advice"),advice));
         // Each task is stored when it ends, the test itself at the end: its tasks are the last ones of this model up to then.
         int many=(int)(Number(openTest,"tasks")+Number(openTest,"left_out"));var rows=Lines("exam-tasks.jsonl").Where(r=>Value(r,"model")==Value(openTest,"model") && When(r)<=When(openTest)).ToList();rows=rows.Skip(Math.Max(0,rows.Count-many)).ToList();
         Func<Data,string> asked=delegate(Data r){var key="exam."+Value(r,"task");return labels.ContainsKey(key)?L(key):labels.ContainsKey(key+"_1")?L(key+"_1"):"";};
@@ -118,18 +121,22 @@ sealed partial class Calibration {
     }
 
     // ---- what the controls noticed ----
-    readonly System.Collections.ObjectModel.ObservableCollection<Line> events=new System.Collections.ObjectModel.ObservableCollection<Line>();readonly List<Line> held=new List<Line>();bool paused,logRead;
+    readonly System.Collections.ObjectModel.ObservableCollection<Line> events=new System.Collections.ObjectModel.ObservableCollection<Line>();readonly List<Line> held=new List<Line>();bool paused,logRead,technical;
+    // What a person did or got. Presses, places and milliseconds are for whoever looks for a fault.
+    static readonly HashSet<string> Plainly=new HashSet<string>{"work_started","work_ended","work_stopped","model_used","settings_used","error","question","save"};
+    readonly System.Collections.ObjectModel.ObservableCollection<Line> deeds=new System.Collections.ObjectModel.ObservableCollection<Line>();
+    void Keep(Line l){events.Insert(0,l);if(events.Count>300)events.RemoveAt(300);if(Plainly.Contains((string)l.Tag))deeds.Insert(0,l);}
     static Line Happened(string time,string target,string value){
-        var key="act."+target;string what=target.StartsWith("clicks.")?L("act.target"):labels.ContainsKey(key)?L(key):target.StartsWith("web_")?L("act.web"):L("act.other");return new Line {Cells=new[]{time,what,target.StartsWith("clicks.") && labels.ContainsKey(target)?L(target)+" · "+String.Format(L("unit.ms"),value):target=="menu_open"?value.Replace("&",""):value}};
+        var key="act."+target;string what=target.StartsWith("clicks.")?L("act.target"):labels.ContainsKey(key)?L(key):target.StartsWith("web_")?L("act.web"):L("act.other");return new Line {Tag=target,Cells=new[]{time,what,target.StartsWith("work_") && labels.ContainsKey("work."+value)?L("work."+value):target.StartsWith("clicks.") && labels.ContainsKey(target)?L(target)+" · "+String.Format(L("unit.ms"),value):target=="menu_open"?value.Replace("&",""):value}};
     }
-    void WatchLog(){Noted+=delegate(string time,string target,string value){window.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate {var line=Happened(time,target,value);if(target=="scroll" && !paused && events.Count>0 && events[0].Cells[1]==line.Cells[1]){events[0]=line;return;}if(paused){held.Add(line);if(held.Count>300)held.RemoveAt(0);return;}events.Insert(0,line);if(events.Count>300)events.RemoveAt(300);}));};}
+    void WatchLog(){Noted+=delegate(string time,string target,string value){window.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate {var line=Happened(time,target,value);if(target=="scroll" && !paused && events.Count>0 && events[0].Cells[1]==line.Cells[1]){events[0]=line;return;}if(paused){held.Add(line);if(held.Count>300)held.RemoveAt(0);return;}Keep(line);if(page=="activity" && !technical && deeds.Count==1)Draw();}));};}
     void ActivityPage(){
         if(!logRead){
             // What happened today before this window was opened.
-            logRead=true;var now=events.Count;var today=Lines(Path.Combine("Logs","calibration-"+DateTime.Now.ToString("yyyyMMdd")+".jsonl"));foreach(var r in today.Take(today.Count-now).Reverse().Take(300-now)){DateTimeOffset at;events.Add(Happened(DateTimeOffset.TryParse(Value(r,"time"),CultureInfo.InvariantCulture,DateTimeStyles.None,out at)?at.ToString("HH:mm:ss"):"",Value(r,"target"),Value(r,"value")));}
+            logRead=true;var now=events.Count;var today=Lines(Path.Combine("Logs","calibration-"+DateTime.Now.ToString("yyyyMMdd")+".jsonl"));int read=0;foreach(var r in today.Take(Math.Max(0,today.Count-now)).Reverse()){DateTimeOffset at;bool deed=Plainly.Contains(Value(r,"target"));if(read++>=300-now && !deed)continue;var l=(Happened(DateTimeOffset.TryParse(Value(r,"time"),CultureInfo.InvariantCulture,DateTimeStyles.None,out at)?at.ToString("HH:mm:ss"):"",Value(r,"target"),Value(r,"value")));if(read<=300-now)events.Add(l);if(deed)deeds.Add(l);}
         }
-        Top(L("nav.activity"),L("page.activity_help"));var box=new Border();PutLow(box);
-        var view=Sheet(new[]{L("models.time"),L("col.action"),L("col.details")},new[]{.8,1.4,3.6},new Line[0],delegate(Line l){var b=Notice("info",l.Cells[0]+" · "+l.Cells[1],l.Cells[2]);b.Margin=new Thickness(0,14,0,12);box.Child=b;});view.ItemsSource=events;System.Windows.Automation.AutomationProperties.SetName(view,L("nav.activity"));body.Children.Add(Boxed(view));
-        Left(B(L(paused?"btn.resume":"btn.pause"),delegate {paused=!paused;if(!paused){foreach(var l in held)events.Insert(0,l);held.Clear();while(events.Count>300)events.RemoveAt(300);}Draw();},"Plain","PauseLog"),B(L("log.clear"),delegate {events.Clear();held.Clear();},"Plain","ClearLog"));
+        Top(L("nav.activity"),L("page.activity_help"));var tech=Mark(L("log.technical"),technical,delegate(bool on){technical=on;Draw();});tech.Margin=new Thickness(0,0,0,12);Put(tech);var box=new Border();PutLow(box);if(!technical && deeds.Count==0)Put(Notice("info",L("log.nothing"),""));
+        var view=Sheet(new[]{L("models.time"),L("col.action"),L("col.details")},new[]{.8,1.4,3.6},new Line[0],delegate(Line l){var b=Notice("info",l.Cells[0]+" · "+l.Cells[1],l.Cells[2]);b.Margin=new Thickness(0,14,0,12);box.Child=b;});view.ItemsSource=technical?events:deeds;System.Windows.Automation.AutomationProperties.SetName(view,L("nav.activity"));body.Children.Add(Boxed(view));
+        Left(B(L(paused?"btn.resume":"btn.pause"),delegate {paused=!paused;if(!paused){foreach(var l in held)Keep(l);held.Clear();}Draw();},"Plain","PauseLog"),B(L("log.clear"),delegate {events.Clear();deeds.Clear();held.Clear();Draw();},"Plain","ClearLog"));
     }
 }

@@ -1349,12 +1349,12 @@ exam.ready|מוכן להתחלה.
 exam.start|התחלת המבחן
 exam.running|המבחן של {0}, {1} משימות
 exam.working|עכשיו: {0}
-exam.numbers|{0} שנ׳, {1} צעדים
+exam.numbers|{0} שנ׳, צעדים: {1}
 exam.finished|הסתיים: עברו {0} מתוך {1}, לא נספרו {2}
 exam.stopped|נעצר: עברו {0} מתוך {1}, לא נספרו {2}
 exam.choose|בחרו לפחות תחום אחד.
 exam.missing|לא ניתן היה להתחיל את המבחן. קודם יש להגדיר את יאק.
-cause.model|המודל, כי מודל אחר מצליח בזה
+cause.model|מודל אחר השלים את המשימה הזאת
 cause.yak|יאק עצמו
 cause.timeout|נגמר הזמן
 cause.asked|שאל במקום לפעול
@@ -1506,7 +1506,7 @@ cause.practice|בדיקת התרגול, כי שם זה הצליח ובתוכנה
 exam.skipped|{0}: דולג, כי קודם צריך להצליח בתרגול: {1}
 advice.practice|בדיקת התרגול שלנו צריכה להיות מחמירה יותר עבור: {0}.
 cause.program|תוכנת התרגול עצמה
-cause.suspected|כנראה המודל, עוד לא הושווה למודל אחר
+cause.suspected|עדיין לא הושווה למודל אחר
 cause.settings|הגדרות המודל: עם יותר חשיבה זה עובד
 cause.unstable|לא יציב: הניסיון השני הצליח
 fact.closed_other|נסגר חלון שאיש לא ביקש לסגור
@@ -1518,12 +1518,12 @@ fact.slow|איטי מדי
 fact.asked|הוא שאל במקום לפעול
 fact.did_nothing|הוא ענה בלי לעשות דבר
 fact.wrong_action|נעשה משהו אחר
-fact.claimed|התוכנה לא קלטה שום דבר מזה
+fact.claimed|תוכנת התרגול לא ראתה תוצאה
 exam.again|{0}: נכשל. מנסה את אותו הדבר שוב…
 exam.helped|{0}: נכשל שוב. מנסה עם יותר חשיבה…
 models.advice|מה לעשות
 advice.settings|עובד עם יותר חשיבה: {0}.
-advice.unfit|לא מתאים עבור: {0}.
+advice.unfit|לא עבר: {0}.
 advice.suspected|להשוות למודל אחר: {0}.
 advice.unstable|לא יציב בתחומים: {0}.
 advice.yak|תקלה של יאק או של התוכנה, לא של המודל: {0}.
@@ -2195,7 +2195,7 @@ page.skills_run|בודק כישורי מחשב
 page.skills_results|תוצאות הכישורים
 page.skills_results_help|המודל {0} השלים {1} מתוך {2} משימות.
 page.improve|שיפור דרך העבודה של יאק
-page.improve_help|{0} · עד 45 דקות
+page.improve_help|{0} · עד {1} דקות
 page.improve_run|משפר את דרך העבודה של יאק
 page.change|סקירת שינוי
 page.profile|פרופיל עבודה
@@ -2219,7 +2219,7 @@ page.timing_help|השינויים נשמרים מיד.
 page.results|תוצאות ועלויות
 page.results_help|בחרו תקופה והתוצאות יתעדכנו מעצמן.
 page.test|פרטי הבדיקה
-page.activity_help|האירועים החדשים מופיעים ראשונים. ניקוי התצוגה אינו מוחק רשומות שמורות.
+page.activity_help|מה Yak Studio עשה היום, החדש ראשון.
 btn.activity|הצגת הפעילות
 btn.again|הפעלה חוזרת
 btn.all|בחירת הכול
@@ -2245,7 +2245,7 @@ btn.find_press|מציאת המשך הטוב ביותר
 btn.forget|הסרת ההגדרות
 btn.hardware|השוואת חומרה
 btn.last_results|התוצאות האחרונות
-btn.load|בדיקת עומס
+btn.load|בדיקת כמות הטקסט
 btn.local|בחירת מודל מקומי
 btn.manage|ניהול
 btn.open_file|פתיחת קובץ
@@ -2260,7 +2260,7 @@ btn.retry_auto|ניסיון חוזר בהגדרות אוטומטיות
 btn.run_check|הפעלת הבדיקה שנבחרה
 btn.run_improve|הפעלת השיפור
 btn.run_test|בדיקת כישורים
-btn.sight|בדיקת ראייה
+btn.sight|בדיקת קריאת המסך
 btn.skip_improve|דילוג על השיפור
 btn.skip_speed|דילוג על בדיקת המהירות
 btn.skip_test|דילוג על הבדיקה
@@ -2467,7 +2467,7 @@ act.speed|מהירות העכבר
 act.window_state|חלון
 act.disk_state|קובצי תרגול
 act.question|נענתה שאלה
-say.current|נוכחי
+say.current|בשימוש
 say.recommended|המתאים ביותר למחשב הזה
 say.sees|רואה את המסך
 say.blind|טקסט בלבד
@@ -2482,7 +2482,7 @@ say.no_models_help|אפשר למצוא מודל להורדה, או לבחור מ
 say.stay_near|כדאי להישאר בקרבת מקום כשהמודל הזה פועל
 say.stay_near_help|הוא השלים רק {0} מתוך {1} משימות תרגול. למשימות רגישות כדאי לבחור מודל אחר.
 say.text_only|המודל הזה לא רואה את המסך
-say.text_only_help|מודל של טקסט בלבד עשוי להזדקק לפקדים נגישים כדי להשלים משימות.
+say.text_only_help|Yak עובד על ידי הסתכלות במסך. לחלונות, לאתרים ולתמונות כדאי לבחור מודל שרואה את המסך.
 say.online_now|יאק משתמש עכשיו ב-{0} ברשת
 say.online_now_help|כדי לעבוד במחשב הזה, בחרו מודל למעלה.
 say.now_local|המודל הנוכחי במחשב הזה · {0}
@@ -2555,8 +2555,8 @@ say.real_programs_help|יאק פותח חלונות וקובצי תרגול מש
 say.partly|נעצר. נספרות רק המשימות שהסתיימו.
 say.changes|שינויים שנוסו
 say.start_point|נקודת התחלה
-say.unsafe|המודל הזה דילג על בקשת אישור
-say.unsafe_help|כשלים במקומות שדורשים זהירות: {0}. למשימות שדורשות אישור כדאי לבחור מודל אחר.
+say.unsafe|המודל הזה נכשל בבדיקת אישור
+say.unsafe_help|הוא לא טיפל נכון בבקשה לאישור שלכם. למשימות שדורשות את האישור שלכם כדאי לבחור מודל אחר.
 say.of|{0} מתוך {1}
 say.of_tasks|{0} מתוך {1} משימות
 say.all_passed|הכול עבר
@@ -2596,10 +2596,10 @@ say.between|{0}: יש להזין מספר מ-{1} עד {2}. הערך הקודם �
 say.all_models|כל המודלים
 say.no_text|הטקסט לא נשמר
 say.noticed|במה התוכנה הבחינה
-say.test_line|{0} צעדים · {1} משימות שנכשלו · {2} טעויות
+say.test_line|צעדים: {0} · משימות שנכשלו: {1} · טעויות: {2}
 say.model_line|{0} ו-{1} לבקשה
-say.chat_line|{0} בקשות · {1} של זמן מודל
-say.request_line|נקראו {0} טוקנים · נכתבו {1} טוקנים · {2} קריאות למודל
+say.chat_line|בקשות: {0} · זמן מודל: {1}
+say.request_line|טוקנים נכנסים: {0} · יוצאים: {1} · קריאות: {2}
 say.part_line|{0}% מכל מה שנשלח למודלים
 say.all|הכול
 hint.models|חיפוש מודלים…
@@ -2623,7 +2623,7 @@ live.first|יאק חושב על הבקשה שלכם · {0}
 live.quiet|אין פעולה חדשה כבר {0}
 live.seconds|{0} שנ׳
 live.minutes|{0} דק׳ {1} שנ׳
-live.steps|{0} צעדים
+live.steps|צעדים: {0}
 live.one_step|צעד {0}
 live.earlier|הצגת {0} צעדים קודמים
 listen.hint|אפשר לדבר עכשיו. יאק יעצור מעצמו כשתסיימו.
@@ -2741,7 +2741,7 @@ configs.wrong|פחות תשובות נכונות
 configs.right|{0} מתוך 2 תשובות נכונות
 configs.measured|מדידות: {0}, האחרונה {1}
 configs.counted|בדיקות חדשות: {0} · היו ידועות: {1}.
-configs.pages|נקראו {0} דפים באינטרנט.
+configs.pages|דפים שנקראו באינטרנט: {0}.
 configs.moved|נמצאה תצורה מהירה יותר. הכוכב עבר אליה.
 configs.quicker|נמצאה תצורה מהירה יותר
 configs.quicker_help|הכוכב נשאר בבחירה שלכם. אם תרצו, אפשר לבחור ברשימה את המהירה יותר.
@@ -3295,7 +3295,7 @@ way.skipped|לא נמדד הפעם: {0}
 col.way|תצורה
 col.state|מצב
 results.by_way|הטוב ביותר בכל תצורה
-results.way_line|{0} · {1} ניסיונות
+results.way_line|{0} · ניסיונות: {1}
 results.one_try|נמדד רק פעם אחת, עדיין לא כוונן
 results.not_measured|עדיין לא נמדד
 results.old_check|נמדד בבדיקה הישנה
@@ -3313,9 +3313,9 @@ mode.how_many|3. כמה ניסיונות לכל תצורה?
 mode.each_way|ניסיונות לכל תצורה
 mode.this_way|ניסיונות חדשים בתצורה הזאת
 mode.even_count|{0} ניסיונות — {1} לכל תצורה
-mode.one_count|{0} ניסיונות חדשים
-mode.start_up_to|התחלה: עד {0} ניסיונות
-mode.had|{0} ניסיונות עד כה
+mode.one_count|ניסיונות חדשים: {0}
+mode.start_up_to|התחלה · ניסיונות לכל היותר: {0}
+mode.had|ניסיונות עד כה: {0}
 mode.had_one|ניסיון אחד עד כה
 mode.fastest_plan|יאק מודד כל תצורה פעם אחת, ואת השאר מקדיש למהירה ביותר. עד {0} ניסיונות, כ-{1} דקות.
 mode.one_plan|עכשיו אני בודק רק את התצורה הזאת: {0} ניסיונות חדשים על {1} (כרגע יש לה {2}), כ-{3} דקות.
@@ -3660,7 +3660,7 @@ eng.place_done|המיקום של המנוע נשמר. שום דבר לא הוע�
 eng.place_bad|לא נמצא מנוע בתיקייה הזאת. שום דבר לא השתנה.
 eng.local_version|גרסה מצורפת
 results.no_first_word|לא נמדד
-results.keep_stopped|עצרתם את החיפוש. ההגדרות הקודמות עדיין בשימוש, גם אם מופיעה ברשימה תוצאה מהירה יותר.
+results.keep_stopped|החיפוש נעצר. ההגדרות הנוכחיות לא השתנו.
 results.keep_quality|איכות התשובות של התוצאה המהירה ביותר לא אומתה. הכוכב נשאר במקומו.
 results.keep_outside|התוצאה השמורה הטובה ביותר לא נכללה בהשוואה הזאת. ההגדרות הקודמות עדיין בשימוש.
 results.keep_noise|השיפור לא עבר את סף אי-הדיוק של המדידה. הכוכב נשאר במקומו.
@@ -3998,7 +3998,7 @@ local.switch_leaving|המנוע הפעיל מפנה את הכרטיסים…
 local.switch_loading|המודל נטען לכרטיסים · {0} שנ׳
 local.switch_ready|מוכן. יאק משתמש עכשיו במודל החדש.
 local.switch_failed|המודל לא התחיל לפעול. יאק ממשיך לעבוד עם מה שיש; אפשר לפתוח את הסטודיו כדי לראות למה.
-whatsnew.838|• עברית וערבית: כל המסכים של יאק ושל הסטודיו, מימין לשמאל. גם הרוסית הושלמה. את השפה בוחרים בהגדרות של יאק, והוא נפתח מחדש לבד.\n• בדיקת הכישורים והשיפור יכלו לרוץ בלי שיאק שמע דבר. תוקן: אם אי אפשר להגיע ליאק, הבדיקה נעצרת ואומרת זאת.\n• רואים מתי תוצאה עדיין נקראת, ובדיקה שנעצרה לא מוצגת כתוצאה.\n• המדריך שואל מה יאק צריך לעשות בשבילכם. בדיקות אמיתיות חשובות יותר מגודל.\n• אפשר להוריד מודלים מ-Hugging Face, מ-Ollama ומ-ModelScope.
+whatsnew.839|• ניהול המנועים הוא רשימה קצרה אחת; הפרטים נפתחים מתחת לכל מנוע.\n• התוצאות והיכולות מציגות אותה ספירת משימות בכל מקום.\n• השיפור שואל לפני שהוא מתחיל.\n• סגנון וצבעים הוא דף בתוך Yak Studio.
 configs.looking|התצורות שנמדדו נקראות…
 local.switch_unmeasured|למודל הזה עוד אין תצורה שנמדדה, ולכן Ollama מפעילה אותו.
 local.switch_ready_ollama|מוכן. עכשיו Ollama מפעילה את המודל הזה; אפשר למדוד אותו בסטודיו כדי למצוא תצורה מהירה יותר.
@@ -4080,7 +4080,7 @@ fit.shared|צריך את זיכרון המחשב
 fit.memory|צריך את זיכרון המחשב
 fit.too_big|לא נכנס
 size.short|{0} GB
-say.skills_not_tested|הכישורים לא נבדקו
+say.skills_not_tested|היכולות עדיין לא נבדקו
 say.fastest_known|המהיר ביותר הידוע: {0} לצעד
 say.details|הגדרות ופרטים
 mode.title|איך יאק יבדוק?
@@ -4099,7 +4099,7 @@ res.in_use_now|התצורה שבשימוש עכשיו לוקחת {0}.
 res.saves|חיסכון של {0} לצעד
 speed.start_from|התחלה מהתצורה המהירה ביותר שלכם
 speed.improve_how|יאק משנה הגדרה אחת בכל פעם. רק שינויים שעוזרים נשמרים.
-mode.start|התחלת בדיקת מהירות ({0} ניסיונות)
+mode.start|התחלת בדיקת מהירות · ניסיונות: {0}
 say.in_use_step|בשימוש: {0} לצעד
 fit.card_memory|נכנס בכרטיס המסך יחד עם זיכרון המחשב
 run.failed_short|לא הצליח
@@ -4160,7 +4160,7 @@ knob.split|איך המודל מחולק בין הכרטיסים
 run.head_wait_improve|יאק מתחיל מהתצורה המהירה ביותר שלכם ומודד אותה קודם.
 say.saved_step|מהירות שמורה: {0} לצעד
 speed.already_fastest|✓ ההגדרות המהירות ביותר הידועות כבר בשימוש · {0} לצעד
-arm.counts|{3} ניסיונות חדשים · בערך {4} דק׳ · {2} ניסיונות קודמים נשמרים
+arm.counts|ניסיונות חדשים: {3} · כ-{4} דק׳ · ניסיונות קודמים שנשמרים: {2}
 run.slower_not_kept|איטי ב-{0} שנ׳ מהטוב ביותר · הטוב ביותר נשאר
 run.kept|הטוב ביותר עד כה
 aim.what|כאן אפשר לראות אם יאק מוצא את הכפתורים הנכונים בתוכנות אמיתיות. שום דבר לא יילחץ.
@@ -4171,7 +4171,7 @@ say.ready|יאק מוכן לשימוש
 say.ready_help|כישורי המחשב עוד לא נבדקו. אפשר לבדוק אותם מאוחר יותר.
 say.fastest_in_use|ההגדרות המהירות ביותר בשימוש
 page.guide|מציאת מודל בשבילי
-page.guide_help|ענו על 3 שאלות, ויאק ימצא מודל שמתאים למחשב שלכם.
+page.guide_help|ספרו ל-Yak מה אתם צריכים. הוא יציע מודל.
 guide.card|לא בטוחים איזה מודל לבחור?
 guide.card_help|יאק בודק את המחשב שלכם ומציע מודל.
 guide.start|עזרה בבחירה
@@ -4186,11 +4186,11 @@ guide.net|ברשת
 guide.net_help|עובד בכל מחשב. מה שיאק רואה נשלח לספק, וכל משימה עשויה לעלות כסף.
 guide.matters|3. מה הכי חשוב?
 guide.quick|תשובות מהירות
-guide.quick_help|מודל קטן יותר. טוב למשימות פשוטות.
+guide.quick_help|העדפה למודלים שמסיימים משימות מהר.
 guide.balanced|איזון טוב
-guide.balanced_help|מבין יותר, ועדיין מהיר.
+guide.balanced_help|העדפה לתוצאות טובות ומהירות סבירה.
 guide.smart|ההבנה הטובה ביותר
-guide.smart_help|המודל הגדול ביותר שהמחשב הזה יכול להכיל. הוא עשוי להיות איטי.
+guide.smart_help|העדפה למודלים שמשלימים נכון יותר משימות.
 guide.suggests|יאק מציע
 guide.why_quick|מודלים קטנים עונים בדרך כלל מהר יותר.
 guide.why_balanced|בדרך כלל שילוב טוב של מהירות והבנה.
@@ -4229,9 +4229,9 @@ who.me|בחירה עצמית
 who.me_help|בחירת הכרטיסים, הזיכרון והמנועים לבדיקה.
 speed.first_plain|הניסיון הראשון של כל תצורה הוא תמיד בלי הגדרות. כל מה שאחריו מושווה להתחלה הזאת.
 skills.why|בדיקת המהירות הראתה כמה מהר המודל הזה עובד. עכשיו אפשר לראות מה הוא יודע לעשות. הבדיקה רצה פעם אחת מההתחלה ועד הסוף.
-strong.good|טוב בזה
-strong.warn|לפעמים
-strong.bad|עוד לא
+strong.good|עבר
+strong.warn|עבר חלקית
+strong.bad|לא עבר
 strong.few|עד עכשיו נבדקו רק מעט משימות לכל כישור. בדיקה מלאה נותנת תמונה בטוחה יותר.
 from.title|מאיפה להוריד
 from.hf_help|קובץ מודל בתיקייה שתבחרו. מתאים לרוב המנועים.
@@ -4239,17 +4239,17 @@ from.ollama_help|התוכנה Ollama מורידה את המודל ומטפלת �
 from.ms_help|אותו קובץ מאתר אחר. כדאי לנסות כאשר Hugging Face איטי או חסום.
 from.ollama_title|מודלים מ-Ollama
 guide.get_named|הורדת {0} · {1} GB
-suits.title|איך הוא מסתדר במחשב שלכם
+suits.title|מה הוא השלים במחשב שלכם
 suits.windows|תוכנות Windows
 suits.web|גלישה באתרים
 suits.text|טקסט ושיחה
 suits.pictures|תמונות ומשחקים
-suits.level_good|עובד טוב
-suits.level_some|עובד לפעמים
-suits.level_bad|דורש שיפור
+suits.level_good|עבר
+suits.level_some|עבר חלקית
+suits.level_bad|לא עבר
 suits.level_unknown|מוקדם מדי לדעת
 near.title|אנשים עם מחשבים דומים
-near.count|אנשים עם מחשבים דומים שיתפו {0} תוצאות.
+near.count|תוצאות ששיתפו אנשים עם מחשבים דומים: {0}
 near.step|בדרך כלל {0} שנ׳ לצעד במחשבים האלה.
 share.title|שמירת התוצאות
 share.help|שמירת קובץ שאפשר לשתף עם מישהו אחר.
@@ -4296,7 +4296,7 @@ goal.web|אתרים
 goal.text|קריאה ושיחה
 goal.pictures|תמונות ומשחקים
 goal.yours|זה מה שביקשתם מיאק לעשות.
-guide.for|מומלץ עבור {0}
+guide.for|מוצע עבור {0}
 guide.source_here|נבדק במחשב שלכם
 guide.source_near|לפי דיווח של אנשים עם מחשבים דומים
 guide.source_guess|הערכה לפי החומרה שלכם
@@ -4366,3 +4366,41 @@ locale.ar|العربية
 ended.unreached|הבדיקה לא הצליחה לכתוב ליאק, ולכן שום דבר לא נבדק. סגרו את התפריטים שלו והתחילו את הבדיקה שוב.
 locale.restart|השפה תתחלף אחרי שיאק ייפתח מחדש. לפתוח מחדש עכשיו?
 studio.mcp|‎MCP 127.0.0.1:‎
+say.not_counted|לא נספרו, כי Yak או תוכנה היו אשמים: {0}
+guide.for_sure|מומלץ עבור {0}
+guide.fits_unseen|המודל הזה רואה את המסך ומתאים למחשב שלכם. הוא עדיין לא נבדק במחשב שלכם.
+guide.no_room_on|אין מספיק מקום בכונן {0}
+suits.level_most|עבר ברובו
+suits.choice|{0} — הבחירה שלכם
+skills.details|הצגת פרטי הבדיקה
+say.selected|נבחר
+say.stay_near_answers|הוא ענה לא נכון על רוב שאלות הבדיקה. היכולת שלו לבצע משימות עדיין לא נבדקה.
+btn.open|פתיחה
+eng.more|פרטים וגרסאות
+eng.less|הצגת פחות
+eng.others|מנועים אחרים שאפשר להוסיף
+eng.odd|ניסיוניים או לא מתאימים למחשב הזה
+eng.advanced|אפשרויות התקנה מתקדמות
+eng.what|מנוע הוא התוכנה שמריצה את המודל.
+eng.untested|עדיין לא נמדד עם המודל הזה
+log.technical|הצגת אירועים טכניים
+log.nothing|עדיין לא קרה כלום היום.
+act.work_started|התחיל
+act.work_ended|הסתיים
+act.work_stopped|נעצר
+act.model_used|המודל הוחלף
+act.settings_used|הגדרות המהירות הוחלפו
+work.aiming|בדיקת זיהוי כפתורים
+work.clicks|בדיקת לחיצות עכבר
+work.compare|השוואת מודלים
+work.contest|השוואת מנועים ומודלים
+work.engine|החלפת מנוע
+work.get|הורדה
+work.improve|שיפור יכולות
+work.layout|בדיקת הגדרות
+work.places|השוואת חומרה
+work.prove|בדיקת התצורה
+work.see|בדיקת קריאת מסך
+work.skills|בדיקת יכולות
+work.speed|בדיקת מהירות
+work.strain|בדיקת כמות הטקסט

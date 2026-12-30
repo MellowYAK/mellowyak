@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.839 Predictable buttons, one task count, simple engine list
+2026-12-30. From alpha.838. Reviewed every page of Yak Studio with ChatGPT and applied the agreed list. Results no longer count failures of Yak against the model. Manage engines is one list with details in place. Downloads are blocked without room. Style and colours is a page. Activity shows what happened and hides technical events. Improving further asks first. Mouse clicks moved to Diagnostics.
+
 ### Alpha.838 English words stay whole inside Hebrew and Arabic messages
 2026-12-30. From alpha.837. Brackets, percentages, amounts, paths and addresses inside a Hebrew or Arabic message keep their own order in the chat, the bubble and the questions, in every interface language. A message that begins with an English word or names many of them is still laid out from the right.
 

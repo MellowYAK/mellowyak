@@ -258,11 +258,12 @@ sealed partial class Calibration {
         page=showResults?"results.tests":"model";finding=showFind;return win;
     }
     void ToolPages(){
-        Add("clicks.buttons","clicks",ClicksPage);Add("clicks.menus","clicks",ClicksPage);Add("clicks.timing","clicks",TimingPage);
+        Add("clicks.buttons","diagnostics",ClicksPage);Add("clicks.menus","diagnostics",ClicksPage);Add("clicks.timing","diagnostics",TimingPage);
         Add("practice.apps","practice",PracticeApps);Add("practice.games","practice",PracticeGames);Add("practice.web","practice",PracticeWeb);Add("practice.quick","practice",PracticeQuick);
     }
     static readonly string[] ClickTabs={"clicks.buttons","clicks.menus","clicks.timing"},PracticeTabs={"practice.apps","practice.games","practice.web","practice.quick"};
     void ClickActions(bool search,bool test){
+        footLeft.Children.Insert(0,B(L("wizard.back"),delegate {Back("diagnostics");}));
         if(search){clickFind=B(L("btn.find_press"),clickSearch,test?"Plain":"Primary","ClickFind");clickFind.IsEnabled=job==null;Right(clickFind);}
         if(test){clickTest=B(L("clicks.test"),clickRun,"Primary","ClickTest");clickTest.IsEnabled=job==null;Right(clickTest);}
     }

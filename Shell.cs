@@ -113,7 +113,7 @@ sealed partial class Calibration {
     // ---- the window ----
     Window window;ScrollViewer scroller;StackPanel longBody;DockPanel fullBody;Panel body;bool filling;Grid host;StackPanel side;Border sideFrame,foot,strip;WrapPanel footLeft,footRight;TextBlock noteLine,stripTitle,stripHelp;Button stripStop,menuButton;TextBlock heading;
     string page="model",note="";Job job;bool narrow;readonly List<KeyValuePair<string,string>> past=new List<KeyValuePair<string,string>>();readonly Dictionary<string,Button> nav=new Dictionary<string,Button>();readonly Dictionary<string,Action> pages=new Dictionary<string,Action>();readonly Dictionary<string,string> homes=new Dictionary<string,string>();
-    static readonly string[] Steps={"model","speed","skills","improve","summary"},Tools={"diagnostics","practice","clicks","results","activity","colors"};
+    static readonly string[] Steps={"model","speed","skills","improve","summary"},Tools={"diagnostics","practice","results","activity","colors"};
     static readonly Dictionary<string,string> Pictures=new Dictionary<string,string>{{"colors","M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"},{"diagnostics","M3 5h18M3 12h18M3 19h18M8 2v6M16 9v6M10 16v6"},{"practice","M4 4h16v16H4z M4 10h16 M10 10v10"},{"clicks","M5 3l15 10-7 1-3 7z"},{"results","M4 20V9M11 20V4M18 20v-7"},{"activity","M2 12h5l3-8 4 16 3-8h5"}};
     static void Theme(){
         ResourceDictionary look;using(var stream=typeof(Calibration).Assembly.GetManifestResourceStream("StudioTheme.xaml"))look=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
@@ -149,6 +149,7 @@ sealed partial class Calibration {
         host=new Grid();right.Children.Add(host);longBody=new StackPanel {Margin=new Thickness(36,30,36,12)};scroller=new ScrollViewer {Content=longBody,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false};scroller.PreviewMouseWheel+=Wheel;fullBody=new DockPanel {Margin=new Thickness(36,30,36,4)};host.Children.Add(scroller);host.Children.Add(fullBody);
         win.SizeChanged+=delegate {bool now=win.ActualWidth<840;if(now==narrow)return;narrow=now;sideFrame.Visibility=now?Visibility.Collapsed:Visibility.Visible;menuButton.Visibility=now?Visibility.Visible:Visibility.Collapsed;longBody.Margin=fullBody.Margin=new Thickness(now?20:36,now?16:30,now?20:36,12);foot.Padding=new Thickness(now?20:36,14,now?10:26,14);};
         clock=new DispatcherTimer {Interval=TimeSpan.FromSeconds(1)};clock.Tick+=delegate {if(tickJob!=null)tickJob();};StopKey(win);
+        win.KeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Escape && page=="colors"){e.Handled=true;Back("model");}};
     }
     DispatcherTimer clock;Action tickJob;Action<bool> stopKey;
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
@@ -167,8 +168,8 @@ sealed partial class Calibration {
         var inside=new DockPanel();DockPanel.SetDock(stripStop,Dock.Right);var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,16,0)};foreach(var part in new FrameworkElement[]{stripStop,stripTitle,stripHelp}){var before=part.Parent as Panel;if(before!=null)before.Children.Remove(part);}
         words.Children.Add(stripTitle);words.Children.Add(stripHelp);stripStop.Margin=new Thickness(0);stripStop.VerticalAlignment=VerticalAlignment.Center;inside.Children.Add(stripStop);inside.Children.Add(words);strip.Child=inside;strip.Visibility=Visibility.Visible;
     }
-    void Begin(Job one){job=one;note="";if(stopKey!=null)stopKey(true);ShowStrip();clock.Interval=TimeSpan.FromMilliseconds(one.Page=="speed.run"?500:1000);clock.Start();if(one.Page!="")Go(one.Page);else Draw();}
-    void Finish(){job=null;tickJob=null;clock.Stop();if(stopKey!=null)stopKey(false);ShowStrip();}
+    void Begin(Job one){job=one;note="";if(!String.IsNullOrEmpty(one.Kind))Note("work_started",one.Kind);if(stopKey!=null)stopKey(true);ShowStrip();clock.Interval=TimeSpan.FromMilliseconds(one.Page=="speed.run"?500:1000);clock.Start();if(one.Page!="")Go(one.Page);else Draw();}
+    void Finish(){if(job!=null && !String.IsNullOrEmpty(job.Kind))Note(job.Stopping?"work_stopped":"work_ended",job.Kind);job=null;tickJob=null;clock.Stop();if(stopKey!=null)stopKey(false);ShowStrip();}
 
     // ---- pages ----
     void Add(string name,string part,Action draw){pages[name]=draw;homes[name]=part;}
@@ -181,6 +182,9 @@ sealed partial class Calibration {
     void Go(string to){
         if(elsewhere)return;
         if(to==page){Draw();return;}
+        // The engines are opened from several places. The menu keeps showing the one the person came from.
+        if(to=="engines" || to.StartsWith("manual."))homes[to]=homes[page]=="diagnostics"?"diagnostics":"speed";
+        if(page=="speed.results" && speed!=null && Value(speed,"keep_reason")=="stopped")speed=null; // That a search was stopped is news only once.
         past.Add(new KeyValuePair<string,string>(page,KeyOf(Keyboard.FocusedElement)));if(past.Count>40)past.RemoveAt(0);note="";Turn(to);
         if(heading!=null && window.IsActive)heading.Focus();
     }
