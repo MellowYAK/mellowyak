@@ -2836,11 +2836,9 @@ say.online_now_help|Choose a model above to work on this PC instead.|Выбер�
 say.now_local|Current model on this PC · {0}|Текущая модель на этом компьютере · {0}
 say.now_online|Current model online · {0}|Текущая модель в интернете · {0}
 say.costs_money|Online models can cost money|Модели в интернете могут стоить денег
-say.costs_money_help|Your request and images of the active window go to the provider. Prices are estimates.|Ваш запрос и снимки активного окна отправляются поставщику. Цены приблизительные.
 say.find_field|Name or purpose of the model|Название или назначение модели
 say.net_field|Model name or exact OpenRouter ID|Название модели или точный номер OpenRouter
 say.provider|Provider|Поставщик
-say.tried|{0} of {1} tasks · About ${2} per task|Задач: {0} из {1} · около ${2} за задачу
 say.cost_unknown|Not tried yet · Cost unknown|Ещё не проверена · цена неизвестна
 say.questions|Questions per combination|Вопросов на сочетание
 say.other_ids|Other model IDs, comma separated|Другие модели, через запятую
@@ -4542,7 +4540,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.812|Studio, Model and Speed:\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
+whatsnew.813|Studio, Model and Speed:\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4660,3 +4658,42 @@ budget.checks_help|Repeat promising results to check they are reliable.|Повт
 say.web_tips_help|Yak searches GitHub and Hugging Face for settings people use with this model. Only the model's name is sent.|Як ищет на GitHub и Hugging Face настройки, которые используют с этой моделью. Отправляется только название модели.
 tab.online|Use online|Использовать онлайн
 btn.find|Download a model|Скачать модель
+say.tried|Passed {0} of {1} tests · About ${2} per task|Пройдено проверок: {0} из {1} · около ${2} за задачу
+net.search|Search|Поиск
+net.search_hint|Model or maker…|Модель или разработчик…
+net.sees|Sees screens|Видит экран
+net.free|Free|Бесплатные
+net.tested|Tested by Yak|Проверены Яком
+net.new|New|Новые
+net.cap|Abilities|Возможности
+net.cap_any|Any ability|Любые возможности
+net.cap_see|Reads images|Читает изображения
+net.cap_make|Creates images|Создаёт изображения
+net.cap_audio|Audio|Аудио
+net.cap_files|Reads files|Читает файлы
+net.price|Price|Цена
+net.price_any|Any price|Любая цена
+net.price_free|Free|Бесплатно
+net.price_low|Under $1 per 100 tasks|До $1 за 100 задач
+net.price_mid|$1–5 per 100 tasks|$1–5 за 100 задач
+net.price_high|Over $5 per 100 tasks|Больше $5 за 100 задач
+net.sort|Sort|Сортировка
+net.sort_recommended|Recommended first|Сначала рекомендуемые
+net.sort_cheap|Lowest price|Сначала дешёвые
+net.sort_new|Newest first|Сначала новые
+net.sort_name|Name A–Z|По имени
+net.count|{0} of {1} models|{0} из {1} моделей
+net.loading|Loading the provider's models…|Загружаю модели провайдера…
+net.reset|Reset filters|Сбросить фильтры
+net.cannot_see|Cannot see screens|Не видит экран
+net.passed|Passed {0} of {1} tests|Пройдено проверок: {0} из {1}
+net.not_tested|Not tested yet|Ещё не проверена
+net.recommended|Recommended|Рекомендуется
+net.per100|{0} per 100 tasks|{0} за 100 задач
+net.measured|Measured|Измерено
+net.estimated|Estimated|Оценка
+net.free_price|Free|Бесплатно
+net.unknown|Cost unknown|Цена неизвестна
+net.more|Show all {0}|Показать все {0}
+net.none|No model matches. Try fewer filters.|Ничего не найдено. Уберите часть фильтров.
+say.costs_money_help|Your request and an image of the active window go to the provider.|Ваш запрос и снимок активного окна отправляются провайдеру.

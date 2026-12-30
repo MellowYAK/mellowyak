@@ -57,6 +57,7 @@ sealed partial class Calibration {
     static string Rates(Data row){return Number(row,"first_word")>0?String.Format(L("say.rates"),Rate(row,"reading"),Rate(row,"writing"),FirstWord(row)):String.Format(L("say.rates_two"),Rate(row,"reading"),Rate(row,"writing"));}
     static string Why(string why){return L("layout.why_"+(why==""?"failed":why));}
     // The newest result of each task, and beside it the best whole run, so that a good run is not hidden by later tries.
+    readonly HashSet<string> openDetails=new HashSet<string>();
     static string Friendly(string model){
         string s=Short(model);int dot=s.IndexOf('.',Math.Max(0,s.LastIndexOf('-')));
         var q=Regex.Match(s,@"([.-](ud-)?(i?q\d[\w]*|bf16|f16|f32|mxfp4\w*))$",RegexOptions.IgnoreCase);string quant=q.Success?q.Groups[3].Value.ToUpperInvariant():"";if(q.Success)s=s.Substring(0,q.Index);s=Regex.Replace(s,@"[.-]i1$","",RegexOptions.IgnoreCase);
@@ -121,7 +122,10 @@ sealed partial class Calibration {
             var used=Part(m,"best_layout");
             var below=new StackPanel();if(used!=null)below.Children.Add(SetupStrip(used,Part(m,"best_result")));
             var moreText=T(Short(name)+"\n"+more,13,"Soft");moreText.TextWrapping=TextWrapping.Wrap;moreText.Margin=new Thickness(0,4,0,0);
-            var open=new Expander {Header=T(L("say.details"),13,"Soft",true),Content=moreText,Margin=new Thickness(0,4,0,0)};AutomationProperties.SetName(open,L("say.details")+" "+Short(name));below.Children.Add(open);
+            // Opened details stay open when the page is drawn again, and opening them does not choose the row.
+            var open=new Expander {Header=T(L("say.details"),13,"Soft",true),Content=moreText,Margin=new Thickness(0,4,0,0),IsExpanded=openDetails.Contains(name)};
+            open.Expanded+=delegate {openDetails.Add(name);};open.Collapsed+=delegate {openDetails.Remove(name);};
+            open.MouseLeftButtonUp+=delegate(object o,System.Windows.Input.MouseButtonEventArgs e){e.Handled=true;};open.MouseLeftButtonDown+=delegate(object o,System.Windows.Input.MouseButtonEventArgs e){e.Handled=true;};AutomationProperties.SetName(open,L("say.details")+" "+Short(name));below.Children.Add(open);
             rows.Add(Choice("models",Friendly(name),text,now?L("say.current"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,below));
         }
         if(rows.Count>0)Put(Group(rows));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));
@@ -185,23 +189,103 @@ sealed partial class Calibration {
             var ignored=window.Dispatcher.BeginInvoke(new Action(delegate {searched=false;catalog=names;note=names==null?L("catalog.network"):"";Draw();}));
         });
     }
+    // The provider's whole list, found by what a model can do, how well it did in Yak's tests and what it costs.
+    List<Data> netModels;bool netLoading,netSees=true,netFree,netTested,netNew,netAll;string netCap="any",netPrice="any",netSort="recommended";
+    static List<string> Strings(Data r,string k){object v;if(r==null || !r.TryGetValue(k,out v) || v==null || v is string)return new List<string>();var many=v as System.Collections.IEnumerable;return many==null?new List<string>():many.Cast<object>().Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture)).ToList();}
+    void ReadNet(){
+        if(netModels!=null || netLoading)return;netLoading=true;List<Data> got=null;
+        Ask("models.py","--net-list",false,delegate(Data r){if(Value(r,"event")=="net_list")got=Rows(r,"models");},delegate {netLoading=false;netModels=got??new List<Data>();});
+    }
+    // Dollars for 100 Yak tasks: measured for tested models, else estimated from the token prices of a typical task (screens included).
+    static double NetCost(Data m,out bool measured){
+        var t=Tried.FirstOrDefault(x=>x[0]==Value(m,"id"));measured=t!=null;
+        if(t!=null)return Double.Parse(t[3],CultureInfo.InvariantCulture)*100;
+        if(Value(m,"input")=="" || Value(m,"output")=="")return -1;
+        return Number(m,"input")*5+Number(m,"output")*0.3;
+    }
+    static readonly string[] MakerColours={"#3B6FD8","#D9480F","#2B8A3E","#7048E8","#C2255C","#0B7285","#E67700","#5C677D","#9C36B5","#1971C2"};
+    static FrameworkElement MakerMark(string id,string name){
+        string maker=id.Contains("/")?id.Substring(0,id.IndexOf('/')).TrimStart('~'):id;string shown=name.Contains(":")?name.Substring(0,name.IndexOf(':')):maker;
+        var parts=Regex.Split(shown.Trim(),@"[\s\-_.]+").Where(p=>p!="").ToList();string letters=parts.Count>1?""+parts[0][0]+parts[1][0]:shown.Length>1?shown.Substring(0,2):shown;
+        int h=0;foreach(char c in maker.ToLowerInvariant())h=(h*31+c)&0x7fffffff;
+        var back=(System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(MakerColours[h%MakerColours.Length]);
+        var t=new TextBlock {Text=letters.ToUpperInvariant(),FontSize=13,FontWeight=FontWeights.Bold,Foreground=System.Windows.Media.Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        return new Border {Width=38,Height=38,CornerRadius=new CornerRadius(19),Background=new System.Windows.Media.SolidColorBrush(back),Child=t,Margin=new Thickness(0,0,14,0),VerticalAlignment=VerticalAlignment.Center,ToolTip=shown};
+    }
+    static string NetName(Data m){string n=Value(m,"name");return n.Contains(":")?n.Substring(n.IndexOf(':')+1).Trim():n==""?Short(Value(m,"id")):n;}
     void OnlinePage(){
-        Top(L("page.model"),model==""?"":String.Format(L(local?"say.now_local":"say.now_online"),Short(model)));TabRow("model","online");
+        Top(L("page.model"),model==""?"":String.Format(L(local?"say.now_local":"say.now_online"),local?Friendly(model):Short(model)));TabRow("model","online");
         Put(Notice("warn",L("say.costs_money"),L("say.costs_money_help")));
-        var words=Edit(netWords,false,L("hint.models"));AutomationProperties.SetAutomationId(words,"OnlineSearch");words.TextChanged+=delegate {netWords=words.Text;};Action search=delegate {if(catalog==null)ReadCatalog();else Draw();};
-        words.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e){if(e.Key==System.Windows.Input.Key.Enter)search();};
-        var fields=new Fields {Margin=new Thickness(0,0,0,10)};fields.Children.Add(Labelled(L("say.net_field"),words));fields.Children.Add(Labelled(L("say.provider"),Edit("OpenRouter",true)));Put(fields);Put(Buttons(B(L("wizard.search"),search,"Plain","OnlineGo")));if(searched)Put(T(L("wizard.looking")));
-        var typed=netWords.Trim();if(netPick=="" && !local)netPick=model;var rows=new List<FrameworkElement>();var shown=new HashSet<string>();
-        Action<string,string> row=delegate(string name,string text){if(shown.Add(name))rows.Add(Choice("net",Short(name),name+(text==""?"":" · "+text),!local && name==model?L("say.current"):"",netPick==name,delegate {netPick=name;Draw();}));};
-        Func<string,string> says=delegate(string name){var t=Tried.FirstOrDefault(x=>x[0]==name);return t==null?L("say.cost_unknown"):String.Format(L("say.tried"),t[1],t[2],t[3]);};
-        if(!local && model!="")row(model,says(model));
-        if(typed!="" && catalog!=null){foreach(var name in catalog.Where(n=>n.IndexOf(typed,StringComparison.OrdinalIgnoreCase)>=0).Take(12))row(name,says(name));}
-        if(typed.Contains("/") && Named(typed) && (catalog==null || catalog.Contains(typed)))row(typed,says(typed));
-        if(typed=="")foreach(var t in Tried)row(t[0],says(t[0]));
-        if(netPick!="" && !shown.Contains(netPick))netPick="";
-        if(rows.Count>0)Put(Group(rows));else Put(T(L("wizard.nothing")));
-        Left(B(L("tab.model"),delegate {Turn("model");}));
-        if(netPick!="")Right(B(L(!local && netPick==model?"btn.to_skills":"btn.use_online"),delegate {if(!local && netPick==model)Go("skills");else Use(netPick,false,"skills");},"Primary"));
+        ReadNet();
+        var words=Edit(netWords,false,L("net.search_hint"));AutomationProperties.SetAutomationId(words,"OnlineSearch");AutomationProperties.SetName(words,L("net.search_hint"));
+        var fields=new Fields {Margin=new Thickness(0,0,0,10)};fields.Children.Add(Labelled(L("net.search"),words));fields.Children.Add(Labelled(L("say.provider"),Edit("OpenRouter",true)));Put(fields);
+        var count=T("",14,"Soft",false,0);var list=new StackPanel();
+        Button use=B(L("btn.use_online"),delegate {if(netPick=="")return;if(!local && netPick==model)Go("skills");else Use(netPick,false,"skills");},"Primary","UseOnline");
+        Action pickChanged=delegate {use.IsEnabled=netPick!="";use.Content=L(!local && netPick==model && netPick!=""?"btn.to_skills":"btn.use_online");};
+        Action fill=null;
+        var chips=new WrapPanel {Margin=new Thickness(0,0,0,6)};
+        Func<string,bool,Action<bool>,Tick> chip=delegate(string key,bool on,Action<bool> set){var c=Mark(L(key),on,delegate(bool v){set(v);netAll=false;fill();});c.Margin=new Thickness(0,0,18,6);return c;};
+        chips.Children.Add(chip("net.sees",netSees,delegate(bool v){netSees=v;}));chips.Children.Add(chip("net.free",netFree,delegate(bool v){netFree=v;}));
+        chips.Children.Add(chip("net.tested",netTested,delegate(bool v){netTested=v;}));chips.Children.Add(chip("net.new",netNew,delegate(bool v){netNew=v;}));Put(chips);
+        var drops=new WrapPanel {Margin=new Thickness(0,0,0,10)};
+        Func<string[],string,Action<string>,string,ComboBox> drop=delegate(string[] keys,string on,Action<string> set,string name){var d=Pick(keys.Select(k=>new KeyValuePair<string,string>(k,L("net."+name+"_"+k))),on,delegate(string v){set(v);netAll=false;fill();});d.MinWidth=170;d.Margin=new Thickness(0,0,10,0);AutomationProperties.SetName(d,L("net."+name));return d;};
+        drops.Children.Add(drop(new[]{"any","see","make","audio","files"},netCap,delegate(string v){netCap=v;},"cap"));
+        drops.Children.Add(drop(new[]{"any","free","low","mid","high"},netPrice,delegate(string v){netPrice=v;},"price"));
+        drops.Children.Add(drop(new[]{"recommended","cheap","new","name"},netSort,delegate(string v){netSort=v;},"sort"));
+        Put(drops);
+        var countRow=new DockPanel {Margin=new Thickness(0,0,0,8)};var reset=B(L("net.reset"),delegate {netSees=true;netFree=netTested=netNew=netAll=false;netCap=netPrice="any";netSort="recommended";netWords="";Draw();},"Plain","NetReset");DockPanel.SetDock(reset,Dock.Right);countRow.Children.Add(reset);countRow.Children.Add(count);count.VerticalAlignment=VerticalAlignment.Center;Put(countRow);
+        Put(list);
+        fill=delegate {
+            list.Children.Clear();
+            if(netModels==null){count.Text=L("net.loading");return;}
+            string typed=netWords.Trim();double now=(DateTime.UtcNow-new DateTime(1970,1,1)).TotalSeconds;
+            var all=netModels.Where(m=>Value(m,"id")!="").ToList();
+            if(typed.Contains("/") && Named(typed) && !all.Any(m=>Value(m,"id")==typed))all.Add(new Data {{"id",typed},{"name",typed}});
+            Func<Data,bool> sees=m=>Strings(m,"ins").Contains("image") || Value(m,"name")==Value(m,"id");
+            var shown=all.Where(m=>{
+                bool measured;double cost=NetCost(m,out measured);var ins=Strings(m,"ins");var outs=Strings(m,"outs");
+                if(typed!="" && (Value(m,"id")+" "+Value(m,"name")).IndexOf(typed,StringComparison.OrdinalIgnoreCase)<0)return false;
+                if(netSees && !sees(m))return false;if(netFree && cost!=0)return false;if(netTested && !measured)return false;
+                if(netNew && now-Number(m,"created")>90*86400)return false;
+                if(netCap=="see" && !ins.Contains("image"))return false;if(netCap=="make" && !outs.Contains("image"))return false;
+                if(netCap=="audio" && !ins.Contains("audio") && !outs.Contains("audio"))return false;if(netCap=="files" && !ins.Contains("file"))return false;
+                if(netPrice=="free" && cost!=0)return false;if(netPrice=="low" && !(cost>0 && cost<1))return false;if(netPrice=="mid" && !(cost>=1 && cost<5))return false;if(netPrice=="high" && cost<5)return false;
+                return true;}).ToList();
+            Func<Data,double> costOf=m=>{bool x;double c=NetCost(m,out x);return c<0?1e9:c;};
+            Func<Data,bool> tested=m=>Tried.Any(x=>x[0]==Value(m,"id"));
+            if(netSort=="cheap")shown=shown.OrderBy(costOf).ToList();
+            else if(netSort=="new")shown=shown.OrderByDescending(m=>Number(m,"created")).ToList();
+            else if(netSort=="name")shown=shown.OrderBy(m=>NetName(m),StringComparer.OrdinalIgnoreCase).ToList();
+            else shown=shown.OrderByDescending(m=>!local && Value(m,"id")==model).ThenByDescending(tested).ThenByDescending(m=>sees(m)).ThenByDescending(m=>Number(m,"created")).ToList();
+            count.Text=String.Format(L("net.count"),shown.Count,netModels.Count);
+            if(shown.Count==0){list.Children.Add(T(L("net.none"),15,"Soft",false,8));if(netPick!="" && !all.Any(m=>Value(m,"id")==netPick)){netPick="";}pickChanged();return;}
+            var rows=new List<FrameworkElement>();
+            foreach(var one in shown.Take(netAll?shown.Count:60)){
+                var m=one;string id=Value(m,"id");bool measured;double cost=NetCost(m,out measured);bool can=sees(m);
+                var t=Tried.FirstOrDefault(x=>x[0]==id);
+                var inside=new DockPanel();inside.Children.Add(MakerMark(id,Value(m,"name")));DockPanel.SetDock(inside.Children[0],Dock.Left);
+                var price=new StackPanel {VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0),MinWidth=130};
+                string big=cost<0?L("net.unknown"):cost==0?L("net.free_price"):String.Format(L("net.per100"),(measured?"":"~")+"$"+cost.ToString(cost<1?"0.00":"0.0",CultureInfo.InvariantCulture));
+                var bigT=T(big,15,"Text",true,0);bigT.HorizontalAlignment=HorizontalAlignment.Right;price.Children.Add(bigT);
+                if(cost>0){var small=T(L(measured?"net.measured":"net.estimated"),13,"Soft",false,0);small.HorizontalAlignment=HorizontalAlignment.Right;price.Children.Add(small);}
+                DockPanel.SetDock(price,Dock.Right);inside.Children.Add(price);
+                bool recommended=t!=null && t[1]==t[2];
+                string line=String.Join(" · ",new[]{L(can?"net.sees":"net.cannot_see"),t!=null?String.Format(L("net.passed"),t[1],t[2]):L("net.not_tested")});
+                var named=Named(NetName(m),line,!local && id==model?L("say.current"):recommended?L("net.recommended"):"");
+                named.ToolTip=id+(Value(m,"about")==""?"":"\n\n"+Value(m,"about"));inside.Children.Add(named);
+                var r=new RadioButton {Style=Look("Choice"),GroupName="net",Content=inside,IsChecked=netPick==id,HorizontalContentAlignment=HorizontalAlignment.Stretch,IsEnabled=can};
+                AutomationProperties.SetName(r,NetName(m)+", "+big+", "+line);
+                r.Checked+=delegate {netPick=id;pickChanged();};rows.Add(r);
+            }
+            list.Children.Add(Group(rows));
+            if(!netAll && shown.Count>60){var more=B(String.Format(L("net.more"),shown.Count),delegate {netAll=true;fill();},"Plain","NetMore");more.HorizontalAlignment=HorizontalAlignment.Left;more.Margin=new Thickness(0,10,0,0);list.Children.Add(more);}
+            pickChanged();
+        };
+        words.TextChanged+=delegate {netWords=words.Text;netAll=false;fill();};
+        if(netPick=="" && !local)netPick=model;
+        fill();
+        if(netModels==null){var wait=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromMilliseconds(400)};wait.Tick+=delegate {if(netModels!=null || page!="online"){wait.Stop();if(page=="online")fill();}};wait.Start();}
+        Left(B(L("tab.model"),delegate {Turn("model");}));Right(use);pickChanged();
     }
     List<string> Fuels(){var all=new List<string>{"base","ollama"};all.AddRange(motors.Where(m=>Yes(m,"installed")).Select(m=>Value(m,"name")));return all;}
     void ComparePage(){
@@ -833,7 +917,7 @@ sealed partial class Calibration {
              if(lastTry!=null){string a=Value(lastTry,"arm");double v=Number(lastTry,"step"),b=bestStep(a);
                  just=!Yes(lastTry,"ok")?String.Format(L("run.just_failed"),setupName(a),Why(Value(lastTry,"why"))):Yes(lastTry,"better")?String.Format(L("run.just_better"),setupName(a),secs(v)):String.Format(L("run.just_worse"),setupName(a),secs(v),less(v,b));}
              headline.Text=top;justNow.Text=just;justNow.Visibility=just==""?Visibility.Collapsed:Visibility.Visible;
-             justNow.Foreground=Ink(lastTry!=null && Yes(lastTry,"ok") && Yes(lastTry,"better")?"Success":lastTry!=null && !Yes(lastTry,"ok")?"Danger":"Soft");
+             justNow.Foreground=Ink(lastTry!=null && Yes(lastTry,"ok") && Yes(lastTry,"better")?"goodText":lastTry!=null && !Yes(lastTry,"ok")?"Danger":"Soft");
              compare.Children.Clear();
              if(ways.Count>0){
                  compare.Children.Add(Under(L("run.compare_title")));
@@ -847,7 +931,7 @@ sealed partial class Calibration {
                      bool testing=Value(livePhase,"arm")==a && !new[]{"done","finished"}.Contains(Value(st,"state"));
                      var cells=new[]{Joined(" · ",WayName(Value(wy,"requested")),Engine(Value(wy,"engine"))),fs>0?secs(fs):"–",bs>0?secs(bs):"–",fs>0 && bs>0?less(bs,fs):"–",testing?L("way.testing"):st==null?L("way.waiting"):WayState(st)};
                      for(int c=0;c<cells.Length;c++){var t=T(cells[c],14,"Text",place==1 && c==2);t.Margin=new Thickness(6,6,6,6);t.TextWrapping=TextWrapping.Wrap;
-                         if(c==0 && place==1){var cell=new StackPanel();cell.Children.Add(t);var tag=T(L("run.fastest_tag"),13,"Success",true);tag.Margin=new Thickness(6,-4,6,6);cell.Children.Add(tag);Grid.SetRow(cell,row);Grid.SetColumn(cell,c);grid.Children.Add(cell);continue;}
+                         if(c==0 && place==1){var cell=new StackPanel();cell.Children.Add(t);var tag=T(L("run.fastest_tag"),13,"goodText",true);tag.Margin=new Thickness(6,-4,6,6);cell.Children.Add(tag);Grid.SetRow(cell,row);Grid.SetColumn(cell,c);grid.Children.Add(cell);continue;}
                          Grid.SetRow(t,row);Grid.SetColumn(t,c);grid.Children.Add(t);}
                      AutomationProperties.SetName(grid,L("run.compare_title"));}
                  compare.Children.Add(Frame(grid,"Page","Line",8));
@@ -1061,9 +1145,9 @@ sealed partial class Calibration {
         var now=all.FirstOrDefault(r=>Yes(r,"star"));
         if(!used && now!=null && Yes(now,"ok") && Number(now,"step")>Number(winner,"step"))
         {box.Children.Add(T(String.Format(L("res.in_use_now"),StepOf(now)),15,"Text",false,0));
-            box.Children.Add(T(String.Format(L("res.saves"),String.Format(L("report.seconds"),(Number(now,"step")-Number(winner,"step")).ToString("0.0",CultureInfo.CurrentCulture))),16,"Success",true,4));}
+            box.Children.Add(T(String.Format(L("res.saves"),String.Format(L("report.seconds"),(Number(now,"step")-Number(winner,"step")).ToString("0.0",CultureInfo.CurrentCulture))),16,"goodText",true,4));}
         var buttons=new WrapPanel {Margin=new Thickness(0,10,0,0)};
-        if(used){var done=T(L("res.in_use"),15,"Success",true);done.Margin=new Thickness(0,0,16,0);done.VerticalAlignment=VerticalAlignment.Center;buttons.Children.Add(done);}
+        if(used){var done=T(L("res.in_use"),15,"goodText",true);done.Margin=new Thickness(0,0,16,0);done.VerticalAlignment=VerticalAlignment.Center;buttons.Children.Add(done);}
         else if(!Yes(winner,"session_only")){string id=Value(winner,"id");var take=B(L("res.use"),delegate {starring=id;Star();},"Primary","UseWinner");take.Margin=new Thickness(0,0,10,0);take.IsEnabled=job==null;buttons.Children.Add(take);}
         if(local && Value(winner,"way")!="ollama" && Value(winner,"way")!="stock"){string id=Value(winner,"id");var more=B(L("res.improve"),delegate {StartImprove(id);},"Plain","ImproveWinner");more.IsEnabled=job==null;buttons.Children.Add(more);}
         box.Children.Add(buttons);

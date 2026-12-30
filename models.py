@@ -196,6 +196,29 @@ def prove(model):
             body=engine.shape(model,dict(model=model,messages=question,max_tokens=40,temperature=0,response_format=form,chat_template_kwargs=dict(enable_thinking=False)));right=say_json(engine.web(f"http://127.0.0.1:{port}/v1/chat/completions",body,120)["choices"][0]["message"]["content"]).get("result")==42
     except (OSError,ValueError,KeyError):pass
     proof=engine.read(engine.PROOFS).get(model);engine.release();say(event="prove_end",model=model,used=bool(port),right=right,proof=proof)
+def net_list():
+    """The provider's whole public model list, kept for a day. No key and nothing about the person is sent."""
+    keep=HOME/"openrouter-models.json"
+    try:
+        if keep.exists() and time.time()-keep.stat().st_mtime<86400:return json.loads(keep.read_text(encoding="utf-8"))
+    except (OSError,ValueError):pass
+    try:
+        with urllib.request.urlopen(urllib.request.Request("https://openrouter.ai/api/v1/models",headers={"User-Agent":"HeyYak"}),timeout=20) as response:rows=json.load(response).get("data",[])
+    except (OSError,ValueError):
+        try:return json.loads(keep.read_text(encoding="utf-8"))
+        except (OSError,ValueError):return None
+    def price(v):
+        try:return round(float(v)*1e6,4)
+        except (TypeError,ValueError):return None
+    out=[]
+    for r in rows:
+        arch=r.get("architecture") or {};p=r.get("pricing") or {}
+        out.append(dict(id=r.get("id",""),name=r.get("name",""),about=(r.get("description") or "")[:400],context=r.get("context_length") or 0,
+            input=price(p.get("prompt")),output=price(p.get("completion")),image_price=price(p.get("image")),
+            ins=arch.get("input_modalities") or [],outs=arch.get("output_modalities") or [],created=r.get("created") or 0))
+    try:keep.write_text(json.dumps(out),encoding="utf-8")
+    except OSError:pass
+    return out
 def say_json(content):
     try:row=json.loads(content);return row if isinstance(row,dict) else {}
     except ValueError:return {}
@@ -1362,6 +1385,7 @@ def main():
     ap.add_argument("--advise");ap.add_argument("--scope",default="auto",choices=("auto","one_card","cards","cards_ram","cpu"));ap.add_argument("--cards",default="");ap.add_argument("--per-way",type=int,default=0);ap.add_argument("--adaptive",action="store_true");ap.add_argument("--only-way","--ways",dest="only_way",default="");ap.add_argument("--greedy",action="store_true")
     ap.add_argument("--budget",type=int)
     ap.add_argument("--improve",default="")
+    ap.add_argument("--net-list",action="store_true")
     ap.add_argument("--unit",choices=("way","engine","total"),default="way")
     ap.add_argument("--order",choices=("engine","way"),default="engine")
     ap.add_argument("--rounds-block",type=int,default=10)
@@ -1413,6 +1437,7 @@ def main():
         arms=planner.arms(about,info,advice["cards"],ways,builds,a.engines,a.experimental,a.retry_engines)
         total=planner.schedule(arms,a.unit,a.budget or a.per_way or PER_WAY)
         return say(event="arms",arms=arms,builds=builds,total=total)
+    if a.net_list:return say(event="net_list",models=net_list())
     if a.engines and not a.speed:
         info=devices.probe()
         rows=catalogue.choices(info,history.facts(a.engines))
