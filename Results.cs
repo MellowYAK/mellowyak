@@ -120,7 +120,7 @@ sealed partial class Calibration {
     // ---- what the controls noticed ----
     readonly System.Collections.ObjectModel.ObservableCollection<Line> events=new System.Collections.ObjectModel.ObservableCollection<Line>();readonly List<Line> held=new List<Line>();bool paused,logRead;
     static Line Happened(string time,string target,string value){
-        var key="act."+target;string what=target.StartsWith("clicks.")?L("act.target"):labels.ContainsKey(key)?L(key):target.Replace('_',' ');return new Line {Cells=new[]{time,what,target.StartsWith("clicks.") && labels.ContainsKey(target)?L(target)+" · "+value+" ms":target=="menu_open"?value.Replace("&",""):value}};
+        var key="act."+target;string what=target.StartsWith("clicks.")?L("act.target"):labels.ContainsKey(key)?L(key):target.Replace('_',' ');return new Line {Cells=new[]{time,what,target.StartsWith("clicks.") && labels.ContainsKey(target)?L(target)+" · "+String.Format(L("unit.ms"),value):target=="menu_open"?value.Replace("&",""):value}};
     }
     void WatchLog(){Noted+=delegate(string time,string target,string value){window.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate {var line=Happened(time,target,value);if(target=="scroll" && !paused && events.Count>0 && events[0].Cells[1]==line.Cells[1]){events[0]=line;return;}if(paused){held.Add(line);if(held.Count>300)held.RemoveAt(0);return;}events.Insert(0,line);if(events.Count>300)events.RemoveAt(300);}));};}
     void ActivityPage(){

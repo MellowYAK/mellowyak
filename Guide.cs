@@ -74,7 +74,7 @@ sealed partial class Calibration {
         Left(B(L("wizard.back"),delegate {Back("model");}));
         if(offers==null || !loaded){Put(T(L("wizard.looking"),16,"Soft"));return;}
         var here=Part(offers,"pc") ?? new Data();var cards=Rows(here,"cards");
-        string has=cards.Count==0?L("guide.no_card"):String.Join(" + ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+Gb(Number(c,"gb"))+" GB"));
+        string has=cards.Count==0?L("guide.no_card"):String.Join(" + ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+String.Format(L("size.short"),Gb(Number(c,"gb")))));
         Put(Notice("info",L("guide.your_pc"),String.Format(L("guide.pc_has"),has,Gb(Math.Round(Number(here,"ram_gb"))))));
         Put(Under(L("guide.task")));Put(Tiles("task",new[]{"all","windows","web","text","pictures"},Goal(),SetGoal));
         Put(Under(L("guide.where")));Put(Tiles("place",new[]{"pc","net"},wantPlace,delegate(string v){wantPlace=v;}));
@@ -157,7 +157,7 @@ sealed partial class Calibration {
         if(shareView==null){if(!shareAsked){shareAsked=true;Ask("models.py","--share-result \""+model+"\"",false,delegate(Data r){if(Value(r,"event")=="share_result")shareView=Part(r,"result");},delegate {shareAsked=false;if(shareView==null)shareView=new Data();});}Put(T(L("wizard.looking"),16,"Soft"));return;}
         var inside=new StackPanel();inside.Children.Add(T(L("share.inside"),18,"Text",true,8));
         Action<string,string> line=delegate(string head,string text){if(text=="")return;var row=new DockPanel {Margin=new Thickness(0,0,0,6)};var h=T(head,15,"Soft");h.Width=190;DockPanel.SetDock(h,Dock.Left);row.Children.Add(h);row.Children.Add(T(text,15,"Text",true));inside.Children.Add(row);};
-        line(L("share.model"),Value(shareView,"model"));line(L("share.cards"),String.Join(" + ",Strings(shareView,"cards").Select(PlainCard)));line(L("share.memory"),Value(shareView,"ram_gb")+" GB");
+        line(L("share.model"),Value(shareView,"model"));line(L("share.cards"),String.Join(" + ",Strings(shareView,"cards").Select(PlainCard)));line(L("share.memory"),String.Format(L("size.short"),Value(shareView,"ram_gb")));
         line(L("share.engine"),Value(shareView,"engine")==""?"":Engine(Value(shareView,"engine")));line(L("share.step"),Number(shareView,"step")>0?String.Format(L("report.seconds"),Number(shareView,"step").ToString("0.0",CultureInfo.CurrentCulture)):"");
         line(L("share.yak"),Value(shareView,"yak"));line(L("share.day"),Value(shareView,"day"));inside.Children.Add(new Border {Height=8});inside.Children.Add(SuitsPicture(Part(shareView,"suits")));Put(Frame(inside,"Page","Line",18));
         Put(Notice("info",L("share.private"),L("share.private_help")));

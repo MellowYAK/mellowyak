@@ -105,12 +105,12 @@ sealed class PracticeStudio : Forms.Form {
 }
 // Every press in the practice program with its length and the rest of the mouse before it.
 sealed class PressFilter : Forms.IMessageFilter {
-    readonly Action<string,string> note;readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();long down,moved;int place;
-    public PressFilter(Action<string,string> note){this.note=note;}
+    readonly Func<string,string> text;readonly Action<string,string> note;readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();long down,moved;int place;
+    public PressFilter(Action<string,string> note,Func<string,string> text){this.note=note;this.text=text;}
     public bool PreFilterMessage(ref Forms.Message m){
         if((m.Msg==0x200 || m.Msg==0xA0) && m.LParam.ToInt32()!=place){place=m.LParam.ToInt32();moved=clock.ElapsedMilliseconds;}
         if(m.Msg==0x201 || m.Msg==0x204 || m.Msg==0x203)down=clock.ElapsedMilliseconds;
-        if(m.Msg==0x202 || m.Msg==0x205){var c=Forms.Control.FromHandle(m.HWnd);note("press",(c==null?"part":c.GetType().Name+" "+(c is Forms.TextBox?"":c.Text))+" · held "+(clock.ElapsedMilliseconds-down)+" ms · rest "+Math.Max(0,down-moved)+" ms");}
+        if(m.Msg==0x202 || m.Msg==0x205){var c=Forms.Control.FromHandle(m.HWnd);note("press",String.Format(text("clicks.pressed"),c==null?"":c.GetType().Name+" "+(c is Forms.TextBox?"":c.Text),clock.ElapsedMilliseconds-down,Math.Max(0,down-moved)));}
         return false;
     }
 }

@@ -119,7 +119,7 @@ sealed partial class Calibration {
         var clock=Stopwatch.StartNew();double downAt=0,held=0;
         double movedAt=0,rest=0;string pressedOn="";
         Action pressed=delegate {downAt=clock.Elapsed.TotalMilliseconds;rest=downAt-movedAt;pressedOn=PartName(Mouse.DirectlyOver as DependencyObject);};
-        Action released=delegate {held=clock.Elapsed.TotalMilliseconds-downAt;Note("press",pressedOn+" · held "+(int)held+" ms · rest "+(int)rest+" ms");};
+        Action released=delegate {held=clock.Elapsed.TotalMilliseconds-downAt;Note("press",String.Format(L("clicks.pressed"),pressedOn,(int)held,(int)rest));};
         Action<UIElement> watch=delegate(UIElement part){
             part.AddHandler(UIElement.PreviewMouseDownEvent,new MouseButtonEventHandler(delegate {pressed();}),true);
             part.AddHandler(UIElement.PreviewMouseUpEvent,new MouseButtonEventHandler(delegate {released();}),true);
@@ -347,7 +347,7 @@ sealed partial class Calibration {
         if(open!=null){try{open.BeginInvoke(new Action(delegate {open.WindowState=System.Windows.Forms.FormWindowState.Normal;open.Activate();}));}catch(InvalidOperationException){}return;}
         var thread=new System.Threading.Thread(delegate(){
             System.Windows.Forms.Application.EnableVisualStyles();var form=make();lock(places)places[name]=form;
-            var presses=new PressFilter(Note);System.Windows.Forms.Application.AddMessageFilter(presses);
+            var presses=new PressFilter(Note,L);System.Windows.Forms.Application.AddMessageFilter(presses);
             try{System.Windows.Forms.Application.Run(form);}finally{lock(places)places.Remove(name);}
         });
         thread.SetApartmentState(System.Threading.ApartmentState.STA);thread.IsBackground=true;thread.Start();

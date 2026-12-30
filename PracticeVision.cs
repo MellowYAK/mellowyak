@@ -57,7 +57,7 @@ sealed class PracticeReflex : Forms.Form {
         };
         sheet.MouseDown+=delegate(object s,Forms.MouseEventArgs e){
             sheet.Focus();if(state==4 || !lamp.Contains(e.Location))return;
-            if(state==3){result=text("reflex.time")+" "+since.ElapsedMilliseconds+" ms";note("reflex_ms",since.ElapsedMilliseconds.ToString());}else{result=text("reflex.early");note("reflex_early",state.ToString());}
+            if(state==3){result=text("reflex.time")+" "+String.Format(text("unit.ms"),since.ElapsedMilliseconds);note("reflex_ms",since.ElapsedMilliseconds.ToString());}else{result=text("reflex.early");note("reflex_early",state.ToString());}
             state=4;clock.Stop();sheet.Invalidate();
         };
     }

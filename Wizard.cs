@@ -44,7 +44,7 @@ sealed partial class Calibration {
     string Extras(Data layout){return Configs.Extras(L,layout,c=>CardName(pc,c));}
     string Memory(Data result){
         var p=Part(result,"places");if(p==null || p.Count==0)return L("say.unknown");
-        return String.Join(" + ",p.Keys.Select(k=>(k=="memory"?L("say.ram"):k=="cards"?L("strain.cards"):CardName(pc,k))+" "+(Number(p,k)/1024).ToString("0.0",CultureInfo.CurrentCulture)+" GB"));
+        return String.Join(" + ",p.Keys.Select(k=>(k=="memory"?L("say.ram"):k=="cards"?L("strain.cards"):CardName(pc,k))+" "+String.Format(L("size.short"),(Number(p,k)/1024).ToString("0.0",CultureInfo.CurrentCulture))));
     }
     static string Rate(Data row,string key){
         return Number(row,key)>0?Number(row,key).ToString("#,0.#",CultureInfo.CurrentCulture):L("configs.no_time");
@@ -155,7 +155,7 @@ sealed partial class Calibration {
         Put(Under(L("btn.find")));Put(Labelled(L("say.find_field"),words));var go=Buttons(B(L("wizard.search"),search));go.Margin=new Thickness(0,12,0,8);Put(go);if(searched)Put(T(L("wizard.looking")));
         var rows=new List<FrameworkElement>();
         foreach(var one in library.Take(12)){
-            string name=Value(one,"best"),head=name==""?Value(one,"name"):name;var text=(Yes(one,"known")?Value(one,"gb")+" GB · ":"")+(Yes(one,"sees")?L("say.sees")+" · ":"")+(!Yes(one,"known")?L("say.size_unknown"):name==""?L("say.too_big"):Value(one,"fit")=="shared"?L("say.divided")+" · "+Value(one,"about"):Value(one,"about"));
+            string name=Value(one,"best"),head=name==""?Value(one,"name"):name;var text=(Yes(one,"known")?String.Format(L("size.short"),Value(one,"gb"))+" · ":"")+(Yes(one,"sees")?L("say.sees")+" · ":"")+(!Yes(one,"known")?L("say.size_unknown"):name==""?L("say.too_big"):Value(one,"fit")=="shared"?L("say.divided")+" · "+Value(one,"about"):Value(one,"about"));
             rows.Add(Marked(head,Entry(head,text,"",name==""?null:B(L("wizard.download"),delegate {Download(name);},"Plain",null,L("wizard.download")+" "+name))));
         }
         if(rows.Count>0){Put(Under(L("from.ollama_title")));Put(Group(rows));}
@@ -163,7 +163,7 @@ sealed partial class Calibration {
         if(hub.Count==0 && folder=="")return;
         Put(Under(L("hub.title")));
         Put(Group(new[]{Entry(L("hub.folder"),folder+" · "+String.Format(L("hub.free"),folderFree),"",B(L("hub.change"),PickFolder,"Plain","HubFolder"))}));
-        var files=new List<FrameworkElement>();foreach(var one in hub){string name=Value(one,"name");files.Add(Marked(name,Entry(name,Value(one,"gb")+" GB · "+L(Yes(one,"sees")?"say.sees":"say.blind")+(Value(one,"fit")=="card"?"":" · "+L("say.divided")),"",B(L("wizard.download"),delegate {HubDownload(name);},"Plain",null,L("wizard.download")+" "+name))));}
+        var files=new List<FrameworkElement>();foreach(var one in hub){string name=Value(one,"name");files.Add(Marked(name,Entry(name,String.Format(L("size.short"),Value(one,"gb"))+" · "+L(Yes(one,"sees")?"say.sees":"say.blind")+(Value(one,"fit")=="card"?"":" · "+L("say.divided")),"",B(L("wizard.download"),delegate {HubDownload(name);},"Plain",null,L("wizard.download")+" "+name))));}
         if(files.Count>0)Put(Group(files));
     }
     List<Data> hub=new List<Data>();string folder="",folderFree="",roomyDrive="",roomyFree="";
@@ -445,7 +445,7 @@ sealed partial class Calibration {
         if(advice==null || armsFor!=model){Put(T(L("speed.loading"),16,"Soft"));Left(B(L("wizard.back"),back));return;}
         if(settleEngine){settleEngine=false;PickEngine();}
         var cards=Rows(advice,"cards");var cpu=Part(advice,"cpu");string gb=(Number(advice,"ram_total_mb")/1024).ToString("0",CultureInfo.CurrentCulture);
-        string found=cards.Count==0?String.Format(L("advice.found_none"),gb):String.Format(L("advice.found_cards"),cards.Count,String.Join(", ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+(Number(c,"total")/1024).ToString("0",CultureInfo.CurrentCulture)+" GB")),gb);
+        string found=cards.Count==0?String.Format(L("advice.found_none"),gb):String.Format(L("advice.found_cards"),cards.Count,String.Join(", ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+String.Format(L("size.short"),(Number(c,"total")/1024).ToString("0",CultureInfo.CurrentCulture)))),gb);
         string fits=PlainCard(Value(cards.FirstOrDefault(c=>Yes(c,"fits")),"name"));
         var hwPanel=new StackPanel();
         if(picksOpen)Put(T(fits!=""?String.Format(L("advice.short_fits"),fits)+(cards.Count>1?" "+L("advice.short_split"):""):String.Format(L("advice.short_need"),(Number(advice,"need_mb")/1024).ToString("0.#",CultureInfo.CurrentCulture)),15,"Soft",false,10));
@@ -1514,7 +1514,7 @@ sealed partial class Calibration {
     void AimingRun(){
         Top(L("page.aiming_run"),L("say.hands_off"));
         var rows=aimingRows.Where(r=>Value(r,"event")=="real_app").ToList();
-        if(job!=null)RunningCard(job.Detail==""?L("wizard.starting"):job.Detail,"");
+        if(job!=null)RunningCard(job.Detail!=""?job.Detail:L(rows.Count==0?"wizard.starting":"aim.next"),"");
         if(rows.Count>0)Put(Boxed(Sheet(new[]{L("col.program"),L("col.found"),L("col.not_there")},new[]{1.4,1.0,1.2},
             rows.Select(r=>new Line {Cells=new[]{Value(r,"title")==""?Value(r,"app"):Value(r,"title"),
                 Value(r,"of")=="0"?"-":Value(r,"present")+" / "+Value(r,"of"),

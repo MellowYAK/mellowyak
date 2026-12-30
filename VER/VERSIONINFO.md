@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.830 No text outside the language keys
+2026-12-30. From alpha.829. Units such as GB and ms, and the line about how long a click was held, stood in the source; they now come from languages.txt with their number. The build refuses a unit written beside a number in the source from now on. The button detection check has plain titles and says when it goes on to the next program. It was run on screen in 829: 55 of 70 controls found, 12 of 15 missing names noticed.
+
 ### Alpha.829 A weak model still says what it suits
 2026-12-30. From alpha.828. The verdict of an unreliable model names the work it does well and offers staying nearby, improving or another model, instead of only sending the person away. Verified on screen in 828 with Qwen4 (11 of 19 tasks): four bars, the goal marked, strengths, summary; then GUI-Owl restored.
 
