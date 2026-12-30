@@ -707,7 +707,7 @@ sealed partial class Yak {
     void ShowSwitch(string name,Dictionary<string,object> layout,Dictionary<string,object> pc){
         var box=new StackPanel();box.Children.Add(Words(String.Format(L("local.switching"),name),16,InkMain,true));
         if(layout!=null)box.Children.Add(SetupLine(layout,null,pc));
-        var step=Words(L("local.switch_leaving"),14,InkSoft);box.Children.Add(step);box.Children.Add(Busy());
+        var step=Words(L("local.switch_leaving"),14,InkSoft);box.Children.Add(step);var bar=(ProgressBar)Busy();box.Children.Add(bar);
         switching=new Border {Child=box,Background=Ink("Chosen"),BorderBrush=Ink("Accent"),BorderThickness=new Thickness(2),CornerRadius=new CornerRadius(12),Padding=new Thickness(14,10,14,10),Margin=new Thickness(0,6,0,6)};
         System.Windows.Automation.AutomationProperties.SetLiveSetting(step,System.Windows.Automation.AutomationLiveSetting.Polite);
         installedList.Children.Insert(Math.Min(1,installedList.Children.Count),switching);switching.BringIntoView();
@@ -723,6 +723,8 @@ sealed partial class Yak {
             try{using(var stream=new FileStream(Path.Combine(home,"Logs","Private","LocalAI","engine.log"),FileMode.Open,FileAccess.Read,FileShare.ReadWrite)){var back=Math.Min(stream.Length,4096);stream.Seek(-back,SeekOrigin.End);var tail=new StreamReader(stream).ReadToEnd().Split('\n').Select(x=>x.Trim()).Where(x=>x.Length>0 && x.Length<160).LastOrDefault();line=tail ?? "";}}catch(Exception){}
             if(done || failed || seconds>600){
                 switchTimer.Stop();step.Text=done?L("local.switch_ready"):L("local.switch_failed");
+                // The bar stops: full and green when the model is ready, empty and red when it did not start.
+                bar.IsIndeterminate=false;bar.Value=done?bar.Maximum:0;bar.Foreground=new SolidColorBrush(done?Color.FromRgb(0x1E,0x9E,0x6A):Color.FromRgb(0xC6,0x28,0x28));step.Foreground=Ink(done?InkMain:Red);step.FontWeight=FontWeights.SemiBold;
                 var finished=switching;switching=null;var later=new DispatcherTimer {Interval=TimeSpan.FromSeconds(done?2:6)};later.Tick+=delegate {later.Stop();installedList.Children.Remove(finished);ListInstalled();};later.Start();return;
             }
             step.Text=String.Format(L(seconds<4?"local.switch_leaving":"local.switch_loading"),seconds)+(line!="" && seconds>=4?"\n"+line:"");
@@ -732,7 +734,7 @@ sealed partial class Yak {
     async void FillConfigs(){
         string name=configsShown.Length>0?configsShown:model.Text.Trim();if(configsBusy)return;
         if(provider.SelectedIndex!=0 && configsShown.Length==0 || !System.Text.RegularExpressions.Regex.IsMatch(name,@"^[A-Za-z0-9_.:/-]{1,180}$")){if(name.Length==0 && byHandPart!=null)byHandPart.IsExpanded=true;configsBody.Children.Clear();configsBody.Children.Add(Words(L(provider.SelectedIndex==0?"configs.no_model":"configs.local_only"),15,InkSoft));return;}
-        configsBusy=true;configsBody.Children.Clear();configsBody.Children.Add(Words(L("task.wait"),15,InkSoft));
+        configsBusy=true;configsBody.Children.Clear();configsBody.Children.Add(Words(L("configs.looking"),15,InkSoft));configsBody.Children.Add(Busy());
         try{ShowConfigs(await ModelTool("--tries \""+name+"\"","tries"),name);}catch(Exception ex){HostLog(ex.GetType().Name);configsBody.Children.Clear();configsBody.Children.Add(Words(L("configs.unread"),15,Red));}
         finally{configsBusy=false;}
     }
