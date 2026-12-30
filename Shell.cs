@@ -40,7 +40,7 @@ sealed class Fields : Panel {
 }
 sealed class Line {public string[] Cells {get;set;} public object Tag {get;set;} public string Name {get {return String.Join(", ",Cells.Where(c=>!String.IsNullOrEmpty(c)));}}}
 sealed class Job {
-    public string Kind="",Page="",Title="",Detail="",Task="",At="",Fetching="";public DateTime Began=DateTime.Now;public double Minutes;public int Done,Total;public bool Stopping;public Action Halt;
+    public string Kind="",Page="",Title="",Detail="",Task="",At="",Fetching="";public DateTime Began=DateTime.Now;public double Minutes,FirstPercent=-1;public DateTime FirstAt;public int Done,Total;public bool Stopping;public Action Halt;
     public List<Dictionary<string,object>> Rows=new List<Dictionary<string,object>>();
 }
 sealed partial class Calibration {
@@ -284,7 +284,12 @@ sealed partial class Calibration {
         if(kind=="prove_start")one.Detail=L("proof.start");if(kind=="strain_start")one.Detail=L("strain.start");
         if(kind=="strain_result")one.Detail=String.Format(L("strain.row"),Value(row,"tokens"),Value(row,"wait"),Value(row,"reading"),Value(row,"writing"));
         if(kind=="engine_start")one.Fetching=Engine(Value(row,"name"));if(kind=="engine_unpack")one.Detail=L("layout.engine_unpack");
-        if(kind=="get")one.Detail=String.Format(L("wizard.get"),one.Fetching!=""?one.Fetching:Value(row,"model"),Value(row,"percent"),Value(row,"gb"));
+        if(kind=="get"){
+            one.Detail=String.Format(L("wizard.get"),one.Fetching!=""?one.Fetching:Nice(Value(row,"model")),Value(row,"percent"),Value(row,"gb"));
+            // How long it still takes, from what came since this download began. The part that was here before does not count.
+            double now=Number(row,"percent");if(one.FirstPercent<0 || now<one.FirstPercent){one.FirstPercent=now;one.FirstAt=DateTime.Now;}
+            double took=(DateTime.Now-one.FirstAt).TotalSeconds,came=now-one.FirstPercent;if(took>=5 && came>=2 && now<100)one.Detail+=" · "+String.Format(L("get.left"),Math.Max(1,Math.Ceiling(took/came*(100-now)/60)));
+        }
         if(kind=="speed_base" || kind=="speed_result" || kind=="contest_result" || kind=="tune_base" || kind=="tune_result" || kind=="compare_result")one.Rows.Add(row);
     }
     // How far it is. A bar appears only when the end is known.

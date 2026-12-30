@@ -82,6 +82,7 @@ def known_of(name):
     if about.get("only_ollama") or (not about.get("own") and not engine.program()):active="ollama"
     counts=ways_of([r for r in rows if r["layout"].get("engine","")==active])
     return dict(settings=stored(name),layout=engine.profiles(name),tries=rows,ways=ways_of(rows),why=[dict(w,way=r["way"]) for r in {r["way"]:r for r in reversed(rows) if r.get("ok")}.values() if (w:=improve.why(r,rows))],budget_ways=counts,shared=engine.read(tuner.SHARED).get(name,[]),sight=engine.read(SEEN).get(name))
+HELPER=re.compile(r"mtp[-_. ]?only") # A file that only guesses ahead for a larger model. It cannot answer by itself.
 def installed():
     pc=hardware();out=[]
     # Ollama may not run; the person's own model files are listed without it.
@@ -93,7 +94,7 @@ def installed():
         place=Path(engine.read(FOLDER).get("folder","") or "-")
         for file in (sorted(place.glob("*/*.gguf"))+sorted(place.glob("*.gguf")) if place.is_dir() else [])[:200]:
             low=file.name.lower()
-            if str(file.resolve()).casefold() in known or low.startswith(("mmproj","mtp","dflash")) or re.search(r"-0*(?:[2-9]|\d{2,})-of-\d+\.gguf$",low):continue
+            if str(file.resolve()).casefold() in known or low.startswith(("mmproj","mtp","dflash")) or HELPER.search(low) or re.search(r"-0*(?:[2-9]|\d{2,})-of-\d+\.gguf$",low):continue
             try:
                 if engine.kind(file) not in ("","clip") and engine.add_own(file):known.add(str(file.resolve()).casefold())
             except (OSError,ValueError,KeyError):pass
@@ -102,6 +103,7 @@ def installed():
         size=round(m.get("size",0)/2**30,1);kinds=m.get("capabilities") or []
         out.append(dict(name=m["name"],gb=size,parameters=(m.get("details") or {}).get("parameter_size",""),pack=(m.get("details") or {}).get("quantization_level",""),sees="vision" in kinds,tools="tools" in kinds,context=(m.get("details") or {}).get("context_length") or 0,fit=fit(size,pc),**known_of(m["name"])))
     for name in engine.read(engine.OWN):
+        if HELPER.search(name.lower()):continue
         about=engine.own_facts(name)
         if about:
             pack=re.search(r"(?i)(?:ud-)?(?:i?q\d\w*|bf16|f16)$",name);out.append(dict(name=name,gb=round((about["mb"]+about["table_mb"]+about["eyes_mb"]+about["draft_mb"])/1024,1),**{part+"_gb":round(about[key]/1024,1) for part,key in (("model","mb"),("table","table_mb"),("eyes","eyes_mb"),("draft","draft_mb"))},parameters="",pack=pack[0].upper() if pack else "",sees=about["sees"],tools=True,context=about["context"],fit=fit((about["mb"]+about["eyes_mb"])/1024,pc),own=True,**known_of(name)))
@@ -1404,7 +1406,12 @@ def models_folder(new=""):
         place=str(known[-1]) if known and len(known[-1].parts)>1 else str(Path(max(drives,key=lambda d:shutil.disk_usage(d).free))/"YakModels")
     try:free=round(shutil.disk_usage(Path(place).anchor).free/2**30)
     except OSError:free=0
-    say(event="folder",folder=place,free_gb=free);return Path(place)
+    roomy=dict(roomy="",roomy_gb=0)
+    try:
+        drives=[(round(shutil.disk_usage(p.mountpoint).free/2**30),p.mountpoint) for p in psutil.disk_partitions() if "fixed" in p.opts];most=max(drives,default=(0,""))
+        if most[0]>free and most[1][:1].lower()!=str(place)[:1].lower():roomy=dict(roomy=str(Path(most[1])/"YakModels"),roomy_gb=most[0])
+    except OSError:pass
+    say(event="folder",folder=place,free_gb=free,**roomy);return Path(place)
 def hub(words):
     """Models as files from Hugging Face. Only the words are sent."""
     from concurrent.futures import ThreadPoolExecutor

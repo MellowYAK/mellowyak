@@ -64,7 +64,7 @@ sealed partial class Calibration {
     static string Friendly(string model){
         string s=Short(model);int dot=s.IndexOf('.',Math.Max(0,s.LastIndexOf('-')));
         var q=Regex.Match(s,@"([.-](ud-)?(i?q\d[\w]*|bf16|f16|f32|mxfp4\w*))$",RegexOptions.IgnoreCase);string quant=q.Success?q.Groups[3].Value.ToUpperInvariant():"";if(q.Success)s=s.Substring(0,q.Index);s=Regex.Replace(s,@"[.-]i1$","",RegexOptions.IgnoreCase);
-        var words=Regex.Split(s,@"[-_ ]+").Where(w=>w!="" && !Regex.IsMatch(w,@"^(instruct|chat|gguf|i1|it)$",RegexOptions.IgnoreCase)).ToList();
+        var words=Regex.Split(s,@"[-_ :]+").Where(w=>w!="" && !Regex.IsMatch(w,@"^(instruct|chat|gguf|i1|it|latest)$",RegexOptions.IgnoreCase)).ToList();
         var size=new List<string>();var name=new List<string>();
         foreach(var w in words){if(Regex.IsMatch(w,@"^a?\d+(\.\d+)?[bm]$",RegexOptions.IgnoreCase))size.Add(w.ToUpperInvariant());else name.Add(Regex.IsMatch(w,@"^(gui|agw|moe|vl|ocr|llm|qat|gpt|oss)$",RegexOptions.IgnoreCase)?w.ToUpperInvariant():Char.ToUpperInvariant(w[0])+w.Substring(1));}
         string head=String.Join(" ",name).Replace("GUI Owl","GUI-Owl").Replace("GPT OSS","GPT-OSS");
@@ -113,7 +113,7 @@ sealed partial class Calibration {
         ReadOffers();Top(L("page.model"),L("page.model_help"));TabRow("model","online");
         if(!loaded){Put(T(L("wizard.looking")));return;}
         if(!server)Put(Notice("warn",L("say.no_server"),L("wizard.no_server")));
-        Put(Group(new[]{Entry(L("guide.card"),L("guide.card_help"),"",B(L("guide.start"),delegate {Go("guide");},mine.Count==0?"Primary":"Plain","GuideStart"))}));if(mine.Count>0)Put(Under(L("guide.yours")));
+        Put(Group(new[]{Entry(L("guide.card"),L("guide.card_help"),"",B(L("guide.start"),delegate {Go("guide");},mine.Count==0 || !local && model==""?"Primary":"Plain","GuideStart"))}));if(mine.Count>0)Put(Under(L("guide.yours")));
         var rows=new List<FrameworkElement>();
         foreach(var one in mine.OrderByDescending(m=>arrived!="" && Value(m,"name").Split(new[]{":latest"},StringSplitOptions.None)[0]==arrived).ThenByDescending(m=>local && Value(m,"name")==model)){
             var m=one;string name=Value(m,"name");bool now=local && name==model;
@@ -121,7 +121,7 @@ sealed partial class Calibration {
             var best=Part(m,"best_result");string fit=Value(m,"fit");
             var text=Joined(" · ",L(Yes(m,"sees")?"say.sees":"say.blind"),L("fit."+(fit==""?"card":fit=="card" && Number(m,"table_gb")>0?"card_memory":fit)),String.Format(L("size.short"),Number(m,"gb").ToString("0.0",CultureInfo.CurrentCulture)))+"\n"+
                 Joined(" · ",Number(m,"tasks")==0?L("say.skills_not_tested"):String.Format(L("say.completed"),Value(m,"done"),Value(m,"tasks")),Number(m,"in_use_step")>0?String.Format(L(now?"say.in_use_step":"say.saved_step"),String.Format(L("report.seconds"),Number(m,"in_use_step").ToString("0.0",CultureInfo.CurrentCulture))):"",
-                    Number(m,"fastest_step")>0 && (Number(m,"in_use_step")<=0 || Number(m,"fastest_step")<Number(m,"in_use_step")*.99)?String.Format(L("say.fastest_known"),String.Format(L("report.seconds"),Number(m,"fastest_step").ToString("0.0",CultureInfo.CurrentCulture))):"");
+                    Number(m,"fastest_step")>0 && (Number(m,"in_use_step")<=0 || Number(m,"fastest_step")<Number(m,"in_use_step")*.97 && Number(m,"fastest_step").ToString("0.0")!=Number(m,"in_use_step").ToString("0.0"))?String.Format(L("say.fastest_known"),String.Format(L("report.seconds"),Number(m,"fastest_step").ToString("0.0",CultureInfo.CurrentCulture))):"");
             var more=Sizes.Of(m,L)+" · "+L(Yes(m,"sees")?"say.sees":"say.blind")+" · "+Skilled(m)+(Number(m,"tried")>0?" · "+String.Format(L("say.configs_measured"),Value(m,"tried")):"")+(Number(m,"best_writing")>0?"\n"+String.Format(L("say.best_speed"),Value(m,"best_reading"),Value(m,"best_writing"),FirstWord(m))+(Value(m,"best_quality")!=""?" · "+String.Format(L("say.best_quality"),Value(m,"best_quality")):" · "+String.Format(L("say.best_right"),Value(m,"best_right"),Value(m,"best_of"))):"")+(Value(m,"fit")=="too_big"?" · "+L("say.too_big"):Value(m,"fit")!="card"?" · "+L("say.slow_here"):"");
             var used=Part(m,"best_layout");
             var below=new StackPanel();if(used!=null)below.Children.Add(SetupStrip(used,Part(m,"best_result")));
@@ -166,8 +166,8 @@ sealed partial class Calibration {
         var files=new List<FrameworkElement>();foreach(var one in hub){string name=Value(one,"name");files.Add(Marked(name,Entry(name,Value(one,"gb")+" GB · "+L(Yes(one,"sees")?"say.sees":"say.blind")+(Value(one,"fit")=="card"?"":" · "+L("say.divided")),"",B(L("wizard.download"),delegate {HubDownload(name);},"Plain",null,L("wizard.download")+" "+name))));}
         if(files.Count>0)Put(Group(files));
     }
-    List<Data> hub=new List<Data>();string folder="",folderFree="";
-    void ReadFolder(Data r){if(Value(r,"event")=="folder"){folder=Value(r,"folder");folderFree=Value(r,"free_gb");}}
+    List<Data> hub=new List<Data>();string folder="",folderFree="",roomyDrive="",roomyFree="";
+    void ReadFolder(Data r){if(Value(r,"event")=="folder"){folder=Value(r,"folder");folderFree=Value(r,"free_gb");roomyDrive=Value(r,"roomy");roomyFree=Value(r,"roomy_gb");}}
     void PickFolder(){
         using(var ask=new System.Windows.Forms.FolderBrowserDialog()){ask.Description=L("hub.folder");ask.ShowNewFolderButton=true;ask.SelectedPath=folder;if(ask.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
             Ask("models.py","--folder \""+ask.SelectedPath.TrimEnd('\\')+(ask.SelectedPath.Length<4?"/":"")+"\"",true,ReadFolder,delegate {Draw();});}
@@ -401,7 +401,7 @@ sealed partial class Calibration {
         foreach(var group in availableArms.Where(x=>experimental || !Yes(x,"experimental")).GroupBy(x=>Value(x,"build"))){
             var row=group.First();string id=group.Key;
             var source=builds.FirstOrDefault(x=>Value(x,"build")==id);
-            string title=Joined(" · ",PlainBuild(id),Yes(source,"recommended")?L("advice.recommended"):"",Yes(row,"experimental")?L("arm.not_declared"):"");
+            string title=Joined(" · ",PlainBuild(id),Yes(source,"recommended") && !Rows(Own,"tries").Any(r=>Yes(r,"ok") && Number(r,"step")>0)?L("advice.recommended"):"",Yes(row,"experimental")?L("arm.not_declared"):"");
             var choice=Mark(title,selectedBuilds.Contains(id),delegate(bool on){int before=SelectedArms().Select(x=>Value(x,"build")).Distinct().Count();if(on)selectedBuilds.Add(id);else selectedBuilds.Remove(id);if((before>1)!=(SelectedArms().Select(x=>Value(x,"build")).Distinct().Count()>1))Draw();else update();});
             AutomationProperties.SetName(choice,title);{var words=choice.Content as FrameworkElement;choice.Content=null;choice.Content=WithSign(Value(row,"engine"),words);}Put(choice);
             Put(new Expander {Header=L("eng.build_details"),Content=T(id,14,"Soft",false,4)});
@@ -448,7 +448,7 @@ sealed partial class Calibration {
         string found=cards.Count==0?String.Format(L("advice.found_none"),gb):String.Format(L("advice.found_cards"),cards.Count,String.Join(", ",cards.Select(c=>PlainCard(Value(c,"name"))+" "+(Number(c,"total")/1024).ToString("0",CultureInfo.CurrentCulture)+" GB")),gb);
         string fits=PlainCard(Value(cards.FirstOrDefault(c=>Yes(c,"fits")),"name"));
         var hwPanel=new StackPanel();
-        Put(T(fits!=""?String.Format(L("advice.short_fits"),fits)+(cards.Count>1?" "+L("advice.short_split"):""):String.Format(L("advice.short_need"),(Number(advice,"need_mb")/1024).ToString("0.#",CultureInfo.CurrentCulture)),15,"Soft",false,10));
+        if(picksOpen)Put(T(fits!=""?String.Format(L("advice.short_fits"),fits)+(cards.Count>1?" "+L("advice.short_split"):""):String.Format(L("advice.short_need"),(Number(advice,"need_mb")/1024).ToString("0.#",CultureInfo.CurrentCulture)),15,"Soft",false,10));
         hwPanel.Children.Add(Notice("info",L("advice.title"),Joined(" ",found,String.Format(L("advice.cpu_found"),Value(cpu,"cores"),Value(cpu,"threads")),String.Format(L("advice.need"),(Number(advice,"need_mb")/1024).ToString("0.#",CultureInfo.CurrentCulture)),String.Format(L("advice.case."+Value(advice,"case")),fits),L("advice.even"))));
         var hardware=Part(advice,"hardware");
         if(hardware!=null){
@@ -502,9 +502,9 @@ sealed partial class Calibration {
          var engines=arms.Select(a=>Engine(Value(a,"engine"))).Distinct().ToList();if(engines.Count>0)lines.Children.Add(T(String.Format(L("speed.engines_line"),String.Join(", ",engines)),15,"Soft"));
          // Two ways to choose: Yak's advice with its reason, or everything by hand. Nothing is ever hidden from someone who wants to choose.
          var who=new StackPanel {Margin=new Thickness(0,0,0,10)};
-         var yak=Choice("who",L("who.yak"),String.Format(L("advice.case."+Value(advice,"case")),fits),L("advice.recommended"),!picksOpen,delegate {picksOpen=false;picked.Clear();picked.UnionWith(Rows(advice,"ways").Select(w=>Value(w,"way")));PickEngine();Draw();});yak.MinHeight=56;yak.Margin=new Thickness(0,0,0,8);who.Children.Add(yak);
+         var willTest=arms.Select(a=>WayName(Value(a,"requested"))).Distinct().ToList();var yak=Choice("who",L("who.yak"),willTest.Count==0?String.Format(L("advice.case."+Value(advice,"case")),fits):String.Format(L(willTest.Count==1?"who.yak_one":"who.yak_tests"),String.Join(", ",willTest)),L("advice.recommended"),!picksOpen,delegate {picksOpen=false;picked.Clear();picked.UnionWith(Rows(advice,"ways").Select(w=>Value(w,"way")));PickEngine();Draw();});yak.MinHeight=56;yak.Margin=new Thickness(0,0,0,8);who.Children.Add(yak);
          var me=Choice("who",L("who.me"),L("who.me_help"),"",picksOpen,delegate {picksOpen=true;Draw();});me.MinHeight=56;who.Children.Add(me);
-         Put(Under(L("who.title")));Put(who);if(picksOpen)Put(picks);Put(lines);Put(T(L("speed.first_plain"),15,"Soft",false,12));
+         Put(Under(L("who.title")));Put(who);if(picksOpen){Put(picks);Put(lines);}
          parts["engines"]=picksOpen?parts["engines"]:who;parts["ways"]=picksOpen?parts["ways"]:who;}
         // Step 3: how many tries.
         if(testMode!="fastest" && SelectedArms().Select(x=>Value(x,"build")).Distinct().Count()>1){
@@ -536,7 +536,7 @@ sealed partial class Calibration {
         foreach(var one in new[]{"even","fastest"}){string m=one;var tile=Choice("mode",L("mode."+m),L("mode."+m+"_help"),m=="even"?L("advice.recommended"):"",testMode==m,delegate {testMode=m;Draw();});tile.MinHeight=56;tile.Margin=new Thickness(0,0,0,8);modes.Children.Add(tile);}
         modePanel.Children.Add(modes);if(testMode!="fastest")testMode="even";
         // Four groups: how Yak tests, while it tests, help from the internet, engines and manual settings; then this computer.
-        inside.Children.Add(Under(L("adv.group_how")));
+        inside.Children.Add(Under(L("adv.group_how")));inside.Children.Add(T(L("speed.first_plain"),15,"Soft",false,10));
         inside.Children.Add(modePanel);
         inside.Children.Add(Labelled(L("budget.objective"),Pick(new[]{"balanced","writing","start"}.Select(v=>new KeyValuePair<string,string>(v,L("budget."+(v=="start"?"start_fast":v)))),objective,delegate(string v){objective=v;})));
         inside.Children.Add(T(L("budget.objective_help"),14,"Soft",false,8));
@@ -1538,11 +1538,11 @@ sealed partial class Calibration {
         if(!Tested && mapComing){Put(T(L("wizard.looking")));return;}
         if(!Tested){Put(Notice("info",L("say.not_tested"),L("say.not_tested_help")));Right(B(L("btn.run_test"),delegate {Go("skills");},"Primary"));return;}
         var verdict=Value(map,"verdict");var unsafeTasks=TaskNames(Raw(map,"unsafe"));
-        if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),unsafeTasks)));else Put(Notice(verdict=="fits"?"good":verdict=="unfit"?"warn":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?"":L("wizard.go_on_"+(verdict=="unfit"?"no":"yes"))));
+        if(unsafeTasks!="")Put(Notice("warn",L("say.unsafe"),String.Format(L("say.unsafe_help"),unsafeTasks)));else Put(Notice(verdict=="fits"?"good":verdict=="unfit"?"warn":"info",L("wizard.verdict_"+verdict),verdict=="unknown"?L("wizard.unknown_help"):L("wizard.go_on_"+(verdict=="unfit"?"no":"yes"))));
         if(Value(map,"score")!="")Put(T(String.Format(L("wizard.score"),Value(map,"score"))+(Value(map,"smallest")==""?"":" "+L(Number(map,"smallest")<=11?"wizard.reads_small":Number(map,"smallest")<=17?"wizard.reads_normal":"wizard.reads_large"))+(Value(map,"think")==""?"":" "+String.Format(L("wizard.decides"),Math.Max(1,Math.Round(Number(map,"think"))))),15,"Soft"));
         var gap=new Border {Height=14};Put(gap);SuitsCard();if(Rows(map,"areas").Count>2)Put(StrengthsPicture());
         Put(Boxed(Sheet(new[]{L("col.skill"),L("models.result"),L("col.finding")},new[]{1.6,.9,2.4},Rows(map,"areas").OrderBy(a=>Number(a,"passed")/Math.Max(1,Number(a,"tasks"))).Select(a=>new Line {Cells=new[]{AreaName(Value(a,"area")),String.Format(L("say.of"),Value(a,"passed"),Value(a,"tasks")),Value(a,"passed")==Value(a,"tasks")?L("say.all_passed"):L("say.failed")+": "+TaskNames(Raw(a,"failed"))}}))));
-        Put(Buttons(B(L("btn.details"),delegate {OpenNewestTest(model);}),B(L("btn.another_test"),delegate {Go("skills");}),B(L("btn.another_model"),delegate {Go("model");})));NearCard();
+        Put(Buttons(B(L("btn.details"),delegate {OpenNewestTest(model);}),verdict=="unknown"?null:B(L("btn.another_test"),delegate {Go("skills");}),B(L("btn.another_model"),delegate {Go("model");})));NearCard();
         // With too few tasks to say anything, more tests are the next step and not improving.
         bool few=verdict=="unknown";if(few)Right(B(L("btn.to_improve"),delegate {Go("improve");}),B(L("skills.test_more"),delegate {check="short";Go("skills");},"Primary","TestMore"));else Right(B(L("btn.to_improve"),delegate {Go("improve");},"Primary"));
     }
@@ -1600,15 +1600,15 @@ sealed partial class Calibration {
     void SummaryPage(){
         Top(L("page.summary"),L("page.summary_help"));if(!loaded){Put(T(L("wizard.looking")));return;}
         var unsafeTasks=TaskNames(Raw(map,"unsafe"));bool weak=unsafeTasks!="" || local && Yes(Own,"weak") || Value(map,"verdict")=="unfit";
-        if(weak)Put(Notice("warn",L("say.choose_other"),unsafeTasks!=""?String.Format(L("say.unsafe_help"),unsafeTasks):L("say.weak_help")));else if(!Tested)Put(Notice("good",L("say.ready"),L("say.ready_help")));else Put(Notice(Value(map,"verdict")=="fits"?"good":"info",L("wizard.verdict_"+Value(map,"verdict")),L("wizard.first_words")));
+        if(weak)Put(Notice("warn",L("say.choose_other"),unsafeTasks!=""?String.Format(L("say.unsafe_help"),unsafeTasks):L("say.weak_help")));else if(!Tested)Put(Notice("good",L("say.ready"),L("say.ready_help")));else if(Value(map,"verdict")=="unknown")Put(Notice("good",L("say.can_start"),L("say.can_start_help")+" "+L("wizard.first_words")));else Put(Notice(Value(map,"verdict")=="fits"?"good":"info",L("wizard.verdict_"+Value(map,"verdict")),L("wizard.first_words")));
         var star=local?Rows(Own,"tries").FirstOrDefault(x=>Yes(x,"star") && Yes(x,"ok")):null;
         var best=local?Rows(Own,"tries").FirstOrDefault(x=>Yes(x,"ok")):null; // The list comes with the best first.
         var r=Part(Way(Own),"result");var was=Part(r,"before");var p=Part(stored,model);bool on=p!=null && Value(p,"enabled")!="False";
         Put(Group(new[]{
-            Entry(L("nav.model")+" · "+Nice(model),local?L("tab.model")+" · "+Motor(EngineOf(Own)):L("say.online_short"),"",B(L("btn.change_model"),delegate {Go("model");})),
+            Entry(L("nav.model")+" · "+Nice(model),local?L("tab.model")+" · "+Regex.Replace(Motor(EngineOf(Own)),@"\s+(b\d+|v?\d[\w.\-]*)$",""):L("say.online_short"),"",B(L("btn.change_model"),delegate {Go("model");})),
             Entry(L("nav.speed")+" · "+(!local?L("say.by_provider"):star!=null?String.Format(L("res.per_step"),Number(star,"step").ToString("0.0",CultureInfo.CurrentCulture)):r==null?L("say.not_tested"):Rates(r)),star!=null?Joined(" · ",WayName(Value(star,"way")),best!=null && Number(star,"step")<=Number(best,"step")*1.01?L("say.fastest_in_use"):""):was==null?"":String.Format(L("say.previously"),Rates(was)),"",local?B(L("btn.view_speed"),delegate {OpenPart("speed");}):null),
-            Entry(L("say.skills")+" · "+(Tested?String.Format(L("say.of_tasks"),Value(map,"passed"),Value(map,"tasks")):L("say.not_tested")),Value(map,"score")==""?"":String.Format(L("say.points"),Value(map,"score")),"",B(L("btn.view_skills"),delegate {OpenPart("skills");})),
-            Entry(L("page.profile"),on?SettingsText(new Data(p.Where(x=>!NotSettings.Contains(x.Key)).ToDictionary(x=>x.Key,x=>x.Value))):L("say.default_settings"),"",B(L("nav.improve"),delegate {Go("improve");},"Plain","OpenImprove"))}));
+            Entry(L("say.skills")+" · "+(Tested?String.Format(L("say.of_tasks"),Value(map,"passed"),Value(map,"tasks")):L("say.not_tested")),Joined(" · ",GoalWords(),Value(map,"score")==""?"":String.Format(L("say.points"),Value(map,"score"))),"",B(L("btn.view_skills"),delegate {OpenPart("skills");})),
+            Entry(L("say.how_works"),on?SettingsText(new Data(p.Where(x=>!NotSettings.Contains(x.Key)).ToDictionary(x=>x.Key,x=>x.Value))):L("say.default_settings"),"",B(L("nav.improve"),delegate {Go("improve");},"Plain","OpenImprove"))}));
         if(weak){Left(B(L("wizard.start_yak"),StartYak));Right(B(L("btn.another_model"),delegate {Go("model");},"Primary"));}else {Left(B(L("btn.another_model"),delegate {Go("model");}));Right(B(L("wizard.start_yak"),StartYak,"Primary"));}
     }
     static void StartYak(){
