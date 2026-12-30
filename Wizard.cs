@@ -1203,7 +1203,10 @@ sealed partial class Calibration {
     }
     void Star(){
         bool done=false;var row=Rows(Own,"tries").FirstOrDefault(r=>Value(r,"id")==starring);if(!Yes(row,"ok") || Yes(row,"star") || job!=null)return;
-        Ask("models.py","--star \""+model+"\" --name "+starring,true,delegate(Data r){if(Value(r,"event")=="star")done=Yes(r,"done");},delegate {speed=null;note=L(done?"configs.starred":"configs.not_starred");Refresh();});
+        Ask("models.py","--star \""+model+"\" --name "+starring,true,delegate(Data r){if(Value(r,"event")=="star")done=Yes(r,"done");},delegate {
+            // The page shows the choice at once; the full list from the worker follows a few seconds later.
+            if(done)foreach(var r in Rows(Own,"tries"))r["star"]=r==row;
+            speed=null;note=L(done?"configs.starred":"configs.not_starred");Draw();Refresh();});
     }
     // The engine of a result as a small round sign of its own colour and its name, so a person sees at a glance which engine runs what.
     static readonly Dictionary<string,string> EngineColours=new Dictionary<string,string>{{"llama","#2F6FE0"},{"base","#2F6FE0"},{"ik","#1F8A9E"},{"strata","#7A3FD1"},{"kobold","#1E9E6A"},{"lmstudio","#D9822B"},{"ollama","#5F6B7A"},{"lemonade","#C9A400"},{"localmaxxer","#B0306A"}};

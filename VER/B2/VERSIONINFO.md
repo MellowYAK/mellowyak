@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.819 Studio shows the chosen setup at once
+2026-12-30. From alpha.818. After Use fastest settings the results page says at once that they are in use, instead of a few seconds later. The Fastest mark stays on one line.
+
 ### Alpha.818 Studio final wording and consistent live numbers
 2026-12-30. From alpha.817. The live speed page labels a stored best as saved and a new one as found in this search, using the same ranking as the results page. Skills shows the number of chosen skills and cannot start with none. Summary says Yak is ready when skills are untested. Improve, Diagnostics and skill names are clearer. The search time estimate uses this computer's own stored tries.
 

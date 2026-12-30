@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.819 Studio shows the chosen setup at once
+2026-12-30. From alpha.818. After Use fastest settings the results page says at once that they are in use, instead of a few seconds later. The Fastest mark stays on one line.
+
 ### Alpha.818 Studio final wording and consistent live numbers
 2026-12-30. From alpha.817. The live speed page labels a stored best as saved and a new one as found in this search, using the same ranking as the results page. Skills shows the number of chosen skills and cannot start with none. Summary says Yak is ready when skills are untested. Improve, Diagnostics and skill names are clearer. The search time estimate uses this computer's own stored tries.
 
