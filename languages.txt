@@ -3130,7 +3130,6 @@ col.response|Response time|Время ответа
 col.tokens_in|Tokens in / s|Вход, ток./с
 col.tokens_out|Tokens out / s|Выход, ток./с
 btn.star|Use with this model ★|Использовать с моделью ★
-btn.configs|Configurations ({0})|Конфигурации ({0})
 btn.more_configs|Continue the search|Продолжить поиск
 say.how_many|New configurations to try|Сколько новых попробовать
 say.up_to|{0} new, up to {1} minutes|{0} новых, до {1} минут
@@ -3839,7 +3838,6 @@ results.not_measured|not measured yet|ещё не измерено
 results.old_check|measured with the old check|измерено старой проверкой
 results.quickest|Quickest|Самый быстрый
 results.in_use|In use|Используется
-mode.title|1. How should Yak test?|1. Как Яку проверять?
 mode.even|Compare the setups I tick, equally|Сравнить отмеченные способы поровну
 mode.even_help|You tick the setups. Each one gets the same number of tries, so the comparison is fair.|Вы отмечаете способы. Каждый получает одинаковое число попыток, поэтому сравнение честное.
 mode.one|Only one setup|Только один способ
@@ -3869,7 +3867,6 @@ results.unfair_help|{0} has {1} tries, but {2} has only {3}. A setup with few tr
 btn.next_tests|Choose the next tests|Выбрать следующие проверки
 results.way_line_one|{0} · {1} try|{0} · попыток: {1}
 results.next_help|Choose how to test: equal tries for every setup, only one setup, or follow the fastest.|Выберите, как проверять: поровну на каждый способ, только один способ или идти за самым быстрым.
-mode.which_ways|2. Which setups should Yak compare?|2. Какие способы сравнить?
 mode.which_help|A setup is where the model runs: on one card, on both cards, or partly in the computer's memory. Yak has already ticked what it recommends. Tick or untick anything you like.|Способ — это где работает модель: на одной карте, на двух картах или частично в памяти компьютера. Як уже отметил то, что рекомендует. Отмечайте или снимайте что хотите.
 mode.pick_yak|Yak's recommendation|Рекомендация Яка
 mode.pick_cards|Graphics cards only|Только видеокарты
@@ -3915,7 +3912,6 @@ layout.why_guesser|Check this setting — draft model.|Проверьте нас
 layout.why_draft|Check this setting — draft device.|Проверьте настройку — устройство черновика.
 layout.why_eyes|Check this setting — vision device.|Проверьте настройку — устройство зрения.
 layout.why_last|Check this setting — last device.|Проверьте настройку — последнее устройство.
-run.now_testing|Now testing|Сейчас проверяется
 run.phase_preparing|Preparing|Подготовка
 run.phase_loading|Loading the model|Загрузка модели
 run.phase_preparing_engine|Getting the model ready for this engine (once only)|Подготовка модели для этого движка (только один раз)
@@ -3997,14 +3993,11 @@ health.ram_low|Only {0} GB of computer memory was left free.|Свободной 
 health.flash_off|The engine switched off its quicker way of reading for this model.|Для этой модели движок отключил быстрый способ чтения.
 health.cache_lost|After a short question in between, the engine read everything again from the beginning.|После короткого вопроса между шагами движок прочитал всё заново.
 health.cache_broken|In every step the engine read nearly everything again. Only {0}% came from memory.|На каждом шаге движок читал почти всё заново. Из памяти взято только {0}%.
-run.phase_step|Doing one Yak step after another|Выполняю шаги Яка один за другим
 run.config_stock|The engine as installed, before any tuning|Движок как после установки, без настройки
 run.phase_writing|Writing|Запись
 run.phase_looking|Looking at a picture|Анализ изображения
 run.phase_checking|Checking answers|Проверка ответов
 run.phase_unloading|Unloading the model|Выгрузка модели
-run.phase_settling|Other cards next: resting after the memory was freed|Дальше другие карты: пауза после освобождения памяти
-run.phase_cooling|Same cards: a short cool-down before the next try|Те же карты: короткая пауза перед следующей попыткой
 run.try_of|Try {0} of {1}|Попытка {0} из {1}
 run.try_number|Try {0}|Попытка {0}
 run.way_of|Part {0} of {1} · {2}|Часть {0} из {1} · {2}
@@ -4307,7 +4300,6 @@ improve.next_more|Still to come: {0} and {1} more|Дальше: {0} и ещё {1
 improve.sum|Settings that helped: {0}. One step went from {1} s to {2} s.|Помогло настроек: {0}. Один шаг: было {1} с, стало {2} с.
 improve.stopped_none|Stopped before a gain was found. Start again and Yak goes on; what was measured is not measured twice.|Остановлено до того, как нашлось улучшение. Запустите снова, и Як продолжит; измеренное не измеряется повторно.
 improve.none|No single setting made it faster. This result is already very good for this place.|Ни одна настройка не ускорила работу. Для этого места результат уже очень хороший.
-why.title|Why this result?|Почему такой результат?
 why.cards_read|Splitting wins here because of reading. The text is read in portions: while one card works on a portion, the other already works on the next, like a production line. Reading went from {0} on {4} alone to {1}. Writing does not gain this way ({2} alone, {3} split), because every word passes through the cards one after the other. A Yak step has much to read, so the split is faster in total.|Разделение выигрывает здесь за счёт чтения. Текст читается порциями: пока одна карта обрабатывает порцию, другая уже берёт следующую, как на конвейере. Чтение выросло с {0} на одной {4} до {1}. Запись так не ускоряется ({2} на одной, {3} вместе), потому что каждое слово проходит через карты по очереди. В шаге Яка много чтения, поэтому в сумме быстрее вместе.
 why.cards_write|Splitting wins here because of writing: {2} on {4} alone, {3} split. A larger part of the model now lies on the card with the quicker memory. Reading: {0} alone, {1} split.|Разделение выигрывает здесь за счёт записи: {2} на одной {4}, {3} вместе. Большая часть модели теперь лежит на карте с более быстрой памятью. Чтение: {0} на одной, {1} вместе.
 why.cards_both|Together the cards need a little less time for a step than {4} alone. Reading: {0} alone, {1} split. Writing: {2} alone, {3} split.|Вместе карты тратят на шаг немного меньше времени, чем одна {4}. Чтение: {0} на одной, {1} вместе. Запись: {2} на одной, {3} вместе.
@@ -4561,7 +4553,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.807|Studio, the search page:\n• It starts with the answer: the fastest setup found and how much less time it needs than its first run without settings.\n• One line says what the try that just ended gave: a new best kept, or slower and not kept, or why it failed.\n• The setups side by side, with gold, silver and bronze for the three quickest.\n• Reading and writing speeds and every number are under Show details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, страница поиска:\n• Сначала ответ: самая быстрая найденная конфигурация и насколько меньше времени ей нужно, чем при первом запуске без настроек.\n• Одна строка говорит, что дала последняя попытка.\n• Конфигурации рядом, с золотом, серебром и бронзой для трёх самых быстрых.\n• Скорости чтения и записи и все числа — в «Показать подробности».\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
+whatsnew.808|Studio, Model and Speed:\n• Results start with the answer: your fastest setup, what it saves, and Use fastest settings.\n• The speed page asks one question: find the fastest setup or improve it. Quick, Standard or Thorough; the rest is folded away.\n• Each model is one short row: sees the screen, fits or needs memory, size, skills and fastest time.\n• Every number and test is still there, under the details.\n\nYak:\n• Changing to a model that has no measured setup frees the cards at once and says plainly whether it runs.\n• Use this model takes effect at once, without a restart. The settings stay open and show the old engine leaving and the new one loading, then Ready.\n• Each model shows its engine, its cards and memory, and the settings it starts with.\n\nStudio:\n• Studio empties every card when it opens and before every test, also what Ollama holds, and Yak loads nothing while Studio measures.\n• A speed search finishes one setup before the next.\n• While a search runs you see the first run without settings, the best before, the best of all and the try that just ended; a setup that did not work is shown in red with why.\n• One setting at a time names the card of each share and says whether each value was faster or slower.\n• Each engine has its own sign. The model list shows each model's engine and setup.\n• A speed search runs and compares only the engine and setup you chose, and says why when it cannot run.\n• Strata tries no longer fail in seconds.|Студия, Модель и Скорость:\n• Результаты начинаются с ответа: самая быстрая конфигурация, что она экономит, и кнопка «Использовать».\n• Страница скорости задаёт один вопрос: найти самую быструю конфигурацию или улучшить её. Быстро, Обычно или Тщательно; остальное свёрнуто.\n• Каждая модель — одна короткая строка.\n• Все числа и проверки остались в подробностях.\n\nYak:\n• Переход на модель без измеренной конфигурации сразу освобождает карты и ясно сообщает, работает ли она.\n• «Использовать эту модель» срабатывает сразу, без перезапуска. Настройки остаются открытыми и показывают, как старый движок уходит, а новый загружается, затем «Готово».\n• Каждая модель показывает свой движок, свои карты и память и настройки запуска.\n\nСтудия:\n• Студия освобождает все карты при открытии и перед каждой проверкой, включая то, что держит Ollama.\n• У каждого движка свой значок. Список моделей показывает движок и конфигурацию каждой модели.\n• Поиск скорости запускает и сравнивает только выбранные движок и конфигурацию и объясняет, почему не может запуститься.\n• Попытки Strata больше не обрываются за секунды.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4601,7 +4593,54 @@ run.times_as_long|{0}× as long|в {0} раза дольше
 run.just_better|Just finished: {0} · {1} · a new best for this setup, kept.|Только что: {0} · {1} · новое лучшее для этой конфигурации, сохранено.
 run.just_worse|Just finished: {0} · {1} · {2} than this setup's best · not kept.|Только что: {0} · {1} · {2}, чем лучшее этой конфигурации · не сохранено.
 run.just_failed|Just finished: {0} · did not work: {1}.|Только что: {0} · не сработало: {1}.
-run.step_means|One Yak step = reading your screen and request, then writing the answer. The setup with the shortest step wins; reading and writing speeds are under Show details.|Один шаг Yak = чтение экрана и запроса, затем ответ. Побеждает конфигурация с самым коротким шагом; скорости чтения и записи — в «Показать подробности».
 run.place_1|First place|Первое место
 run.place_2|Second place|Второе место
 run.place_3|Third place|Третье место
+run.try_short|Try {0} of {1}|Попытка {0} из {1}
+way.testing|Testing|Тестируется
+run.fastest_tag|✓ Fastest|✓ Быстрее всех
+run.phase_step|Measuring response time|Измеряю время ответа
+run.phase_settling|Switching graphics cards|Переключение видеокарт
+run.phase_cooling|A short pause before the next try|Короткая пауза перед следующей попыткой
+run.step_means|One step = reading your screen and request, then writing the answer. Less time is better.|Один шаг = чтение экрана и запроса, затем ответ. Меньше времени — лучше.
+res.fastest|Your fastest setup|Ваша самая быстрая конфигурация
+res.per_step|{0} s per step|{0} с на шаг
+res.vs_first|{0} than its first run without settings ({1}).|{0}, чем первый запуск без настроек ({1}).
+res.switch_saves|You use a setup that takes {0} now. Switching saves {1} per step.|Сейчас используется конфигурация с {0}. Переход сэкономит {1} на шаг.
+res.use|Use fastest settings|Использовать самые быстрые настройки
+res.improve|Try to improve further|Попробовать улучшить
+res.in_use|✓ Fastest settings are in use|✓ Используются самые быстрые настройки
+res.compare|Compare setups|Сравнение конфигураций
+res.col_less|Against the first run|По сравнению с первым запуском
+res.details|Show all {0} tests and every number|Показать все {0} проверок и все числа
+why.title|Why did this setup win?|Почему победила эта конфигурация?
+speed.in_use|In use: {0} per step|Сейчас: {0} на шаг
+speed.fastest_known|Fastest known: {0} per step|Самое быстрое: {0} на шаг
+speed.what|What would you like to do?|Что сделать?
+speed.goal_find|Find the fastest setup|Найти самую быструю конфигурацию
+speed.goal_find_help|Compare different ways to run this model.|Сравнить разные способы запуска этой модели.
+speed.goal_improve|Improve the fastest setup|Улучшить самую быструю конфигурацию
+speed.goal_improve_help|Change one setting at a time; what helps stays.|Менять по одной настройке; полезное остаётся.
+speed.improve_from|Yak starts from {0} per step · {1}.|Як начнёт с {0} на шаг · {1}.
+speed.will_test|Yak will test|Як проверит
+speed.engines_line|Engine: {0}|Движок: {0}
+speed.change_picks|Change setups and engines|Изменить конфигурации и движки
+advice.short_fits|This model fits on {0}.|Эта модель помещается на {0}.
+advice.short_split|Both cards together may be faster.|Обе карты вместе могут быть быстрее.
+advice.short_need|This model needs about {0} GB; part of it goes to the computer's memory.|Модели нужно около {0} ГБ; часть уйдёт в память компьютера.
+length.quick|Quick|Быстро
+length.standard|Standard|Обычно
+length.thorough|Thorough|Тщательно
+length.custom|Custom|Своё
+btn.configs|Saved settings ({0})|Сохранённые настройки ({0})
+fit.card|Fits the graphics card|Помещается на видеокарту
+fit.shared|Needs computer memory|Нужна память компьютера
+fit.memory|Needs computer memory|Нужна память компьютера
+fit.too_big|Does not fit|Не помещается
+size.short|{0} GB|{0} ГБ
+say.skills_not_tested|Skills not tested|Навыки не проверены
+say.fastest_known|Fastest known {0} per step|Быстрее всего {0} на шаг
+say.details|Settings and details|Настройки и подробности
+mode.title|How should Yak test?|Как Яку проверять?
+mode.which_ways|Which setups should Yak compare?|Какие конфигурации сравнить?
+run.now_testing|Testing now|Сейчас проверяется
