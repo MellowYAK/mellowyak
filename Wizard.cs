@@ -292,7 +292,7 @@ sealed partial class Calibration {
             var source=builds.FirstOrDefault(x=>Value(x,"build")==id);
             string title=Joined(" · ",PlainBuild(id),Yes(source,"recommended")?L("advice.recommended"):"",Yes(row,"experimental")?L("arm.not_declared"):"");
             var choice=Mark(title,selectedBuilds.Contains(id),delegate(bool on){int before=SelectedArms().Select(x=>Value(x,"build")).Distinct().Count();if(on)selectedBuilds.Add(id);else selectedBuilds.Remove(id);if((before>1)!=(SelectedArms().Select(x=>Value(x,"build")).Distinct().Count()>1))Draw();else update();});
-            AutomationProperties.SetName(choice,title);Put(choice);
+            AutomationProperties.SetName(choice,title);{var words=choice.Content as FrameworkElement;choice.Content=null;choice.Content=WithSign(Value(row,"engine"),words);}Put(choice);
             Put(new Expander {Header=L("eng.build_details"),Content=T(id,14,"Soft",false,4)});
             Put(T(L("eng.note_"+Value(row,"engine")),14,"Soft",false,6));
             foreach(var failed in group.Where(x=>Value(x,"error")!=""))Put(T(L("arm."+Value(failed,"state"))+" · "+String.Format(L("eng.failure"),Value(failed,"error")),14));
@@ -795,8 +795,8 @@ sealed partial class Calibration {
     DeviceArt.Device Drawable(string id){
         var from=advice ?? pc;var c=Rows(from,"cards").FirstOrDefault(x=>Value(x,"id")==id);
         var gpus=Rows(Part(from,"hardware"),"gpus");var h=c==null?null:gpus.FirstOrDefault(x=>Value(x,"name")==Value(c,"name"));
-        return new DeviceArt.Device {Id=id,Name=c==null?id:Value(c,"name"),Vendor=Value(c,"vendor"),Mb=c==null?8192:Number(c,"total"),Integrated=Yes(c,"integrated"),Display=h==null || Drives(h)};
-    }
+        return new DeviceArt.Device {Id=id,Name=c==null?id:Value(c,"name"),Vendor=Value(c,"vendor"),Mb=c==null?8192:Number(c,"total"),Integrated=Yes(c,"integrated"),Display=h!=null?Drives(h):!Regex.IsMatch(c==null?id:Value(c,"name"),@"Tesla|Instinct|Data ?Center|\b[AHLB]\d{2,3}\b",RegexOptions.IgnoreCase)};
+    } // Without the hardware probe, a card for servers (no screen outputs) is told by its name, so it is drawn as it looks.
     FrameworkElement SetupPicture(string setup,List<Data> rows,double height){
         var ids=rows.SelectMany(CardsOf).Distinct().ToList();
         if(setup=="own" || ids.Count==0 && setup!="cpu"){var sign=T("\u2699",height*.7,"Soft");sign.FontFamily=new System.Windows.Media.FontFamily("Segoe UI Symbol");sign.HorizontalAlignment=HorizontalAlignment.Center;sign.Height=height;return sign;}
@@ -945,6 +945,9 @@ sealed partial class Calibration {
     }
     // The engine of a result as a small round sign of its own colour and its name, so a person sees at a glance which engine runs what.
     static readonly Dictionary<string,string> EngineColours=new Dictionary<string,string>{{"llama","#2F6FE0"},{"base","#2F6FE0"},{"ik","#1F8A9E"},{"strata","#7A3FD1"},{"kobold","#1E9E6A"},{"lmstudio","#D9822B"},{"ollama","#5F6B7A"},{"lemonade","#C9A400"},{"localmaxxer","#B0306A"}};
+    // The round sign alone, beside a line that already names the engine.
+    FrameworkElement EngineDot(string kind){var sign=(Border)EngineSign(new Data{{"engine",kind}});var dot=(FrameworkElement)((StackPanel)sign.Child).Children[0];((StackPanel)sign.Child).Children.Clear();dot.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,10,0));return dot;}
+    FrameworkElement WithSign(string kind,FrameworkElement line){var row=new DockPanel();var dot=EngineDot(kind);DockPanel.SetDock(dot,Dock.Left);row.Children.Add(dot);row.Children.Add(line);return row;}
     FrameworkElement EngineSign(Data layout){
         string kind=Value(layout,"engine");if(kind=="")kind="base";string name=Configs.Motor(L,layout);
         string colour;if(!EngineColours.TryGetValue(kind,out colour))colour="#5F6B7A";var brush=(System.Windows.Media.SolidColorBrush)new System.Windows.Media.BrushConverter().ConvertFromString(colour);
@@ -1055,7 +1058,7 @@ sealed partial class Calibration {
             },"Plain",null,L("btn.drop_engine")+" "+name);
             string kindHere=Value(row,"engine");Button where=null;
             if(Yes(row,"installed") && (kindHere=="strata" || kindHere=="kobold" || kindHere=="llama"))where=B(L("eng.place"),delegate {PlaceEngine(kindHere,name);},"Plain",null,L("eng.place")+" "+name);
-            list.Add(Entry(name,BuildInfo(row),Yes(row,"recommended")?L("advice.recommended"):"",get,drop,where,B(L("eng.read"),delegate {MessageBox.Show(window,L("readme."+Value(row,"engine")),name);},"Plain",null,L("eng.read")+" "+name)));
+            list.Add(WithSign(kindHere,Entry(name,BuildInfo(row),Yes(row,"recommended")?L("advice.recommended"):"",get,drop,where,B(L("eng.read"),delegate {MessageBox.Show(window,L("readme."+Value(row,"engine")),name);},"Plain",null,L("eng.read")+" "+name))));
         }
         if(list.Count>0)Put(Group(list));
     }

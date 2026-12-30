@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.796 Engine signs on the engine choice and engines page
+2026-12-30. From alpha.795. Engine signs also beside each engine on the speed page's engine choice and on the engines page. Small card pictures without the hardware probe draw server cards (Tesla, Instinct) as they look.
+
 ### Alpha.795 Each model shows its engine and setup
 2026-12-30. From alpha.794. Owner design request: the model list shows under each model the setup in use — an engine sign (a round sign of the engine's own colour with its first letter and name, drawn by Yak), small pictures of the cards and memory it uses, and the place in words (models.py adds best_layout). The winner card of the speed results shows the engine sign too.
 
