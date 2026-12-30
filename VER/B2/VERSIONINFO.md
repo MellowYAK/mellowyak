@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.811 Model rows separate In use from Fastest known
+2026-12-30. From alpha.810. The model list called the time of the setup in use the fastest known, while the results showed a faster one. Each model row now says In use with the time of the setup in use, and Fastest known only when a faster setup was measured.
+
 ### Alpha.810 Second design round on Model and Speed
 2026-12-30. From alpha.809. Second round after consulting on the design. Engines are named plainly (llama.cpp), and the engine's own placement is called Automatic placement. Results say what is in use now and, in green on its own line, how much switching saves per step; the comparison columns are Setup, First run, Best time and Time saved; the reason the setup won is one sentence. The model page drops the separate configurations box. The speed page offers Use fastest settings at once when a faster setup is known than the one in use, names engines without version numbers, and the start button says Start speed test. Improve shows a small card of where it starts and that only changes that help are kept. The live page shows the answer larger, drops the tries column that clashed with the try count, uses dark table headings and plain stage names (Reading the screen, Testing individual settings).
 
