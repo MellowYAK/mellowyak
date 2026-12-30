@@ -9,7 +9,7 @@ import hashlib,json,os,re,socket,subprocess,sys,time,urllib.error,urllib.request
 from pathlib import Path
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
 OLLAMA="http://127.0.0.1:11434"
-TRIES=HOME/"engine-tries.json";PROOFS=HOME/"engine-proofs.json";PROFILES=HOME/"engine-profiles.json";ENGINES=HOME/"engines.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used";FIRST=HOME/"engine-beginning.json"
+TRIES=HOME/"engine-tries.json";PROOFS=HOME/"engine-proofs.json";PROFILES=HOME/"engine-profiles.json";ENGINES=HOME/"engines.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used";FIRST=HOME/"engine-beginning.json";READY=HOME/"engine-ready.json" # The outcome of the last change of model, for the screen that shows it.
 IDLE_SECONDS=900;QUIET=0x08000000
 _program={}
 
@@ -638,8 +638,17 @@ def ready(model):
     import psutil
     try:host=psutil.Process(os.getppid());owner=[host.pid,host.create_time()] if host.name().lower()=="heyyak.exe" else None
     except psutil.Error:owner=None
-    if not owner or not chosen(model):return
+    if not owner:return
+    began=time.time()
+    def told(ok,kind,why=""):write(READY,dict(model=model,ok=ok,kind=kind,why=why,time=time.time(),began=began))
+    if not chosen(model):
+        # No measured setup: Ollama runs this model. The engine of the model before leaves the cards first, then Ollama loads this one, so the change is real at once.
+        release()
+        if not awake():return told(False,"ollama","no_ollama")
+        try:web(OLLAMA+"/api/generate",dict(model=model,keep_alive="30m"),timeout=300);return told(True,"ollama")
+        except (OSError,ValueError) as e:return told(False,"ollama","not_in_ollama" if "404" in str(e) else "ollama_failed")
     port=ensure(model,owner=owner);first=read(FIRST)
+    told(bool(port),(chosen(model) or {}).get("layout",{}).get("engine","") or "base","" if port else "start_failed")
     if port and first.get("model")==model and lives(owner):
         try:web(f"http://127.0.0.1:{port}/v1/chat/completions",shape(model,dict(first["body"],max_tokens=1,temperature=0)),timeout=120)
         except (OSError,ValueError,KeyError):pass

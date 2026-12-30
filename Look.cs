@@ -706,7 +706,7 @@ sealed partial class Yak {
     Border switching;DispatcherTimer switchTimer;
     void ShowSwitch(string name,Dictionary<string,object> layout,Dictionary<string,object> pc){
         var box=new StackPanel();box.Children.Add(Words(String.Format(L("local.switching"),name),16,InkMain,true));
-        if(layout!=null)box.Children.Add(SetupLine(layout,null,pc));
+        if(layout!=null)box.Children.Add(SetupLine(layout,null,pc));else box.Children.Add(Words(L("local.switch_unmeasured"),14,InkSoft));
         var step=Words(L("local.switch_leaving"),14,InkSoft);box.Children.Add(step);var bar=(ProgressBar)Busy();box.Children.Add(bar);
         switching=new Border {Child=box,Background=Ink("Chosen"),BorderBrush=Ink("Accent"),BorderThickness=new Thickness(2),CornerRadius=new CornerRadius(12),Padding=new Thickness(14,10,14,10),Margin=new Thickness(0,6,0,6)};
         System.Windows.Automation.AutomationProperties.SetLiveSetting(step,System.Windows.Automation.AutomationLiveSetting.Polite);
@@ -714,20 +714,24 @@ sealed partial class Yak {
         var home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");var began=DateTime.UtcNow;
         if(switchTimer!=null)switchTimer.Stop();switchTimer=new DispatcherTimer {Interval=TimeSpan.FromSeconds(1)};
         switchTimer.Tick+=delegate {
-            int seconds=(int)(DateTime.UtcNow-began).TotalSeconds;bool done=false,failed=false;string line="";
+            int seconds=(int)(DateTime.UtcNow-began).TotalSeconds;bool done=false,failed=false;string line="",why="",kind="";
+            // The engine writes the outcome of this change when it is known: ready, or not, and why.
             try{
-                var now=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(home,"engine-now.json")));object v;
-                if(now!=null && now.TryGetValue("model",out v) && Convert.ToString(v)==name && now.TryGetValue("port",out v) && v!=null)done=true;
-                if(now!=null && now.TryGetValue("failed",out v) && v is System.Collections.IEnumerable && ((System.Collections.IEnumerable)v).Cast<object>().Select(Convert.ToString).FirstOrDefault()==name)failed=true;
+                var outcome=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(home,"engine-ready.json")));object v;
+                double at=outcome.TryGetValue("began",out v)?Convert.ToDouble(v,CultureInfo.InvariantCulture):0;
+                if(Convert.ToString(outcome["model"])==name && at>=(began-new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalSeconds-5){
+                    if(Object.Equals(outcome["ok"],true))done=true;else failed=true;
+                    why=outcome.TryGetValue("why",out v)?Convert.ToString(v):"";kind=outcome.TryGetValue("kind",out v)?Convert.ToString(v):"";
+                }
             }catch(Exception){}
             try{using(var stream=new FileStream(Path.Combine(home,"Logs","Private","LocalAI","engine.log"),FileMode.Open,FileAccess.Read,FileShare.ReadWrite)){var back=Math.Min(stream.Length,4096);stream.Seek(-back,SeekOrigin.End);var tail=new StreamReader(stream).ReadToEnd().Split('\n').Select(x=>x.Trim()).Where(x=>x.Length>0 && x.Length<160).LastOrDefault();line=tail ?? "";}}catch(Exception){}
             if(done || failed || seconds>600){
-                switchTimer.Stop();step.Text=done?L("local.switch_ready"):L("local.switch_failed");
+                switchTimer.Stop();step.Text=done?L(kind=="ollama"?"local.switch_ready_ollama":"local.switch_ready"):why=="not_in_ollama"?L("local.switch_no_setup"):L("local.switch_failed");
                 // The bar stops: full and green when the model is ready, empty and red when it did not start.
                 bar.IsIndeterminate=false;bar.Value=done?bar.Maximum:0;bar.Foreground=new SolidColorBrush(done?Color.FromRgb(0x1E,0x9E,0x6A):Color.FromRgb(0xC6,0x28,0x28));step.Foreground=Ink(done?InkMain:Red);step.FontWeight=FontWeights.SemiBold;
                 var finished=switching;switching=null;var later=new DispatcherTimer {Interval=TimeSpan.FromSeconds(done?2:6)};later.Tick+=delegate {later.Stop();installedList.Children.Remove(finished);ListInstalled();};later.Start();return;
             }
-            step.Text=String.Format(L(seconds<4?"local.switch_leaving":"local.switch_loading"),seconds)+(line!="" && seconds>=4?"\n"+line:"");
+            step.Text=String.Format(L(seconds<4?"local.switch_leaving":"local.switch_loading"),seconds)+(line!="" && seconds>=4 && layout!=null?"\n"+line:"");
         };
         switchTimer.Start();
     }

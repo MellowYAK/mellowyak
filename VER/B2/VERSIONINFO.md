@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.801 A model without a measured setup is changed to at once
+2026-12-30. From alpha.800. Owner chose gui-owl-1.5-8b (no measured setup): the panel waited 86 s and more while the earlier gpt-oss engine stayed on the Tesla P40. Cause: engine.py --ready returned at once for a model without a stored setup, so the old engine was never released and nothing reported an outcome. Now ready() frees the cards, lets Ollama load such a model (or reports that Ollama does not have it), and writes the outcome to engine-ready.json, which the switch panel reads for every change (ready, Ollama, failed, why).
+
 ### Alpha.800 The model change ends clearly
 2026-12-30. From alpha.799. Checked with hands as a user in 799: Use this model kept the settings open, the panel showed the change, llama.cpp replaced Strata on the cards in about 18 s (nvidia-smi: llama-server 14.7 GB), and the list then showed the new model in use. Fixed what was seen: the bar now stops full and green at Ready (red when it fails), the configurations box shows a moving bar while it reads, and What's new is short and grouped (Yak, Studio).
 
