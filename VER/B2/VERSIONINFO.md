@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.817 Readable names everywhere, simpler Skills and Summary
+2026-12-30. From alpha.816. Every Studio page shows the readable model name. Skills keeps one way to each thing: Choose skills belongs to the custom test and the aiming check explains that nothing is clicked. Summary shows the time of one step first. The live search explains a gain only when this search beat the result before it, and a slower try says that the best stays. Finding the fastest setup is no longer recommended when it is already in use.
+
 ### Alpha.816 Model row details open in place
 2026-12-30. From alpha.815. Settings and details in a model row now open and close in place with a plain button; before, opening them inside the row could leave the Model page blank.
 

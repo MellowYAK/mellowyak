@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.817 Readable names everywhere, simpler Skills and Summary
+2026-12-30. From alpha.816. Every Studio page shows the readable model name. Skills keeps one way to each thing: Choose skills belongs to the custom test and the aiming check explains that nothing is clicked. Summary shows the time of one step first. The live search explains a gain only when this search beat the result before it, and a slower try says that the best stays. Finding the fastest setup is no longer recommended when it is already in use.
+
 ### Alpha.816 Model row details open in place
 2026-12-30. From alpha.815. Settings and details in a model row now open and close in place with a plain button; before, opening them inside the row could leave the Model page blank.
 

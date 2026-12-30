@@ -267,7 +267,7 @@ sealed partial class Calibration {
         var kind=Value(row,"event");
         if(kind=="start"){one.Total=(int)Number(row,"tasks");one.Done=0;}
         if(kind=="tune_start" || kind=="compare_model" || kind=="tune_try")one.Total=one.Done=0;
-        if(kind=="compare_model")one.Detail=Short(Value(row,"model"));
+        if(kind=="compare_model")one.Detail=Nice(Value(row,"model"));
         if(kind=="working"){one.Task=Value(row,"task");if(one.Kind!="improve")one.Detail=L("exam.name_"+one.Task);}
         if(kind=="result"){one.Done++;one.Rows.Add(row);}
         if(kind=="again" || kind=="helped")one.Detail=String.Format(L("exam."+kind),L("exam.name_"+Value(row,"task")));
@@ -279,7 +279,7 @@ sealed partial class Calibration {
         if(kind=="speed_engine")one.Detail=String.Format(L("wizard.speed_engine"),Engine(Value(row,"kind")));
         if(kind=="speed_start" || kind=="speed_confirm" || kind=="speed_web" || kind=="speed_other")one.Detail=L("wizard."+kind);
         if(kind=="see_result")one.Detail=String.Format(L("wizard.see_try"),Value(row,"number"),Value(row,"tests"));
-        if(kind=="contest_try"){one.At=String.Format(L("contest.try"),Value(row,"number"),Value(row,"all"),Short(Value(row,"model")),Engine(Value(row,"engine")));one.Detail=one.At;one.Total=(int)Number(row,"all");one.Done=(int)Number(row,"number")-1;}
+        if(kind=="contest_try"){one.At=String.Format(L("contest.try"),Value(row,"number"),Value(row,"all"),Nice(Value(row,"model")),Engine(Value(row,"engine")));one.Detail=one.At;one.Total=(int)Number(row,"all");one.Done=(int)Number(row,"number")-1;}
         if(kind=="contest_question")one.Detail=one.At+" "+String.Format(L("contest.question"),Value(row,"number"),Value(row,"all"));
         if(kind=="prove_start")one.Detail=L("proof.start");if(kind=="strain_start")one.Detail=L("strain.start");
         if(kind=="strain_result")one.Detail=String.Format(L("strain.row"),Value(row,"tokens"),Value(row,"wait"),Value(row,"reading"),Value(row,"writing"));
