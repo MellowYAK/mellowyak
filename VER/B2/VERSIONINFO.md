@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.846 Continue a stopped vision test
+2026-12-30. From alpha.845. ﻿Every finished round of the vision test is saved. After a stop the Vision page offers Continue from the last stop, which goes on at the next round of the same setting, and Start over. Before, a stop lost the setting that was being measured.
+
 ### Alpha.845 Vision test runs past the pictures
 2026-12-30. From alpha.844. ﻿The vision test ended right after taking its pictures because sight.py imported a module by a wrong name. Fixed; all three stages were walked through. Models that think are asked not to, because the answer is only a place.
 

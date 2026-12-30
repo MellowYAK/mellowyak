@@ -39,6 +39,7 @@ sealed partial class Calibration {
         bool sees=local && Yes(Own,"sees");Put(Group(new[]{Entry(Nice(model),L(sees?"eyes.model_sees":local?"see.blind":"eyes.local_only"),"",B(L("btn.change_model"),delegate {Go("model");},"Plain","SightModel"))}));
         if(!sees){Right(B(L("btn.change_model"),delegate {Go("model");},"Primary"));return;}
         if(sightModel!=model || !sightAsked){sight=null;ReadSight();}
+        var rest=Part(sight,"left");if(rest!=null)Put(Notice("info",L("eyes.unfinished"),String.Format(L("eyes.unfinished_help"),Value(rest,"done"),Value(rest,"rounds"),Value(rest,"passes"))));
         var best=Rows(sight,"rows").FirstOrDefault(r=>Value(r,"place")=="1");
         if(best!=null)Put(Notice("good",String.Format(L("eyes.best_so_far"),SightFound(best),SightTime(Number(best,"seconds"))),SightShare(best)+" · "+SightChange(Part(best,"change"),Value(best,"stage"))));
         Put(Under(L("eyes.where")));foreach(var one in SightPlaces()){string id=one;Put(Mark(SightPlace(id),!sightOff.Contains(id),delegate(bool on){if(on)sightOff.Remove(id);else sightOff.Add(id);Draw();},"Sight_"+id.Replace("+","_")));}
@@ -49,11 +50,12 @@ sealed partial class Calibration {
         Put(Notice("info",L("eyes.windows"),L("eyes.windows_help")));
         if(Rows(sight,"rows").Count>0)Put(Mark(L("eyes.new_pictures"),sightNew,delegate(bool on){sightNew=on;},"SightNew"));
         if(Rows(sight,"rows").Count>0)Right(B(L("eyes.results"),delegate {Go("sight.results");},"Plain","SightResults"));
-        var go=B(L("eyes.start"),delegate {StartSight(chosen);},"Primary","SightStart");go.IsEnabled=job==null && chosen.Count>0;Right(go);
+        var go=B(L(rest!=null?"eyes.start_over":"eyes.start"),delegate {StartSight(chosen,false);},rest!=null?"Plain":"Primary","SightStart");go.IsEnabled=job==null && chosen.Count>0;Right(go);
+        if(rest!=null){var on=B(L("eyes.continue"),delegate {StartSight(Strings(rest,"setups").ToList(),true);},"Primary","SightContinue");on.IsEnabled=job==null;Right(on);}
     }
-    void StartSight(List<string> places){
+    void StartSight(List<string> places,bool on){
         sightRows.Clear();sightNow=null;sightEnd=null;sightStage="";var one=new Job {Kind="see",Page="sight.run",Title=L("eyes.running")};
-        Run(one,"models.py","--eyes \""+model+"\" --eyes-places "+String.Join(",",places)+" --passes "+sightPasses+(sightNew?" --eyes-new":""),delegate(Data r){
+        Run(one,"models.py","--eyes \""+model+"\" --eyes-places "+String.Join(",",places)+" --passes "+sightPasses+(on?" --eyes-continue":sightNew?" --eyes-new":""),delegate(Data r){
             string kind=Value(r,"event");
             if(kind=="eyes_pictures")sightStage=L("eyes.taking");
             if(kind=="eyes_rest"){sightStage=String.Format(L("eyes.resting"),Value(r,"seconds"));one.Total=one.Done=0;sightNow=null;}
@@ -62,7 +64,7 @@ sealed partial class Calibration {
             if(kind=="eyes_result"){sightRows.RemoveAll(x=>Value(x,"key")==Value(Part(r,"row"),"key"));sightRows.Add(Part(r,"row"));}
             if(kind=="eyes_end")sightEnd=r;
             if(sightStage!="")one.Detail=sightStage;
-        },delegate {sightNew=false;ReadSight();string why=Value(sightEnd,"ended");if(!elsewhere)Go(why=="done" || sightRows.Count>0?"sight.results":"sight");if(why!="done")note=L("eyes.end_"+(why==""?"failed":why));});
+        },delegate {sightNew=false;ReadSight();string why=Value(sightEnd,"ended");if(!elsewhere)Go(why=="done"?"sight.results":"sight");if(why!="done")note=L("eyes.end_"+(why==""?"failed":why));});
     }
     void SightRun(){
         Top(L("eyes.running"),Nice(model));if(job==null){Left(B(L("wizard.back"),delegate {Turn("sight");}));return;}

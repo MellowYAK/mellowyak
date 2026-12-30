@@ -6,6 +6,7 @@ from pathlib import Path
 import engine,history
 
 STORE=engine.HOME/"sight-tries.json"
+RUN=engine.HOME/"sight-run.json"   # The run that has not ended yet, with every finished round, so that a stop loses at most one round.
 SET=engine.HOME/"sight-set"   # The pictures and the true places. They stay on this computer.
 VERSION=2        # Another way of asking gets another number, and results of different numbers are never compared.
 CONTEXT=4096     # One picture of a whole screen, a short question and a short answer.
@@ -171,7 +172,7 @@ def used():
     except (OSError,subprocess.SubprocessError):text=""
     out={"CUDA"+a.strip():int(b) for a,b in (l.split(",") for l in text.strip().splitlines() if l.count(",")==1 and l.split(",")[1].strip().isdigit())}
     return out or {c["id"]:c["total"]-c["free"] for c in engine.cards_free("llama") or engine.cards_free()}
-def measure(models,about,layout,data,passes,devices):
+def measure(models,about,layout,data,passes,devices,part=None,save=lambda part:None):
     """Loads once and goes through all the targets several times. Nothing is kept from the picture before, so every answer takes its full time."""
     import optimizer
     from PIL import Image
@@ -183,8 +184,8 @@ def measure(models,about,layout,data,passes,devices):
         def ask(target):
             return server.chat([dict(role="user",content=[dict(type="image_url",image_url=dict(url=images[target["picture"]])),dict(type="text",text=ASK.format(target["what"]))])],30,180,cache_prompt=False,chat_template_kwargs=dict(enable_thinking=False))["choices"][0]["message"]["content"].strip()
         ask(targets[0]) # The first answer after loading is slower for reasons that are not the settings.
-        times=[];far=[];score=[];right={g:[0,0] for g in GROUPS};lost={};most=dict(used())
-        for turn in range(passes):
+        part=part or {};times=part.get("times",[]);far=part.get("far",[]);score=part.get("score",[]);right=part.get("right") or {g:[0,0] for g in GROUPS};lost=part.get("lost",{});most=dict(used())
+        for turn in range(len(score),passes):
             good=0
             for i,target in enumerate(targets):
                 if stop.is_set():return None
@@ -194,6 +195,7 @@ def measure(models,about,layout,data,passes,devices):
                 models.say(event="eyes_answer",turn=turn+1,turns=passes,number=turn*len(targets)+i+1,tests=passes*len(targets),hits=sum(score)+good,asked=len(times),seconds=round(statistics.mean(times),2))
             score.append(good)
             for k,v in used().items():most[k]=max(most.get(k,0),v)
+            save(dict(times=times,far=far,score=score,right=right,lost=lost))
         now=optimizer.adapter_memory(devices);spill=max((now[k]-shared[k] for k in now.keys() & shared.keys()),default=0);text=server.log.read_text(encoding="utf-8",errors="replace");layers=re.findall(r"offloaded (\d+)/(\d+) layers",text);outside=bool(layers and int(layers[-1][0])<int(layers[-1][1]))
         return dict(ok=True,why="",hits=round(statistics.mean(score),2),low=min(score),high=max(score),asked=len(targets),passes=passes,seconds=round(statistics.mean(times),2),worst=round(max(times),2),off=round(statistics.mean(far),1) if far else None,off_middle=round(statistics.median(far),1) if far else None,
             groups={k:[round(v[0]/passes,2),v[1]//passes] for k,v in right.items()},memory={k:max(0,most[k]-before.get(k,0)) for k in most},full=most,spilled=outside or spill>300,layers=layers[-1] if layers else [],shared_mb=round(spill),load=server.seconds,lost=sorted(lost.values(),key=lambda r:-r["times"]))
@@ -214,13 +216,18 @@ def cost(row,most):
     less=max(0,most-row["hits"]);return row["seconds"]*(1+.1*min(less,1)+.6*max(0,less-1))
 def ranked(found):
     good=[r for r in found if r.get("ok")];most=max((r["hits"] for r in good),default=0);return sorted(good,key=lambda r:(cost(r,most),sum(r["memory"].values())))
+def left(model):
+    """The run of this model that was stopped or broken off, or nothing."""
+    run=engine.read(RUN);data=known_set()
+    return run if run.get("model")==model and data and run.get("set")==data["id"] and run.get("setups") and engine.same_cards(run.get("cards")) else {}
 def told(model):
     about=history.facts(model);found=rows(model);order=[r["key"] for r in ranked(found)];data=known_set();line=""
     if order:
         best=next(r for r in found if r["key"]==order[0])
         try:line=" ".join(f'"{x}"' if " " in str(x) or "\\" in str(x) else str(x) for x in [engine.for_layout(best["layout"])[0],*engine.arguments(about,best["layout"],8080)])
         except (OSError,ValueError,TypeError):pass
-    return dict(model=model,rows=sorted((dict(r,place=order.index(r["key"])+1 if r["key"] in order else 0) for r in found),key=lambda r:(not r["place"],r["place"],r["time"])),command=line,targets=len(data["targets"]) if data else 20,set_time=data["time"] if data else "")
+    run=left(model);part=run.get("part") or {}
+    return dict(model=model,left=dict(setups=run["setups"],passes=run["passes"],done=sum(r.get("run")==run["id"] for r in found),rounds=len(part.get("score",[]))) if run else None,rows=sorted((dict(r,place=order.index(r["key"])+1 if r["key"] in order else 0) for r in found),key=lambda r:(not r["place"],r["place"],r["time"])),command=line,targets=len(data["targets"]) if data else 20,set_time=data["time"] if data else "")
 
 # ---- the three stages ----
 def changes(base,about):
@@ -229,7 +236,9 @@ def changes(base,about):
     out+=[dict(pack="q8_0") if base.get("pack")!="q8_0" else dict(pack="f16")]+[dict(flash=v) for v in ("on","off")]
     if base.get("pack")=="q8_0":out=[c for c in out if "flash" not in c] # The packed memory works only with flash attention.
     return out
-def search(models,model,setups,passes,fresh=False):
+def search(models,model,setups,passes,fresh=False,resume=False):
+    run=left(model) if resume and not fresh else {}
+    if run:setups,passes=run["setups"],run["passes"]
     say=models.say;stop=models.stopping;about=history.facts(model);end=lambda why:say(event="eyes_end",model=model,ended=why)
     if not about or about.get("only_ollama"):return end("engine")
     if not about.get("eyes"):return end("blind")
@@ -240,24 +249,27 @@ def search(models,model,setups,passes,fresh=False):
         say(event="eyes_pictures");data=prepare(stop.is_set)
         if stop.is_set():return end("stopped")
         if not data:return end("pictures")
-    import hardware
+    if not run:run=dict(id=time.strftime("%Y%m%d-%H%M%S"),model=model,set=data["id"],setups=wanted,passes=passes,cards=engine.fingerprint())
+    engine.write(RUN,run);import hardware
     info=hardware.probe(cache=True);cards=hardware.devices(info,here);own=about.get("model_id") or history.identify(about["file"]);start=dict(engine=kind) if kind else {};ident=lambda layout:history.fields(about,layout)["key"];number=0;ran=False
     say(event="eyes_set",targets=len(data["targets"]),groups={g:sum(t["group"]==g for t in data["targets"]) for g in GROUPS})
     def one(stage,setup,layout,change,again=False):
         """The stored result of this setting, or a new one. Nothing when the person stopped."""
         nonlocal number,ran
         key=ident(layout);old=next((r for r in rows(model) if r["key"]==key),None)
-        if old and not again and (old.get("passes",0)>=passes or not old["ok"]):return old
+        if old and old.get("run")==run["id"] and (not again or old.get("confirmed")):return old
         if stop.is_set():return None
         if ran:
             say(event="eyes_rest",seconds=REST)
             if stop.wait(REST):return None
         ran=True;number+=1;say(event="eyes_try",stage=stage,setup=setup,number=number,change=change,again=again,tests=len(data["targets"])*passes)
-        row=measure(models,about,layout,data,passes,[c for c in cards if c["id"] in setup.split("+")])
+        mark=key+("|again" if again else "");part=run.get("part") if run.get("part_of")==mark else None
+        def save(part):run.update(part=part,part_of=mark);engine.write(RUN,run)
+        row=measure(models,about,layout,data,passes,[c for c in cards if c["id"] in setup.split("+")],part,save)
         if row is None:return None
-        row.update(history.fields(about,layout),setup=setup,layout=layout,model_id=own,cards=engine.fingerprint(),set=data["id"],stage=stage,change=change,time=time.strftime("%Y-%m-%d %H:%M:%S"))
+        row.update(history.fields(about,layout),setup=setup,layout=layout,model_id=own,cards=engine.fingerprint(),set=data["id"],run=run["id"],stage=stage,change=change,time=time.strftime("%Y-%m-%d %H:%M:%S"))
         if again and old and old.get("ok") and row["ok"]:row.update(first_seconds=old["seconds"],first_hits=old["hits"],stage=old["stage"],change=old["change"],confirmed=True)
-        keep(model,row);say(event="eyes_result",row=row);return row
+        keep(model,row);run.pop("part",None);run.pop("part_of",None);engine.write(RUN,run);say(event="eyes_result",row=row);return row
     # 1. Out of the box: the model and its picture file, on every chosen place. A card that cannot hold it that way gets a second chance with less room.
     first=[]
     for setup in wanted:
@@ -272,7 +284,8 @@ def search(models,model,setups,passes,fresh=False):
             if row is None:return end("stopped")
             first.append(row)
     top=next(iter(ranked(first)),None)
-    if not top:return end("no_fit")
+    if not top:
+        engine.write(RUN,{});return end("no_fit")
     # 2. One change at a time on the best of them.
     base={k:v for k,v in top["layout"].items() if k!="zero"};base.setdefault("batch",512);setup=top["setup"];measured=[top];say(event="eyes_base",row=top)
     for change in changes(base,about):
@@ -286,6 +299,6 @@ def search(models,model,setups,passes,fresh=False):
     if helped.get("pack")=="q8_0":helped.pop("flash",None)
     say(event="eyes_helped",change=helped)
     if len(helped)>1 and one("joined",setup,dict(base,**helped),helped) is None:return end("stopped")
-    best=ranked(rows(model))[0]
+    best=ranked([r for r in rows(model) if r.get("run")==run["id"]])[0]
     if one("final",best["setup"],best["layout"],best["change"],True) is None:return end("stopped")
-    end("done")
+    engine.write(RUN,{});end("done")

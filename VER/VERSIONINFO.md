@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.846 Continue a stopped vision test
+2026-12-30. From alpha.845. ﻿Every finished round of the vision test is saved. After a stop the Vision page offers Continue from the last stop, which goes on at the next round of the same setting, and Start over. Before, a stop lost the setting that was being measured.
+
 ### Alpha.845 Vision test runs past the pictures
 2026-12-30. From alpha.844. ﻿The vision test ended right after taking its pictures because sight.py imported a module by a wrong name. Fixed; all three stages were walked through. Models that think are asked not to, because the answer is only a place.
 

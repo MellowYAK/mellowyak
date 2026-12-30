@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.845|• New in Yak Studio: Vision. It measures how well and how quickly a model finds things on real Windows screens.\n• It tries the model without settings first, then one change at a time, then what helped together.\n• The results show what was found, the time, the memory and the best setup, with a button to copy its command.|• Новое в Yak Studio: «Зрение». Измеряет, насколько точно и быстро модель находит предметы на настоящих экранах Windows.\n• Сначала модель без настроек, затем по одному изменению, затем всё полезное вместе.\n• В результатах видно, что найдено, время, память и лучшая настройка; её команду можно скопировать.
+whatsnew.846|• New in Yak Studio: Vision. It measures how well and how quickly a model finds things on real Windows screens.\n• It tries the model without settings first, then one change at a time, then what helped together.\n• The results show what was found, the time, the memory and the best setup, with a button to copy its command.|• Новое в Yak Studio: «Зрение». Измеряет, насколько точно и быстро модель находит предметы на настоящих экранах Windows.\n• Сначала модель без настроек, затем по одному изменению, затем всё полезное вместе.\n• В результатах видно, что найдено, время, память и лучшая настройка; её команду можно скопировать.
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -5026,10 +5026,14 @@ eyes.set_side|picture {0} px wide|снимок шириной {0} пикс.
 eyes.set_context|context {0}|контекст {0}
 eyes.set_pack|cache {0}|кэш {0}
 eyes.set_flash|flash attention {0}|flash attention: {0}
-eyes.end_stopped|Stopped. What was measured is kept.|Остановлено. Измеренное сохранено.
+eyes.end_stopped|Stopped. Finished rounds are kept, and you can continue from there.|Остановлено. Готовые круги сохранены, можно продолжить с этого места.
 eyes.end_failed|The vision test did not finish. Try again.|Проверка зрения не завершилась. Попробуйте ещё раз.
 eyes.end_pictures|The pictures could not be taken. Leave the mouse and keyboard alone and try again.|Не удалось сделать снимки. Не трогайте мышь и клавиатуру и попробуйте ещё раз.
 eyes.end_cards|The chosen graphics card was not found.|Выбранная видеокарта не найдена.
 eyes.end_blind|This model cannot see pictures.|Эта модель не видит изображений.
 eyes.end_engine|This test needs llama.cpp and a model file on this PC.|Для этой проверки нужны llama.cpp и файл модели на этом ПК.
 eyes.end_no_fit|The model did not fit in any chosen place.|Модель не поместилась ни в одно выбранное место.
+eyes.unfinished|The last test was not finished|Прошлая проверка не закончена
+eyes.unfinished_help|Settings finished: {0}. Rounds kept of the next one: {1} of {2}. Continue goes on from there.|Настроек готово: {0}. Сохранено кругов следующей: {1} из {2}. Проверка продолжится оттуда.
+eyes.continue|Continue from the last stop|Продолжить с места остановки
+eyes.start_over|Start over|Начать заново

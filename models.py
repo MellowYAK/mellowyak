@@ -1489,6 +1489,7 @@ def main():
     ap.add_argument("--eyes-list",default="")
     ap.add_argument("--eyes-places",default="")
     ap.add_argument("--eyes-new",action="store_true")
+    ap.add_argument("--eyes-continue",action="store_true")
     ap.add_argument("--passes",type=int,default=10)
     ap.add_argument("--model-list",action="store_true")
     ap.add_argument("--others",default="")
@@ -1633,7 +1634,7 @@ def main():
     if a.prove:return prove(a.prove)
     if a.eyes:
         import sight
-        return sight.search(sys.modules["__main__"],a.eyes,a.eyes_places.split(","),max(1,min(30,a.passes)),a.eyes_new)
+        return sight.search(sys.modules["__main__"],a.eyes,a.eyes_places.split(","),max(1,min(30,a.passes)),a.eyes_new,a.eyes_continue)
     if a.strain:return contest.strain(sys.modules[__name__],a.strain,stopping.is_set)
     if a.contest:return contest.run(sys.modules[__name__],[m for m in a.contest.split(",") if any(x["name"]==m for x in installed()[1])],a.name.split(","),a.tests,stopping.is_set)
     if a.speed:
