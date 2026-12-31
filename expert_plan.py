@@ -795,7 +795,8 @@ SHORT_STEPS=12
 SHORT_KINDS={50000:"Button",50031:"SplitButton",50005:"Hyperlink",50019:"TabItem",50011:"MenuItem",50013:"RadioButton",50002:"CheckBox",50007:"ListItem",50003:"ComboBox",50024:"TreeItem",50004:"Edit",50015:"Slider",50016:"Spinner",50020:"Text"}
 # Only these stand safely one after another in one call. An entry of a list would be opened there, and a box would be switched blindly.
 SHORT_ROW=("Button","SplitButton","Hyperlink","TabItem","MenuItem")
-SHORT_WAYS=dict(TabItem=("select","invoke"),RadioButton=("select","invoke"),ListItem=("select",),TreeItem=("select",),CheckBox=("toggle",),ComboBox=("expand","invoke"),MenuItem=("invoke","expand"))
+# The first way that the control offers. An entry that cannot be marked, as in Settings, is pressed.
+SHORT_WAYS=dict(TabItem=("select","invoke"),RadioButton=("select","invoke"),ListItem=("select","invoke"),TreeItem=("select","invoke"),CheckBox=("toggle",),ComboBox=("expand","invoke"),MenuItem=("invoke","expand"))
 
 def plain(text):return " ".join(str(text or "").replace("&","").split()).casefold()
 

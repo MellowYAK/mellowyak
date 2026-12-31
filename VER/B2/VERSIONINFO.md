@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.860 The quick way presses entries that cannot be marked
+2026-12-31. From alpha.859. An entry of a list that offers no marking, as in Settings, is now pressed on the quick way for plain steps, instead of being given up.
+
 ### Alpha.859 The quick way no longer waits for the long instruction
 2026-12-31. From alpha.858. With the quick way for plain steps on, the model no longer reads the long instruction ahead when the person turns to Yak. That reading could not be stopped and held up the request by about 23 seconds. A Clear button in a calculator and the Hebrew zero are plain buttons again. A text of the window is no longer looked for as a program.
 
