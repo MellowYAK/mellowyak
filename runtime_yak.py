@@ -2621,8 +2621,9 @@ def instant_row(source,emit,read,found=None,pick=None,ran=None):
                 instead=[(step,bare),(tr("expert.press",more[0]),dict(plan,name=more[0],also=more[1:])) if more else (step,dict(kind="pick",name="",state=plan["state"]))];break
             if _in_way:return leave("small_window")
             if time.monotonic()>=until or plan["kind"] not in ("named","place","entry"):
-                if not pick and app and plan["kind"]=="named" and len(rest)==1 and not done and script_of(plan["name"])==script_of(app):
+                if not pick and app and plan["kind"]=="named" and not plan.get("goto") and len(rest)==1 and not done and script_of(plan["name"])==script_of(app):
                     # The person said which button of which program. Another button instead of it could do harm.
+                    # A place to go to is no button: it may lie behind a menu, and is looked for.
                     leave("no_button");emit("answer",tr("way.no_button",plan["name"],app),reason="clarification");return True
                 if not pick or plan["kind"]!="named":return leave("name")
                 instead=pick(handle,plan,ran);break

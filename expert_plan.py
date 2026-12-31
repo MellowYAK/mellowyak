@@ -978,7 +978,7 @@ def short_fits(req):
     if req.get("provider") and req.get("shareResults") is not True or not rt.visual_context_enabled(req):return "looks"
     if req.get("_closing_window") or req.get("_steps_done"):return "begun"
     if len(goal)>600 or re.fullmatch(rt.spoken("expert_fine"),goal.strip(" .!,"),re.I) or re.match(rt.spoken("expert_answers"),goal,re.I):return "answer"
-    if not re.search(rt.spoken("asks_for_action"),goal,re.I) or re.search(rt.spoken("short_risky"),goal,re.I):return "words"
+    if rt.no_request(goal) or re.search(rt.spoken("short_risky"),goal,re.I):return "words"
     return "" if req.get("externalWindow") else "window"
 
 def short(req,emit,read,ask,see,judge):

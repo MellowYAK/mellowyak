@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.858 Yak looks behind menus for a place to go to
+2026-12-31. From alpha.857. When the person asks to switch or go to something that is not in the window, Yak now looks for it behind menus and tabs instead of giving up with a question. A named button that is missing is still not replaced by another one. The quick way for plain steps, on trial, now also takes requests without a known action word, such as working something out in Calculator.
+
 ### Alpha.857 Quick way for plain steps, on trial
 2026-12-31. From alpha.856. A quick way for plain steps, behind a switch in Settings that is off. The model gets a short instruction and the names in the window; the program checks every name before it presses, waits for what appears later, and accepts done only after a separate look at the picture. Deleting, sending, paying, typing and questions stay with the usual loop, which is now also told in its first message what was already done. A plain Yes, No or OK is pressed only where the whole window was read and nothing is asked or warned about. Requests in Arabic are recognised as actions and questions. Not yet tested in the installed program.
 
