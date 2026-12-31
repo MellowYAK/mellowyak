@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.852 Studio warns when a vision setting almost fills the card and tries both cards
+2026-12-31. From alpha.851. ﻿Found in real use: with other programs open the winning setting (3050 only, 1440 wide) spilled 312 MB into computer memory and answers took over 5 s instead of 1.9 s. The results now warn about a nearly full card, and the search measures the best setting once more on the chosen split. Own script, 1-3 rounds: split 75/25 with a picture 1600 wide 20/20 at 2.4 s, further questions about the same picture 0.32 s with the prompt cache.
+
 ### Alpha.851 Vision table fits in Hebrew; whole hours read plainly
 2026-12-31. From alpha.850. ﻿Checked in English, Hebrew and Arabic on the installed program. The found column no longer breaks in Hebrew and a whole number of hours is written without minutes.
 

@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.851|• The first page now asks what you need the model for: to work on the computer, or only to find things on the screen. The whole menu follows your choice.\n• New page "What Studio can do" shows every ability in plain words, with a button to open it.\n• The search for the best vision settings shows the best so far, what is tried now and how long it will take. A setting that is far too slow is stopped early.\n• Every vision test can be run again with one button.\n• "Speed" is now called "Performance".|• Первая страница теперь спрашивает, для чего нужна модель: работать на компьютере или только находить предметы на экране. Меню подстраивается под ваш выбор.\n• Новая страница «Что умеет Studio» показывает все возможности простыми словами, с кнопкой для открытия.\n• Поиск лучших настроек зрения показывает лучший результат, текущую попытку и сколько осталось. Слишком медленная настройка останавливается раньше.\n• Любую проверку зрения можно повторить одной кнопкой.\n• «Скорость» теперь называется «Производительность».
+whatsnew.852|• The first page now asks what you need the model for: to work on the computer, or only to find things on the screen. The whole menu follows your choice.\n• New page "What Studio can do" shows every ability in plain words, with a button to open it.\n• The search for the best vision settings shows the best so far, what is tried now and how long it will take. A setting that is far too slow is stopped early.\n• Every vision test can be run again with one button.\n• "Speed" is now called "Performance".|• Первая страница теперь спрашивает, для чего нужна модель: работать на компьютере или только находить предметы на экране. Меню подстраивается под ваш выбор.\n• Новая страница «Что умеет Studio» показывает все возможности простыми словами, с кнопкой для открытия.\n• Поиск лучших настроек зрения показывает лучший результат, текущую попытку и сколько осталось. Слишком медленная настройка останавливается раньше.\n• Любую проверку зрения можно повторить одной кнопкой.\n• «Скорость» теперь называется «Производительность».
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -5129,7 +5129,7 @@ eyes.takes|about {0}|около {0}
 eyes.details|Details for experts|Подробности для опытных
 eyes.more|Look further|Искать дальше
 eyes.more_head|There is more to try|Есть что ещё попробовать
-eyes.more_help|Yak tries other picture sizes and keeps everything that was already measured.|Yak попробует другие размеры снимка и сохранит всё уже измеренное.
+eyes.more_help|Yak tries what is still missing and keeps everything that was already measured.|Yak попробует то, чего ещё не хватает, и сохранит всё уже измеренное.
 eyes.early|Stopped early because it was much slower|Остановлено раньше: намного медленнее
 page.abilities|What Studio can do|Что умеет Studio
 role.skip|You can skip this step|Этот шаг можно пропустить
@@ -5138,3 +5138,6 @@ role.ready_help|They are saved for this model. Yak does not use a separate visio
 role.finish|Finish and close|Завершить и закрыть
 eyes.tokens|{0} tokens|{0} токенов
 eyes.whole_hours|{0} h|{0} ч
+eyes.tight|This setting almost fills the graphics card|Эта настройка почти заполняет видеокарту
+eyes.tight_help|Other open programs can make it much slower. If you have two cards, a setting that uses both leaves more room.|Другие открытые программы могут сильно замедлить модель. Если видеокарт две, настройка с обеими оставляет больше места.
+eyes.now_room|Trying the best setting on both cards, with more room|Пробуем лучшую настройку на обеих видеокартах, с запасом места

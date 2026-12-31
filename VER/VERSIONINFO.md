@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.852 Studio warns when a vision setting almost fills the card and tries both cards
+2026-12-31. From alpha.851. ﻿Found in real use: with other programs open the winning setting (3050 only, 1440 wide) spilled 312 MB into computer memory and answers took over 5 s instead of 1.9 s. The results now warn about a nearly full card, and the search measures the best setting once more on the chosen split. Own script, 1-3 rounds: split 75/25 with a picture 1600 wide 20/20 at 2.4 s, further questions about the same picture 0.32 s with the prompt cache.
+
 ### Alpha.851 Vision table fits in Hebrew; whole hours read plainly
 2026-12-31. From alpha.850. ﻿Checked in English, Hebrew and Arabic on the installed program. The found column no longer breaks in Hebrew and a whole number of hours is written without minutes.
 

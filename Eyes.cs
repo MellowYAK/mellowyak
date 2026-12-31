@@ -120,7 +120,7 @@ sealed partial class Calibration {
             if(kind=="eyes_set")sightRows=Rows(r,"rows");
             if(kind=="eyes_rest"){sightStage=String.Format(L("eyes.resting"),Value(r,"seconds"));one.Total=one.Done=0;sightNow=sightTry=null;}
             if(kind=="eyes_try"){sightTry=r;sightNow=null;one.Total=(int)Number(r,"tests");one.Done=0;sightNumber=(int)Number(r,"number");sightTotal=(int)Number(r,"total");sightEach=Number(r,"each");
-                string stage=Value(r,"stage");sightStage=stage=="box"?L("eyes.now_box"):stage=="final"?L("eyes.now_final"):stage=="again"?L("eyes.now_again"):String.Format(L("eyes.now_change"),SightChange(Part(r,"change"),""));}
+                string stage=Value(r,"stage");sightStage=stage=="box"?L("eyes.now_box"):stage=="final"?L("eyes.now_final"):stage=="again"?L("eyes.now_again"):stage=="room"?L("eyes.now_room"):String.Format(L("eyes.now_change"),SightChange(Part(r,"change"),""));}
             if(kind=="eyes_answer"){sightNow=r;one.Done=(int)Number(r,"number");}
             if(kind=="eyes_result"){
                 var row=Part(r,"row");var was=sightRows.FirstOrDefault(x=>Value(x,"place")=="1" && Value(x,"key")!=Value(row,"key"));sightRows=Rows(r,"rows");var now=sightRows.FirstOrDefault(x=>Value(x,"key")==Value(row,"key"));
@@ -181,6 +181,7 @@ sealed partial class Calibration {
             var card=new StackPanel();var head=new WrapPanel();head.Children.Add(Medal(1));var name=T(L("eyes.best"),16,"Soft",true);name.Margin=new Thickness(8,4,0,4);head.Children.Add(name);card.Children.Add(head);
             card.Children.Add(T(SightLine(best),28,"Text",true,6));card.Children.Add(SetupStrip(Part(best,"layout"),best));card.Children.Add(T(SightChange(Part(best,"change"),""),16,"Text",true,2));
             card.Children.Add(T(Joined(" ",String.Format(L("eyes.found_all"),SightCount(best)),SightGain(best,rows)),15,"Text",false,10));
+            if(Yes(best,"tight"))card.Children.Add(Notice("warn",L("eyes.tight"),L("eyes.tight_help")));
             bool kept=Value(sight,"saved")==Value(best,"key");if(kept)card.Children.Add(T(L("eyes.saved"),15,"goodText",true,0));
             else {string id=Value(best,"key");card.Children.Add(Buttons(B(L("eyes.save"),delegate {string asked=model;Ask("models.py","--eyes-list \""+model+"\" --eyes-save "+id,false,delegate(Data r){TakeSight(r,asked);},delegate {});},"Primary","SightSave")));}
             var frame=Frame(card,"Page","Accent",18);frame.BorderThickness=new Thickness(2);Put(frame);

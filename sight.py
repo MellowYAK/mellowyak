@@ -216,9 +216,20 @@ def keep(model,row):
 def missed(row,most):
     """How far a setting is behind the most accurate one, in steps of one and a half in a hundred. Less than that is chance."""
     return int((most-row["hits"])/row["asked"]/.015+1e-6)
+def tight(row):
+    """Whether a setting leaves so little room on a card that other open programs would push the model into the slow computer memory."""
+    total={p.split(":")[0]:int(p.rsplit(":",1)[1]) for p in str(row.get("cards") or "").split("|") if p.count(":")>1 and p.rsplit(":",1)[1].isdigit()}
+    return any(total.get(k) and v>.91*total[k] for k,v in (row.get("full") or {}).items())
+def roomier(found):
+    """The best setting once more on the chosen split of the cards, when it almost fills its own card: the layout to measure, or nothing."""
+    best=next(iter(ranked(found)),None);wide=next((r for r in found if r.get("stage")=="box" and "+" in r["setup"] and r.get("ok")),None)
+    if not best or not wide or "+" in best["setup"] or not tight(best) or any(r.get("stage")=="room" for r in found):return None
+    ids=wide["setup"].split("+");total={p.split(":")[0]:int(p.rsplit(":",1)[1]) for p in str(best.get("cards") or "").split("|") if p.count(":")>1}
+    share=max(5,min(95,round(100*(1-1200/max(1,best["memory"].get(ids[0],0) or total.get(ids[0],8000))))-6));rest=[max(1,round((100-share)/(len(ids)-1)))]*(len(ids)-1)
+    return wide["setup"],dict({k:v for k,v in best["layout"].items() if k!="zero"},cards=ids,split=[share]+rest)
 def placed(found):
     """Accuracy comes first, then time. Settings within one in a hundred of the same time share a place, and of these the one that takes less memory stands first."""
-    good=[dict(r) for r in found if r.get("ok")];most=max((r["hits"] for r in good),default=0);good.sort(key=lambda r:(missed(r,most),r["seconds"]));out=[]
+    good=[dict(r,tight=tight(r)) for r in found if r.get("ok")];most=max((r["hits"] for r in good),default=0);good.sort(key=lambda r:(missed(r,most),r["seconds"]));out=[]
     while good:
         head=good[0];same=[r for r in good if missed(r,most)==missed(head,most) and r["seconds"]<=head["seconds"]*1.01];good=[r for r in good if r not in same]
         place=len(out)+1;out+=[dict(r,place=place) for r in sorted(same,key=lambda r:sum(r["memory"].values()))]
@@ -246,7 +257,7 @@ def told(model):
         try:line=" ".join(f'"{x}"' if " " in str(x) or "\\" in str(x) else str(x) for x in [engine.for_layout(best["layout"])[0],*engine.arguments(about,best["layout"],8080)])
         except (OSError,ValueError,TypeError):pass
     run=left(model);part=run.get("part") or {}
-    return dict(model=model,left=dict(setups=run["setups"],passes=run["passes"],done=sum(r.get("run")==run["id"] for r in found),rounds=len(part.get("score",[]))) if run else None,saved=(engine.read(SAVED).get(model) or {}).get("key",""),rows=found,more=not run and bool(next_side(last_run(model))),command=line,targets=len(data["targets"]) if data else 20,set_time=data["time"] if data else "")
+    return dict(model=model,left=dict(setups=run["setups"],passes=run["passes"],done=sum(r.get("run")==run["id"] for r in found),rounds=len(part.get("score",[]))) if run else None,saved=(engine.read(SAVED).get(model) or {}).get("key",""),rows=found,more=not run and bool(next_side(last_run(model)) or roomier(last_run(model))),command=line,targets=len(data["targets"]) if data else 20,set_time=data["time"] if data else "")
 
 # ---- the three stages ----
 def changes(base,about):
@@ -358,6 +369,10 @@ def search(models,model,setups,passes,fresh=False,resume=False,more=False):
     if len(helped)<2:plan["total"]-=1
     say(event="eyes_helped",change=helped)
     if len(helped)>1 and one("joined",setup,dict(base,**helped),helped) is None:return end("stopped")
+    more_room=roomier(mine())
+    if more_room:
+        plan["total"]+=1;best=ranked(mine())[0]
+        if one("room",*more_room,best["change"]) is None:return end("stopped")
     best=ranked([r for r in rows(model) if r.get("run")==run["id"]])[0]
     if one("final",best["setup"],best["layout"],best["change"],True) is None:return end("stopped")
     engine.write(RUN,{});end("done")
