@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.861 The quick way never presses a switch by mistake
+2026-12-31. From alpha.860. On the quick way for plain steps, turning something on or off is now an action of its own. A switch is not pressed when a page with the same name is meant, and one that already stands as asked is left alone.
+
 ### Alpha.860 The quick way presses entries that cannot be marked
 2026-12-31. From alpha.859. An entry of a list that offers no marking, as in Settings, is now pressed on the quick way for plain steps, instead of being given up.
 

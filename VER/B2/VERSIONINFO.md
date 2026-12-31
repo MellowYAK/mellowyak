@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.861 The quick way never presses a switch by mistake
+2026-12-31. From alpha.860. On the quick way for plain steps, turning something on or off is now an action of its own. A switch is not pressed when a page with the same name is meant, and one that already stands as asked is left alone.
+
 ### Alpha.860 The quick way presses entries that cannot be marked
 2026-12-31. From alpha.859. An entry of a list that offers no marking, as in Settings, is now pressed on the quick way for plain steps, instead of being given up.
 
