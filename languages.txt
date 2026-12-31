@@ -2494,7 +2494,7 @@ nav.setup|SETUP|НАСТРОЙКА
 nav.tools|TOOLS|ИНСТРУМЕНТЫ
 nav.menu|Menu|Меню
 nav.model|Model|Модель
-nav.speed|Speed|Скорость
+nav.speed|Performance|Производительность
 nav.skills|Skills|Навыки
 nav.improve|Improve|Улучшение
 nav.summary|Summary|Итоги
@@ -2620,7 +2620,7 @@ btn.to_diagnostics|Back to diagnostics|К диагностике
 btn.to_improve|Continue to improve|Перейти к улучшению
 btn.to_results|Back to results|К результатам
 btn.to_skills|Continue to skills|Перейти к навыкам
-btn.to_speed|Continue to speed|Перейти к скорости
+btn.to_speed|Continue to performance|Перейти к производительности
 btn.to_summary|Continue to summary|Перейти к итогам
 btn.try_again|Try again|Попробовать снова
 btn.use|Use|Выбрать
@@ -4538,7 +4538,7 @@ local.switch_leaving|The engine in use leaves the cards…|Текущий дви
 local.switch_loading|Loading the model onto the cards · {0} s|Загрузка модели на карты · {0} с
 local.switch_ready|Ready. Yak uses the new model now.|Готово. Yak теперь использует новую модель.
 local.switch_failed|The model did not start. Yak keeps working with what it can; open Studio to see why.|Модель не запустилась. Yak продолжает работать тем, чем может; откройте Студию, чтобы узнать причину.
-whatsnew.846|• New in Yak Studio: Vision. It measures how well and how quickly a model finds things on real Windows screens.\n• It tries the model without settings first, then one change at a time, then what helped together.\n• The results show what was found, the time, the memory and the best setup, with a button to copy its command.|• Новое в Yak Studio: «Зрение». Измеряет, насколько точно и быстро модель находит предметы на настоящих экранах Windows.\n• Сначала модель без настроек, затем по одному изменению, затем всё полезное вместе.\n• В результатах видно, что найдено, время, память и лучшая настройка; её команду можно скопировать.
+whatsnew.847|• The first page now asks what you need the model for: to work on the computer, or only to find things on the screen. The whole menu follows your choice.\n• New page "What Studio can do" shows every ability in plain words, with a button to open it.\n• The search for the best vision settings shows the best so far, what is tried now and how long it will take. A setting that is far too slow is stopped early.\n• Every vision test can be run again with one button.\n• "Speed" is now called "Performance".|• Первая страница теперь спрашивает, для чего нужна модель: работать на компьютере или только находить предметы на экране. Меню подстраивается под ваш выбор.\n• Новая страница «Что умеет Studio» показывает все возможности простыми словами, с кнопкой для открытия.\n• Поиск лучших настроек зрения показывает лучший результат, текущую попытку и сколько осталось. Слишком медленная настройка останавливается раньше.\n• Любую проверку зрения можно повторить одной кнопкой.\n• «Скорость» теперь называется «Производительность».
 configs.looking|Reading the measured configurations…|Читаю измеренные конфигурации…
 local.switch_unmeasured|This model has no measured setup yet, so Ollama runs it.|У этой модели ещё нет измеренной конфигурации, поэтому её запускает Ollama.
 local.switch_ready_ollama|Ready. Ollama runs this model now; measure it in Studio for a faster setup.|Готово. Теперь эту модель запускает Ollama; измерьте её в Студии, чтобы найти более быструю конфигурацию.
@@ -4957,17 +4957,15 @@ answer.yes|Yes|Да
 answer.no|No|Нет
 answer.cancel|Cancel|Отмена
 speed.improve_time|May take about {0} minutes. It ends by itself when nothing helps any more, and you can stop at any time.|Может занять около {0} минут. Само закончится, когда уже ничего не помогает, и можно остановить в любой момент.
-nav.sight|Vision|Зрение
-eyes.help|How well and how quickly does the model find things on a real screen? It only looks and points. It does not operate the computer.|Насколько точно и быстро модель находит предметы на настоящем экране? Она только смотрит и показывает место, но не управляет компьютером.
+eyes.help|Yak looks for the settings that find things accurately and quickly.|Yak ищет настройки, с которыми модель находит предметы точно и быстро.
 eyes.model_sees|This model can see pictures.|Эта модель видит изображения.
 eyes.local_only|This test needs a model on this PC.|Для этой проверки нужна модель на этом ПК.
-eyes.best_so_far|Best so far: {0} found · {1} per answer|Лучший результат: найдено {0} · {1} на ответ
+eyes.best_so_far|Best so far: {0}|Лучший результат: {0}
 eyes.where|Where should the model run?|Где должна работать модель?
 eyes.only|{0} only|Только {0}
 eyes.split|Split: {0}|Вместе: {0}
 eyes.times|How many rounds for each setting?|Сколько кругов на каждую настройку?
 eyes.passes|{0} × all targets|{0} × все цели
-eyes.plan|What will happen|Что произойдёт
 eyes.plan_1|1. The model as it comes, without settings, in every chosen place.|1. Модель как есть, без настроек, в каждом выбранном месте.
 eyes.plan_2|2. On the best of them, one setting is changed at a time.|2. На лучшем из них меняется по одной настройке за раз.
 eyes.plan_3|3. What helped is joined, and the winner is measured again.|3. Полезное объединяется, и победитель измеряется ещё раз.
@@ -4976,32 +4974,25 @@ eyes.windows|Windows will open for about 20 seconds|Примерно на 20 с�
 eyes.windows_help|Yak takes pictures of Settings, File Explorer and Paint once. Please do not touch the mouse meanwhile. The pictures stay on this PC.|Yak один раз снимает «Параметры», Проводник и Paint. Не трогайте мышь в это время. Снимки остаются на этом ПК.
 eyes.new_pictures|Take new pictures first. Earlier results will not be compared with the new ones.|Сначала сделать новые снимки. Прежние результаты не будут сравниваться с новыми.
 eyes.results|Vision results|Результаты зрения
-eyes.start|Start vision test|Начать проверку зрения
-eyes.running|Vision test|Проверка зрения
+eyes.start|Start vision search|Начать поиск
+eyes.running|Finding the best vision settings|Поиск лучших настроек зрения
 eyes.taking|Taking pictures of real windows. Please do not touch the mouse.|Снимаю настоящие окна. Не трогайте мышь.
 eyes.resting|Model unloaded. The cards rest for {0} seconds.|Модель выгружена. Карты отдыхают {0} секунд.
-eyes.stage_box|As it comes|Как есть
-eyes.stage_fit|Made to fit|Чтобы поместилась
-eyes.stage_change|One change|Одно изменение
-eyes.stage_joined|What helped, together|Всё полезное вместе
-eyes.stage_final|Winner, measured again|Победитель, ещё раз
-eyes.base|Starting settings|Исходные настройки
-eyes.live|Round {0} of {1} · found {2} of {3} so far · {4} per answer|Круг {0} из {1} · найдено {2} из {3} · {4} на ответ
-eyes.so_far|Measured so far, best first|Уже измерено, лучшие сверху
-eyes.best|Best setup|Лучшая настройка
+eyes.live|Round {0} of {1} · {2} of {3} looks completed|Круг {0} из {1} · выполнено {2} из {3}
+eyes.so_far|Compared so far|Сравнение на данный момент
+eyes.best|Best setting|Лучшая настройка
 eyes.best_line|{0} found · {1} per answer|Найдено {0} · {1} на ответ
-eyes.memory|Memory used|Занятая память
 eyes.spilled|part ran in the PC's memory|часть работала в памяти ПК
 eyes.on_cards|all on the graphics card|всё на видеокарте
 eyes.confirmed|Measured twice: {0}, then {1}.|Измерено дважды: {0}, затем {1}.
 eyes.copy|Copy the llama.cpp command|Скопировать команду llama.cpp
 eyes.copied|Copied. Yak itself does not use these settings.|Скопировано. Сам Yak эти настройки не использует.
 eyes.not_copied|Another program is using the clipboard. Try again.|Буфер обмена занят другой программой. Попробуйте ещё раз.
-eyes.rule|Best first. Finding more counts most; when two find about the same, the quicker one wins.|Лучшие сверху. Важнее всего найти больше; при почти равном результате выигрывает более быстрая.
+eyes.rule|Accuracy comes first. When settings are equally accurate, the faster one wins.|Сначала точность. При одинаковой точности выигрывает более быстрая настройка.
 eyes.col_where|Where|Где
-eyes.col_change|Setting|Настройка
+eyes.col_change|Change|Изменение
 eyes.col_found|Found|Найдено
-eyes.col_time|Average|Среднее
+eyes.col_time|Per answer|На ответ
 eyes.col_worst|Slowest|Худшее
 eyes.col_off|Distance|Отклонение
 eyes.col_memory|Memory|Память
@@ -5017,7 +5008,7 @@ eyes.lost|What the best setup missed|Что пропустила лучшая н
 eyes.col_what|Looked for|Искали
 eyes.col_answer|Its answer|Ответ модели
 eyes.col_missed|Missed|Пропущено
-eyes.again|Test again|Проверить ещё раз
+eyes.again|New search|Новый поиск
 eyes.on|on|вкл.
 eyes.off|off|выкл.
 eyes.set_see_min|picture detail at least {0}|детальность не меньше {0}
@@ -5027,13 +5018,118 @@ eyes.set_context|context {0}|контекст {0}
 eyes.set_pack|cache {0}|кэш {0}
 eyes.set_flash|flash attention {0}|flash attention: {0}
 eyes.end_stopped|Stopped. Finished rounds are kept, and you can continue from there.|Остановлено. Готовые круги сохранены, можно продолжить с этого места.
-eyes.end_failed|The vision test did not finish. Try again.|Проверка зрения не завершилась. Попробуйте ещё раз.
+eyes.end_failed|The search did not finish. Try again.|Поиск не завершился. Попробуйте ещё раз.
 eyes.end_pictures|The pictures could not be taken. Leave the mouse and keyboard alone and try again.|Не удалось сделать снимки. Не трогайте мышь и клавиатуру и попробуйте ещё раз.
 eyes.end_cards|The chosen graphics card was not found.|Выбранная видеокарта не найдена.
 eyes.end_blind|This model cannot see pictures.|Эта модель не видит изображений.
 eyes.end_engine|This test needs llama.cpp and a model file on this PC.|Для этой проверки нужны llama.cpp и файл модели на этом ПК.
 eyes.end_no_fit|The model did not fit in any chosen place.|Модель не поместилась ни в одно выбранное место.
-eyes.unfinished|The last test was not finished|Прошлая проверка не закончена
+eyes.unfinished|Search paused|Поиск приостановлен
 eyes.unfinished_help|Settings finished: {0}. Rounds kept of the next one: {1} of {2}. Continue goes on from there.|Настроек готово: {0}. Сохранено кругов следующей: {1} из {2}. Проверка продолжится оттуда.
 eyes.continue|Continue from the last stop|Продолжить с места остановки
 eyes.start_over|Start over|Начать заново
+eyes.list|All tests|Все проверки
+eyes.list_help|Run any test again, exactly as it was.|Любую проверку можно запустить ещё раз, точно такой же.
+eyes.play|Run again|Запустить снова
+eyes.end_again_stopped|Stopped. The earlier result stays.|Остановлено. Прежний результат остался.
+eyes.end_again_failed|It did not work this time. The earlier result stays.|На этот раз не сработало. Прежний результат остался.
+nav.abilities|What Studio can do|Что умеет Studio
+tab.results.vision|Vision|Зрение
+role.ask|What do you need the model for?|Для чего вам нужна модель?
+role.work|Work on the computer|Работать на компьютере
+role.work_help|Understands your request, looks and acts.|Понимает просьбу, смотрит и действует.
+role.eyes|Find things on the screen|Находить предметы на экране
+role.eyes_help|Looks at a picture and points.|Смотрит на снимок и показывает место.
+role.line|For: {0}|Для: {0}
+role.change|Change|Изменить
+role.not_needed|Not needed for vision|Не нужно для зрения
+role.not_needed_short|Not needed when the model only finds things on the screen.|Не нужно, если модель только находит предметы на экране.
+role.not_needed_help|You chose a model that only finds things on the screen. This step tests and improves how a model works on the computer by itself.|Вы выбрали модель, которая только находит предметы на экране. Этот шаг проверяет и улучшает самостоятельную работу модели на компьютере.
+role.anyway|Open anyway|Всё равно открыть
+role.go_eyes|Find best vision settings|Найти лучшие настройки зрения
+role.only_eyes|Vision only|Только зрение
+role.hidden|Models that cannot see pictures are hidden: {0}.|Модели, которые не видят изображений, скрыты: {0}.
+role.none_see|None of your models can see pictures|Ни одна из ваших моделей не видит изображений
+role.none_see_help|Press Help me choose to find one that can.|Нажмите «Помочь с выбором», чтобы найти подходящую.
+abil.help|Everything you can do here, in one place.|Всё, что здесь можно сделать, в одном месте.
+abil.open|Open|Открыть
+abil.find|Find a model|Найти модель
+abil.tune|Make it better|Сделать лучше
+abil.know|Check what it can do|Проверить, что она умеет
+abil.mine|Make it yours|Настроить под себя
+abil.guide|Get a suggestion|Получить совет
+abil.guide_help|Yak looks at your PC and suggests a model that fits.|Yak посмотрит на ваш ПК и предложит подходящую модель.
+abil.download|Download a model|Скачать модель
+abil.download_help|Search several websites for a model and download it.|Поиск модели на нескольких сайтах и загрузка.
+abil.compare|Compare models|Сравнить модели
+abil.compare_help|Several models and engines answer the same questions.|Несколько моделей и движков отвечают на одни и те же вопросы.
+abil.fast|Make a model faster|Ускорить модель
+abil.fast_help|Find the settings that complete each computer step fastest.|Найти настройки, с которыми каждый шаг проходит быстрее всего.
+abil.eyes|Find the best vision settings|Найти лучшие настройки зрения
+abil.eyes_help|For a model that only finds things on the screen: accurate and quick.|Для модели, которая только находит предметы на экране: точно и быстро.
+abil.improve|Improve how it works|Улучшить работу модели
+abil.improve_help|Yak tries different ways of working and keeps what helps.|Yak пробует разные способы работы и оставляет полезные.
+abil.engines|Manage engines|Движки
+abil.engines_help|Choose, install or update the program that runs the model.|Выбрать, установить или обновить программу, которая запускает модель.
+abil.manual|Set everything by hand|Настроить всё вручную
+abil.manual_help|For experts: every setting of the processor and the cards.|Для опытных: все настройки процессора и видеокарт.
+abil.skills|Test computer skills|Проверить навыки работы
+abil.skills_help|The model does real tasks in windows, on the web and with text.|Модель выполняет настоящие задания в окнах, в интернете и с текстом.
+abil.diagnostics|Check one part|Проверить одну часть
+abil.diagnostics_help|Memory, screen reading, repeated requests and more, each by itself.|Память, чтение экрана, повторные запросы и другое, по отдельности.
+abil.practice|Practice programs|Учебные программы
+abil.practice_help|Safe windows where a model can try things out.|Безопасные окна, где модель может тренироваться.
+abil.results|Results and costs|Результаты и расходы
+abil.results_help|All tests, models, requests and what they cost.|Все проверки, модели, запросы и их стоимость.
+abil.share|Save results to share|Сохранить результаты, чтобы поделиться
+abil.share_help|A file on your PC. Nothing is sent online.|Файл на вашем ПК. В интернет ничего не отправляется.
+abil.profile|Working profile|Рабочий профиль
+abil.profile_help|How Yak works with this model. You can change it or remove it.|Как Yak работает с этой моделью. Профиль можно изменить или удалить.
+abil.colors|Style and colours|Стиль и цвета
+abil.colors_help|Change how Yak looks.|Изменить внешний вид Yak.
+eyes.title|Find the best vision settings|Поиск лучших настроек зрения
+eyes.not_yet|Vision settings not tested yet|Настройки зрения ещё не проверены
+eyes.facts|{0} things to find · rounds for each setting: {1} · about {2}|Предметов: {0} · кругов на настройку: {1} · около {2}
+eyes.facts_help|You can stop at any time and continue later.|Можно остановить в любой момент и продолжить позже.
+eyes.minutes|{0} min|{0} мин
+eyes.hours|{0} h {1} min|{0} ч {1} мин
+eyes.advanced|Advanced|Дополнительно
+eyes.start_short|Start|Начать
+eyes.results_title|Your best vision settings|Ваши лучшие настройки зрения
+eyes.default|Default settings|Настройки по умолчанию
+eyes.did_see_min|More picture detail|Больше деталей снимка
+eyes.did_see_max|Higher detail limit|Выше предел деталей
+eyes.did_side|Smaller picture|Уменьшенный снимок
+eyes.did_context|Different context size|Другой размер контекста
+eyes.did_pack_q8_0|Smaller cache|Сжатый кэш
+eyes.did_pack_f16|Full cache|Полный кэш
+eyes.did_flash_on|Flash attention on|Flash attention включено
+eyes.did_flash_off|Flash attention off|Flash attention выключено
+eyes.now_box|The model as it comes, without settings|Модель как есть, без настроек
+eyes.now_change|Trying: {0}|Пробуем: {0}
+eyes.now_final|Measuring the winner once more|Измеряем победителя ещё раз
+eyes.now_again|Running this test again|Повторяем эту проверку
+eyes.loading|Loading the model…|Загружаю модель…
+eyes.live_found|Found {0} · {1} per answer|Найдено {0} · {1} на ответ
+eyes.whole|Setting {0} of about {1} · about {2} left|Настройка {0} из примерно {1} · осталось около {2}
+eyes.so_same|So far about as quick as the best.|Пока примерно так же быстро, как лучший.
+eyes.so_quicker|So far {0}% quicker than the best.|Пока на {0}% быстрее лучшего.
+eyes.so_slower|So far {0}% slower than the best.|Пока на {0}% медленнее лучшего.
+eyes.so_misses|So far it finds less than the best.|Пока находит меньше, чем лучший.
+eyes.last_one|Last completed|Последняя завершённая
+eyes.first_one|First result.|Первый результат.
+eyes.new_best|New best!|Новый лучший результат!
+eyes.same|As good as the best.|Не хуже лучшего.
+eyes.kept_time|{0} slower. The best stays.|Медленнее на {0}. Лучший остаётся.
+eyes.kept_accuracy|Found less. The best stays.|Найдено меньше. Лучший остаётся.
+eyes.best_now|Best so far|Лучший результат пока
+eyes.found_all|Found {0}.|Найдено {0}.
+eyes.gain|{0}% less time than without settings ({1}).|На {0}% меньше времени, чем без настроек ({1}).
+eyes.save|Save as vision settings|Сохранить как настройки зрения
+eyes.saved|✓ Saved for this model|✓ Сохранено для этой модели
+eyes.takes|about {0}|около {0}
+eyes.details|Details for experts|Подробности для опытных
+eyes.more|Look further|Искать дальше
+eyes.more_head|There is more to try|Есть что ещё попробовать
+eyes.more_help|Yak tries other picture sizes and keeps everything that was already measured.|Yak попробует другие размеры снимка и сохранит всё уже измеренное.
+eyes.early|Stopped early because it was much slower|Остановлено раньше: намного медленнее

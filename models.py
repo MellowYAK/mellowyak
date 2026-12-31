@@ -1490,6 +1490,10 @@ def main():
     ap.add_argument("--eyes-places",default="")
     ap.add_argument("--eyes-new",action="store_true")
     ap.add_argument("--eyes-continue",action="store_true")
+    ap.add_argument("--eyes-again",default="")
+    ap.add_argument("--eyes-more",action="store_true")
+    ap.add_argument("--eyes-all",action="store_true")
+    ap.add_argument("--eyes-save",default="")
     ap.add_argument("--passes",type=int,default=10)
     ap.add_argument("--model-list",action="store_true")
     ap.add_argument("--others",default="")
@@ -1549,7 +1553,10 @@ def main():
     if a.model_list:return model_list()
     if a.eyes_list:
         import sight
-        return say(event="eyes",**sight.told(a.eyes_list))
+        return say(event="eyes",**(sight.star(a.eyes_list,a.eyes_save) if a.eyes_save else sight.told(a.eyes_list)))
+    if a.eyes_all:
+        import sight
+        return say(event="eyes_all",**sight.everything())
     if a.others:return say(event="others",model=a.others,**others(a.others,hardware(),shared_results()))
     if a.share_result:return share_result(a.share_result,a.file)
     if a.net_list:return say(event="net_list",models=net_list())
@@ -1634,7 +1641,8 @@ def main():
     if a.prove:return prove(a.prove)
     if a.eyes:
         import sight
-        return sight.search(sys.modules["__main__"],a.eyes,a.eyes_places.split(","),max(1,min(30,a.passes)),a.eyes_new,a.eyes_continue)
+        if a.eyes_again:return sight.again(sys.modules["__main__"],a.eyes,a.eyes_again)
+        return sight.search(sys.modules["__main__"],a.eyes,a.eyes_places.split(","),max(1,min(30,a.passes)),a.eyes_new,a.eyes_continue,a.eyes_more)
     if a.strain:return contest.strain(sys.modules[__name__],a.strain,stopping.is_set)
     if a.contest:return contest.run(sys.modules[__name__],[m for m in a.contest.split(",") if any(x["name"]==m for x in installed()[1])],a.name.split(","),a.tests,stopping.is_set)
     if a.speed:

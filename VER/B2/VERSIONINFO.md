@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.847 Studio asks what the model is for; vision settings search in the main path
+2026-12-31. From alpha.846. ﻿The Model page asks whether the model works on the computer or only finds things on the screen, and the menu, model list, step 2 and Summary follow. New page with everything Studio can do. Vision search: accuracy first, halving search of the picture width, slow settings stop after one round, run any test again, history tab. Result for GUI-Owl 1.5 8B Q5 on the RTX 3050: q8_0 cache 20/20 in 3.39 s; picture 1280 wide 1.49 s but 18/20; widths between are still to be measured.
+
 ### Alpha.846 Continue a stopped vision test
 2026-12-30. From alpha.845. ﻿Every finished round of the vision test is saved. After a stop the Vision page offers Continue from the last stop, which goes on at the next round of the same setting, and Start over. Before, a stop lost the setting that was being measured.
 

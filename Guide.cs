@@ -49,7 +49,7 @@ sealed partial class Calibration {
     static string Called(Data m){return Yes(m,"mine")?Friendly(Value(m,"name")):Value(m,"name");}
     // Simple line drawings of the kinds of work. The words always stand beside them.
     static readonly Dictionary<string,string> TaskLines=new Dictionary<string,string> {
-        {"all","M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z"},{"windows","M3,5 H21 V19 H3 Z M3,9 H21 M6,7 H6.1 M8.5,7 H8.6"},
+        {"eyes","M2,12 C6.5,4 17.5,4 22,12 C17.5,20 6.5,20 2,12 Z M12,8.6 A3.4,3.4 0 1 1 11.99,8.6 Z"},{"all","M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z"},{"windows","M3,5 H21 V19 H3 Z M3,9 H21 M6,7 H6.1 M8.5,7 H8.6"},
         {"web","M12,3 A9,9 0 1 1 11.99,3 Z M3,12 H21 M12,3 C7,8 7,16 12,21 M12,3 C17,8 17,16 12,21"},{"text","M4,4 H20 V16 H11 L7,20 V16 H4 Z M8,8.5 H16 M8,12 H13"},{"pictures","M3,4 H21 V20 H3 Z M3,16 L9,10 L14,15 L17,12.5 L21,16 M16,8 A1.2,1.2 0 1 1 15.99,8 Z"}};
     static FrameworkElement TaskSign(string kind){var p=new System.Windows.Shapes.Path {Data=Geometry.Parse(TaskLines[kind]),StrokeThickness=1.7,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Width=24,Height=24,Margin=new Thickness(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};p.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"ChosenText");return p;}
     // How much of the wanted work a model did, here or on similar PCs. Empty while too few tasks were tried to say anything.

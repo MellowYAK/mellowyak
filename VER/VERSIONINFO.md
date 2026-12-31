@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.847 Studio asks what the model is for; vision settings search in the main path
+2026-12-31. From alpha.846. ﻿The Model page asks whether the model works on the computer or only finds things on the screen, and the menu, model list, step 2 and Summary follow. New page with everything Studio can do. Vision search: accuracy first, halving search of the picture width, slow settings stop after one round, run any test again, history tab. Result for GUI-Owl 1.5 8B Q5 on the RTX 3050: q8_0 cache 20/20 in 3.39 s; picture 1280 wide 1.49 s but 18/20; widths between are still to be measured.
+
 ### Alpha.846 Continue a stopped vision test
 2026-12-30. From alpha.845. ﻿Every finished round of the vision test is saved. After a stop the Vision page offers Continue from the last stop, which goes on at the next round of the same setting, and Start over. Before, a stop lost the setting that was being measured.
 

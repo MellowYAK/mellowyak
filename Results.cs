@@ -13,9 +13,9 @@ using System.Windows.Threading;
 using Data=System.Collections.Generic.Dictionary<string,object>;
 // What was tested, what it cost, where the time went, and what the practice programs noticed. Everything comes from files on this computer.
 sealed partial class Calibration {
-    static readonly string[] ResultTabs={"results.tests","results.models","results.chats","results.requests","results.parts"};static readonly int[] Days={1,7,30,0};
+    static readonly string[] ResultTabs={"results.tests","results.vision","results.models","results.chats","results.requests","results.parts"};static readonly int[] Days={1,7,30,0};
     int period=7;string ofModel="",ofTalk="",ofTalkName="",reportState="";Data report,openTest;int reportDays=-1;string[] openHead;List<string[]> openFields;readonly Dictionary<string,string> selected=new Dictionary<string,string>();
-    void ResultPages(){Add("results.tests","results",TestsPage);Add("results.models","results",ModelsPage);Add("results.chats","results",ChatsPage);Add("results.requests","results",RequestsPage);Add("results.parts","results",PartsPage);Add("test","results",TestPage);Add("fields","results",FieldsPage);Add("activity","activity",ActivityPage);}
+    void ResultPages(){Add("results.tests","results",TestsPage);Add("results.vision","results",VisionHistory);Add("results.models","results",ModelsPage);Add("results.chats","results",ChatsPage);Add("results.requests","results",RequestsPage);Add("results.parts","results",PartsPage);Add("test","results",TestPage);Add("fields","results",FieldsPage);Add("activity","activity",ActivityPage);}
     static List<Data> Lines(string file){
         var rows=new List<Data>();var reader=new System.Web.Script.Serialization.JavaScriptSerializer();
         try{var path=Path.Combine(home,file);if(File.Exists(path))using(var stream=new StreamReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite),Encoding.UTF8)){string line;while((line=stream.ReadLine())!=null)try{var row=reader.Deserialize<Data>(line);if(row!=null)rows.Add(row);}catch(ArgumentException){}catch(InvalidOperationException){}}}

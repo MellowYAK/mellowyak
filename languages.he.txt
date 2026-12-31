@@ -2146,7 +2146,7 @@ nav.setup|הגדרה
 nav.tools|כלים
 nav.menu|תפריט
 nav.model|מודל
-nav.speed|מהירות
+nav.speed|ביצועים
 nav.skills|כישורים
 nav.improve|שיפור
 nav.summary|סיכום
@@ -2272,7 +2272,7 @@ btn.to_diagnostics|חזרה לאבחון
 btn.to_improve|המשך לשיפור
 btn.to_results|חזרה לתוצאות
 btn.to_skills|המשך לכישורים
-btn.to_speed|המשך למהירות
+btn.to_speed|להמשיך לביצועים
 btn.to_summary|המשך לסיכום
 btn.try_again|ניסיון נוסף
 btn.use|שימוש
@@ -3998,7 +3998,7 @@ local.switch_leaving|המנוע הפעיל מפנה את הכרטיסים…
 local.switch_loading|המודל נטען לכרטיסים · {0} שנ׳
 local.switch_ready|מוכן. יאק משתמש עכשיו במודל החדש.
 local.switch_failed|המודל לא התחיל לפעול. יאק ממשיך לעבוד עם מה שיש; אפשר לפתוח את הסטודיו כדי לראות למה.
-whatsnew.846|• חדש ב-Yak Studio: ראייה וזיהוי. בודק כמה טוב וכמה מהר מודל מוצא דברים על מסכים אמיתיים של Windows.\n• קודם המודל בלי הגדרות, אחר כך שינוי אחד בכל פעם, ואז כל מה שעזר ביחד.\n• בתוצאות רואים מה נמצא, את הזמן, את הזיכרון ואת ההגדרה הכי טובה, עם כפתור להעתקת הפקודה שלה.
+whatsnew.847|• הדף הראשון שואל עכשיו בשביל מה צריך את המודל: לעבוד במחשב, או רק למצוא דברים על המסך. כל התפריט מתאים את עצמו לבחירה.\n• דף חדש "מה הסטודיו יודע" מראה את כל היכולות במילים פשוטות, עם כפתור לפתיחה.\n• חיפוש הגדרות הראייה מראה מה הכי טוב עד עכשיו, מה מנסים וכמה זמן נשאר. הגדרה איטית מדי נעצרת מוקדם.\n• אפשר להריץ שוב כל בדיקת ראייה בכפתור אחד.\n• "מהירות" נקראת עכשיו "ביצועים".
 configs.looking|התצורות שנמדדו נקראות…
 local.switch_unmeasured|למודל הזה עוד אין תצורה שנמדדה, ולכן Ollama מפעילה אותו.
 local.switch_ready_ollama|מוכן. עכשיו Ollama מפעילה את המודל הזה; אפשר למדוד אותו בסטודיו כדי למצוא תצורה מהירה יותר.
@@ -4414,17 +4414,15 @@ answer.yes|כן
 answer.no|לא
 answer.cancel|ביטול
 speed.improve_time|יכול לקחת כ-{0} דקות. זה מסתיים לבד כששום דבר כבר לא עוזר, ואפשר לעצור בכל רגע.
-nav.sight|ראייה וזיהוי
-eyes.help|כמה טוב וכמה מהר המודל מוצא דברים על מסך אמיתי? הוא רק מסתכל ומצביע, ולא מפעיל את המחשב.
+eyes.help|יאק מחפש את ההגדרות שמוצאות דברים בדיוק ומהר.
 eyes.model_sees|המודל הזה רואה תמונות.
 eyes.local_only|לבדיקה הזאת צריך מודל שנמצא במחשב הזה.
-eyes.best_so_far|הכי טוב עד עכשיו: נמצאו {0} · {1} לתשובה
+eyes.best_so_far|הכי טוב עד עכשיו: {0}
 eyes.where|איפה המודל ירוץ?
 eyes.only|{0} בלבד
 eyes.split|מחולק: {0}
 eyes.times|כמה סבבים לכל הגדרה?
 eyes.passes|{0} × כל היעדים
-eyes.plan|מה יקרה
 eyes.plan_1|1. המודל כמו שהוא, בלי הגדרות, בכל מקום שנבחר.
 eyes.plan_2|2. על הטוב מביניהם משנים הגדרה אחת בכל פעם.
 eyes.plan_3|3. מחברים את מה שעזר, ומודדים את המנצח שוב.
@@ -4433,32 +4431,25 @@ eyes.windows|חלונות ייפתחו לכ-20 שניות
 eyes.windows_help|יאק מצלם פעם אחת את ההגדרות, סייר הקבצים וצייר. אל תיגעו בעכבר בזמן הזה. התמונות נשארות במחשב הזה.
 eyes.new_pictures|לצלם קודם תמונות חדשות. התוצאות הקודמות לא יושוו לחדשות.
 eyes.results|תוצאות ראייה
-eyes.start|להתחיל בדיקת ראייה
-eyes.running|בדיקת ראייה
+eyes.start|להתחיל חיפוש
+eyes.running|מחפש את הגדרות הראייה הטובות ביותר
 eyes.taking|מצלם חלונות אמיתיים. אל תיגעו בעכבר.
 eyes.resting|המודל נפרק. הכרטיסים נחים {0} שניות.
-eyes.stage_box|בלי הגדרות
-eyes.stage_fit|התאמה למקום
-eyes.stage_change|שינוי אחד
-eyes.stage_joined|כל מה שעזר, ביחד
-eyes.stage_final|המנצח, מדידה חוזרת
-eyes.base|הגדרות פתיחה
-eyes.live|סבב {0} מתוך {1} · נמצאו עד עכשיו {2} מתוך {3} · {4} לתשובה
-eyes.so_far|נמדד עד עכשיו, הטוב ביותר ראשון
+eyes.live|סבב {0} מתוך {1} · הושלמו {2} מתוך {3} חיפושים
+eyes.so_far|ההשוואה עד עכשיו
 eyes.best|ההגדרה הכי טובה
 eyes.best_line|נמצאו {0} · {1} לתשובה
-eyes.memory|זיכרון בשימוש
 eyes.spilled|חלק רץ בזיכרון המחשב
 eyes.on_cards|הכול על הכרטיס הגרפי
 eyes.confirmed|נמדד פעמיים: {0}, ואז {1}.
 eyes.copy|להעתיק את הפקודה של llama.cpp
 eyes.copied|הועתק. יאק עצמו לא משתמש בהגדרות האלה.
 eyes.not_copied|תוכנה אחרת משתמשת בלוח. נסו שוב.
-eyes.rule|הטוב ביותר ראשון. הכי חשוב למצוא יותר. כששתי הגדרות מוצאות בערך אותו דבר, המהירה מנצחת.
+eyes.rule|קודם כול הדיוק. כששתי הגדרות מדויקות באותה מידה, המהירה מנצחת.
 eyes.col_where|איפה
-eyes.col_change|הגדרה
+eyes.col_change|שינוי
 eyes.col_found|נמצאו
-eyes.col_time|ממוצע
+eyes.col_time|לתשובה
 eyes.col_worst|הכי איטי
 eyes.col_off|מרחק
 eyes.col_memory|זיכרון
@@ -4474,7 +4465,7 @@ eyes.lost|מה ההגדרה הכי טובה פספסה
 eyes.col_what|מה חיפשו
 eyes.col_answer|התשובה שלו
 eyes.col_missed|פספוסים
-eyes.again|לבדוק שוב
+eyes.again|חיפוש חדש
 eyes.on|פועל
 eyes.off|כבוי
 eyes.set_see_min|פירוט תמונה לפחות {0}
@@ -4484,13 +4475,118 @@ eyes.set_context|הקשר {0}
 eyes.set_pack|מטמון {0}
 eyes.set_flash|flash attention {0}
 eyes.end_stopped|נעצר. הסבבים שהסתיימו נשמרו, ואפשר להמשיך משם.
-eyes.end_failed|בדיקת הראייה לא הסתיימה. נסו שוב.
+eyes.end_failed|החיפוש לא הסתיים. נסו שוב.
 eyes.end_pictures|לא הצלחתי לצלם. אל תיגעו בעכבר ובמקלדת ונסו שוב.
 eyes.end_cards|הכרטיס הגרפי שנבחר לא נמצא.
 eyes.end_blind|המודל הזה לא רואה תמונות.
 eyes.end_engine|לבדיקה הזאת צריך את llama.cpp וקובץ מודל במחשב הזה.
 eyes.end_no_fit|המודל לא נכנס לאף אחד מהמקומות שנבחרו.
-eyes.unfinished|הבדיקה האחרונה לא הסתיימה
+eyes.unfinished|החיפוש נעצר באמצע
 eyes.unfinished_help|הגדרות שהסתיימו: {0}. סבבים שנשמרו מההגדרה הבאה: {1} מתוך {2}. ההמשך יתחיל משם.
 eyes.continue|להמשיך מהעצירה האחרונה
 eyes.start_over|להתחיל מהתחלה
+eyes.list|כל הבדיקות
+eyes.list_help|אפשר להריץ שוב כל בדיקה, בדיוק כמו שהייתה.
+eyes.play|להריץ שוב
+eyes.end_again_stopped|נעצר. התוצאה הקודמת נשארה.
+eyes.end_again_failed|הפעם זה לא עבד. התוצאה הקודמת נשארה.
+nav.abilities|מה הסטודיו יודע
+tab.results.vision|ראייה
+role.ask|בשביל מה צריך את המודל?
+role.work|לעבוד במחשב
+role.work_help|מבין את הבקשה, מסתכל ופועל.
+role.eyes|למצוא דברים על המסך
+role.eyes_help|מסתכל על תמונה ומצביע.
+role.line|בשביל: {0}
+role.change|לשנות
+role.not_needed|לא נחוץ לראייה
+role.not_needed_short|לא נחוץ כשהמודל רק מוצא דברים על המסך.
+role.not_needed_help|בחרתם מודל שרק מוצא דברים על המסך. השלב הזה בודק ומשפר איך מודל עובד במחשב לבד.
+role.anyway|לפתוח בכל זאת
+role.go_eyes|למצוא את הגדרות הראייה הטובות ביותר
+role.only_eyes|ראייה בלבד
+role.hidden|מודלים שלא רואים תמונות מוסתרים: {0}.
+role.none_see|אף אחד מהמודלים שלך לא רואה תמונות
+role.none_see_help|לחצו על "עזרה בבחירה" כדי למצוא מודל שרואה.
+abil.help|כל מה שאפשר לעשות כאן, במקום אחד.
+abil.open|לפתוח
+abil.find|למצוא מודל
+abil.tune|לשפר אותו
+abil.know|לבדוק מה הוא יודע
+abil.mine|להתאים אליך
+abil.guide|לקבל המלצה
+abil.guide_help|יאק מסתכל על המחשב ומציע מודל שמתאים לו.
+abil.download|להוריד מודל
+abil.download_help|לחפש מודל בכמה אתרים ולהוריד אותו.
+abil.compare|להשוות בין מודלים
+abil.compare_help|כמה מודלים ומנועים עונים על אותן שאלות.
+abil.fast|להאיץ מודל
+abil.fast_help|למצוא את ההגדרות שמסיימות כל צעד הכי מהר.
+abil.eyes|למצוא את הגדרות הראייה הטובות ביותר
+abil.eyes_help|למודל שרק מוצא דברים על המסך: מדויק ומהיר.
+abil.improve|לשפר את הדרך שבה הוא עובד
+abil.improve_help|יאק מנסה דרכי עבודה שונות ושומר את מה שעוזר.
+abil.engines|ניהול מנועים
+abil.engines_help|לבחור, להתקין או לעדכן את התוכנה שמריצה את המודל.
+abil.manual|להגדיר הכול ידנית
+abil.manual_help|למומחים: כל ההגדרות של המעבד והכרטיסים.
+abil.skills|לבדוק כישורי מחשב
+abil.skills_help|המודל מבצע משימות אמיתיות בחלונות, באינטרנט ובטקסט.
+abil.diagnostics|לבדוק חלק אחד
+abil.diagnostics_help|זיכרון, קריאת מסך, בקשות חוזרות ועוד, כל אחד לבד.
+abil.practice|תוכנות תרגול
+abil.practice_help|חלונות בטוחים שבהם מודל יכול להתנסות.
+abil.results|תוצאות ועלויות
+abil.results_help|כל הבדיקות, המודלים והבקשות, וכמה הם עלו.
+abil.share|לשמור תוצאות לשיתוף
+abil.share_help|קובץ במחשב שלך. שום דבר לא נשלח לאינטרנט.
+abil.profile|פרופיל עבודה
+abil.profile_help|איך יאק עובד עם המודל הזה. אפשר לשנות או להסיר.
+abil.colors|סגנון וצבעים
+abil.colors_help|לשנות איך יאק נראה.
+eyes.title|למצוא את הגדרות הראייה הטובות ביותר
+eyes.not_yet|הגדרות הראייה עוד לא נבדקו
+eyes.facts|{0} דברים למצוא · סבבים לכל הגדרה: {1} · בערך {2}
+eyes.facts_help|אפשר לעצור בכל רגע ולהמשיך אחר כך.
+eyes.minutes|{0} דק׳
+eyes.hours|{0} שע׳ {1} דק׳
+eyes.advanced|מתקדם
+eyes.start_short|להתחיל
+eyes.results_title|הגדרות הראייה הטובות ביותר שלך
+eyes.default|בלי הגדרות
+eyes.did_see_min|יותר פירוט בתמונה
+eyes.did_see_max|תקרת פירוט גבוהה
+eyes.did_side|תמונה מוקטנת
+eyes.did_context|גודל הקשר אחר
+eyes.did_pack_q8_0|מטמון מכווץ
+eyes.did_pack_f16|מטמון מלא
+eyes.did_flash_on|flash attention פועל
+eyes.did_flash_off|flash attention כבוי
+eyes.now_box|המודל כמו שהוא, בלי הגדרות
+eyes.now_change|מנסה: {0}
+eyes.now_final|מודד את המנצח פעם נוספת
+eyes.now_again|מריץ את הבדיקה הזאת שוב
+eyes.loading|טוען את המודל…
+eyes.live_found|נמצאו {0} · {1} לתשובה
+eyes.whole|הגדרה {0} מתוך בערך {1} · נשארו בערך {2}
+eyes.so_same|בינתיים מהיר בערך כמו הטוב ביותר.
+eyes.so_quicker|בינתיים מהיר ב-{0}% מהטוב ביותר.
+eyes.so_slower|בינתיים איטי ב-{0}% מהטוב ביותר.
+eyes.so_misses|בינתיים מוצא פחות מהטוב ביותר.
+eyes.last_one|האחרונה שהסתיימה
+eyes.first_one|תוצאה ראשונה.
+eyes.new_best|הכי טוב עד עכשיו!
+eyes.same|טוב כמו הטוב ביותר.
+eyes.kept_time|איטי יותר ב-{0}. הטוב ביותר נשאר.
+eyes.kept_accuracy|מצא פחות. הטוב ביותר נשאר.
+eyes.best_now|הכי טוב עד עכשיו
+eyes.found_all|נמצאו {0}.
+eyes.gain|{0}% פחות זמן מאשר בלי הגדרות ({1}).
+eyes.save|לשמור כהגדרות ראייה
+eyes.saved|✓ נשמר למודל הזה
+eyes.takes|בערך {0}
+eyes.details|פרטים למומחים
+eyes.more|לחפש עוד
+eyes.more_head|יש עוד מה לנסות
+eyes.more_help|יאק ינסה גדלים אחרים של התמונה וישמור את כל מה שכבר נמדד.
+eyes.early|נעצר מוקדם כי היה הרבה יותר איטי

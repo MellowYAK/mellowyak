@@ -98,12 +98,16 @@ sealed partial class Calibration {
         Add("speed","speed",SpeedPage);Add("speed.run","speed",SpeedRun);Add("speed.results","speed",SpeedResults);Add("engines","speed",EnginesPage);Add("manual.cpu","speed",ManualPage);Add("manual.cards","speed",ManualPage);Add("manual.failed","speed",ManualFailed);
         Add("skills","skills",SkillsPage);Add("skills.choose","skills",ChooseSkills);Add("skills.run","skills",SkillsRun);Add("skills.results","skills",SkillsResults);Add("aiming.run","skills",AimingRun);
         Add("improve","improve",ImprovePage);Add("improve.run","improve",SkillsRun);Add("improve.results","improve",ChangePage);Add("profile","improve",ProfilePage);Add("profile.delete","improve",ProfileDelete);
-        Add("colors","colors",ColorsPage);Add("summary","summary",SummaryPage);Add("sight","sight",SightPage);Add("sight.run","sight",SightRun);Add("sight.results","sight",SightResults);Add("diagnostics","diagnostics",DiagnosticsPage);Add("diagnostics.results","diagnostics",DiagnosticResults);Add("diagnostics.details","diagnostics",DiagnosticDetails);
+        Add("colors","colors",ColorsPage);Add("summary","summary",SummaryPage);Add("sight","speed",SightPage);Add("sight.run","speed",SightRun);Add("sight.results","speed",SightResults);Add("skip.skills","skills",NotNeeded);Add("skip.improve","improve",NotNeeded);Add("abilities","abilities",AbilitiesPage);Add("diagnostics","diagnostics",DiagnosticsPage);Add("diagnostics.results","diagnostics",DiagnosticResults);Add("diagnostics.details","diagnostics",DiagnosticDetails);
     }
     bool Tuned {get {return speed!=null || Rows(Own,"tries").Count>0;}}
     // Where a place at the side leads: to its results when there are some, otherwise to its first page.
     void OpenPart(string key){
         if(job!=null && job.Page!="" && homes[job.Page]==key){Go(job.Page);return;}
+        if(ForEyes){
+            if(key=="speed"){Go(sightModel==model && sight!=null && Rows(sight,"rows").Count>0 && Part(sight,"left")==null?"sight.results":"sight");return;}
+            if(key=="skills" || key=="improve"){Go("skip."+key);return;}
+        }
         Go(key=="speed" && local && Tuned?"speed.results":key=="skills" && Tested?"skills.results":key=="practice"?"practice.apps":key=="clicks"?"clicks.buttons":key=="results"?"results.tests":key);
     }
     bool Tested {get {return map!=null && Number(map,"tasks")>0;}}
@@ -119,18 +123,20 @@ sealed partial class Calibration {
 
     // ---- 1 model ----
     void ModelPage(){
-        ReadOffers();Top(L("page.model"),L("page.model_help"));TabRow("model","online");
+        ReadOffers();Top(L("page.model"),"");RoleCards();TabRow("model","online");
         if(!loaded){Put(T(L("wizard.looking")));return;}
         if(!server)Put(Notice("warn",L("say.no_server"),L("wizard.no_server")));
-        Put(Group(new[]{Entry(L("guide.card"),L("guide.card_help"),"",B(L("guide.start"),delegate {Go("guide");},mine.Count==0 || !local && model==""?"Primary":"Plain","GuideStart"))}));if(mine.Count>0)Put(Under(L("guide.yours")));
+        {var line=new DockPanel {Margin=new Thickness(0,0,0,10)};var help=B(L("guide.start"),delegate {Go("guide");},mine.Count==0 || !local && model==""?"Primary":"Plain","GuideStart",L("guide.card")+" "+L("guide.start"));DockPanel.SetDock(help,Dock.Right);line.Children.Add(help);var yours=Under(L("guide.yours"));yours.Margin=new Thickness(0);yours.VerticalAlignment=VerticalAlignment.Center;line.Children.Add(yours);Put(line);}
+        if(ForEyes)ReadAllSight();
         var rows=new List<FrameworkElement>();
-        foreach(var one in mine.OrderByDescending(m=>arrived!="" && Value(m,"name").Split(new[]{":latest"},StringSplitOptions.None)[0]==arrived).ThenByDescending(m=>local && Value(m,"name")==model)){
+        foreach(var one in mine.Where(m=>!ForEyes || Yes(m,"sees")).OrderByDescending(m=>arrived!="" && Value(m,"name").Split(new[]{":latest"},StringSplitOptions.None)[0]==arrived).ThenByDescending(m=>local && Value(m,"name")==model)){
             var m=one;string name=Value(m,"name");bool now=local && name==model;
             // One short line a person can compare at a glance; sizes, tokens/s and counts are under Settings and details.
             var best=Part(m,"best_result");string fit=Value(m,"fit");
             var text=Joined(" · ",L(Yes(m,"sees")?"say.sees":"say.blind"),L("fit."+(fit==""?"card":fit=="card" && Number(m,"table_gb")>0?"card_memory":fit)),String.Format(L("size.short"),Number(m,"gb").ToString("0.0",CultureInfo.CurrentCulture)))+"\n"+
                 Joined(" · ",Number(m,"tasks")==0?L("say.skills_not_tested"):String.Format(L("say.completed"),Value(m,"done"),Value(m,"tasks")),Number(m,"in_use_step")>0?String.Format(L(now?"say.in_use_step":"say.saved_step"),String.Format(L("report.seconds"),Number(m,"in_use_step").ToString("0.0",CultureInfo.CurrentCulture))):"",
                     Number(m,"fastest_step")>0 && (Number(m,"in_use_step")<=0 || Number(m,"fastest_step")<Number(m,"in_use_step")*.97 && Number(m,"fastest_step").ToString("0.0")!=Number(m,"in_use_step").ToString("0.0"))?String.Format(L("say.fastest_known"),String.Format(L("report.seconds"),Number(m,"fastest_step").ToString("0.0",CultureInfo.CurrentCulture))):"");
+            if(ForEyes)text=text.Split('\n')[0]+"\n"+SightOf(name);
             var more=Sizes.Of(m,L)+" · "+L(Yes(m,"sees")?"say.sees":"say.blind")+" · "+Skilled(m)+(Number(m,"tried")>0?" · "+String.Format(L("say.configs_measured"),Value(m,"tried")):"")+(Number(m,"best_writing")>0?"\n"+String.Format(L("say.best_speed"),Value(m,"best_reading"),Value(m,"best_writing"),FirstWord(m))+(Value(m,"best_quality")!=""?" · "+String.Format(L("say.best_quality"),Value(m,"best_quality")):" · "+String.Format(L("say.best_right"),Value(m,"best_right"),Value(m,"best_of"))):"")+(Value(m,"fit")=="too_big"?" · "+L("say.too_big"):Value(m,"fit")!="card"?" · "+L("say.slow_here"):"");
             var used=Part(m,"best_layout");
             var below=new StackPanel();if(used!=null)below.Children.Add(SetupStrip(used,Part(m,"best_result")));
@@ -144,16 +150,17 @@ sealed partial class Calibration {
             below.Children.Add(link);below.Children.Add(moreText);
             rows.Add(Marked(name,Choice("models",Friendly(name),text,now?L("say.current"):pick==name?L("say.selected"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,below)));
         }
-        if(rows.Count>0)Put(Group(rows));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));
+        if(rows.Count>0)Put(Group(rows));else if(ForEyes && mine.Count>0)Put(Notice("info",L("role.none_see"),L("role.none_see_help")));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));
         var chosen=Mine(pick);
         // A model that cannot see is the wrong one for work on the screen. That comes before how well it did.
         bool blind=chosen!=null && !Yes(chosen,"sees");
-        if(chosen!=null && !blind && Yes(chosen,"weak"))Put(Notice("warn",L("say.stay_near"),Number(chosen,"tasks")<4?L("say.stay_near_answers"):String.Format(L("say.stay_near_help"),Value(chosen,"done"),Value(chosen,"tasks"))));
+        {int hidden=ForEyes?mine.Count(m=>!Yes(m,"sees")):0;if(hidden>0)Put(T(String.Format(L("role.hidden"),hidden),15,"Soft",false,12));}
+        if(chosen!=null && !blind && !ForEyes && Yes(chosen,"weak"))Put(Notice("warn",L("say.stay_near"),Number(chosen,"tasks")<4?L("say.stay_near_answers"):String.Format(L("say.stay_near_help"),Value(chosen,"done"),Value(chosen,"tasks"))));
         else if(blind)Put(Notice(Goal()=="text"?"info":"warn",L("say.text_only"),L("say.text_only_help")));
         if(!local && model!="")Put(Notice("info",String.Format(L("say.online_now"),Short(model)),L("say.online_now_help")));
         Put(Buttons(mine.Count>0?B(L("btn.compare"),delegate {Go("compare");}):null,B(L("btn.find"),delegate {finding=!finding;Draw();if(finding)FocusOn("TextBox|"+L("say.find_field"));}),B(L("btn.add_file"),AddFile)));
         if(finding)FindModels();
-        if(chosen!=null)Right(B(L(local && pick==model?"btn.to_speed":"btn.use_to_speed"),delegate {if(local && pick==model)Go("speed");else Use(pick,true,"speed");},blind && Goal()!="text"?"Plain":"Primary"));
+        if(chosen!=null)Right(B(L(ForEyes?"role.go_eyes":local && pick==model?"btn.to_speed":"btn.use_to_speed"),delegate {if(local && pick==model)Go("speed");else Use(pick,true,"speed");},blind && Goal()!="text"?"Plain":"Primary"));
         else if(!local && model!="")Right(B(L("btn.to_skills"),delegate {Go("skills");},"Primary"));
     }
     bool folderAsked;
@@ -434,7 +441,7 @@ sealed partial class Calibration {
     }
     bool alreadyFastest;
     void SpeedPage(){
-        Top(L("page.speed"),local?String.Format(L("say.on_pc"),Friendly(model)):Friendly(model));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
+        Top(L("page.speed"),local?String.Format(L("say.on_pc"),Friendly(model)):Friendly(model));if(!loaded){Put(T(L("wizard.looking")));return;}RoleLine();if(NeedsLocal())return;
         var known=local?Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"ok") && Value(r,"way")!="ollama" && Value(r,"way")!="stock"):null;
         {var inUse=Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"star") && Yes(r,"ok"));var fastest=Rows(Own,"tries").FirstOrDefault(r=>Yes(r,"ok"));
          alreadyFastest=fastest!=null && inUse!=null && Number(inUse,"step")<=Number(fastest,"step")*1.01;
@@ -1635,6 +1642,7 @@ sealed partial class Calibration {
     // ---- 5 summary ----
     void SummaryPage(){
         Top(L("page.summary"),L("page.summary_help"));if(!loaded){Put(T(L("wizard.looking")));return;}
+        if(ForEyes){SightSummary();return;}
         var unsafeTasks=TaskNames(Raw(map,"unsafe"));bool weak=unsafeTasks!="" || local && Yes(Own,"weak") || Value(map,"verdict")=="unfit";
         if(weak)Put(Notice("warn",L(unsafeTasks!=""?"say.unsafe":"suits.not_all"),unsafeTasks!=""?L("say.unsafe_help"):SuitedWords()));else if(!Tested)Put(Notice("good",L("say.ready"),L("say.ready_help")));else if(Value(map,"verdict")=="unknown")Put(Notice("good",L("say.can_start"),L("say.can_start_help")+" "+L("wizard.first_words")));else Put(Notice(Value(map,"verdict")=="fits"?"good":"info",L("wizard.verdict_"+Value(map,"verdict")),L("wizard.first_words")));
         var star=local?Rows(Own,"tries").FirstOrDefault(x=>Yes(x,"star") && Yes(x,"ok")):null;

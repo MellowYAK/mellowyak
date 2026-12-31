@@ -113,8 +113,8 @@ sealed partial class Calibration {
     // ---- the window ----
     Window window;ScrollViewer scroller;StackPanel longBody;DockPanel fullBody;Panel body;bool filling;Grid host;StackPanel side;Border sideFrame,foot,strip;WrapPanel footLeft,footRight;TextBlock noteLine,stripTitle,stripHelp;Button stripStop,menuButton;TextBlock heading;
     string page="model",note="";Job job;bool narrow;readonly List<KeyValuePair<string,string>> past=new List<KeyValuePair<string,string>>();readonly Dictionary<string,Button> nav=new Dictionary<string,Button>();readonly Dictionary<string,Action> pages=new Dictionary<string,Action>();readonly Dictionary<string,string> homes=new Dictionary<string,string>();
-    static readonly string[] Steps={"model","speed","skills","improve","summary"},Tools={"sight","diagnostics","practice","results","activity","colors"};
-    static readonly Dictionary<string,string> Pictures=new Dictionary<string,string>{{"colors","M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"},{"sight","M2 12c4.5-8 15.5-8 20 0c-4.5 8-15.5 8-20 0z M12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8z"},{"diagnostics","M3 5h18M3 12h18M3 19h18M8 2v6M16 9v6M10 16v6"},{"practice","M4 4h16v16H4z M4 10h16 M10 10v10"},{"clicks","M5 3l15 10-7 1-3 7z"},{"results","M4 20V9M11 20V4M18 20v-7"},{"activity","M2 12h5l3-8 4 16 3-8h5"}};
+    static readonly string[] Steps={"model","speed","skills","improve","summary"},Tools={"abilities","diagnostics","practice","results","activity","colors"};
+    static readonly Dictionary<string,string> Pictures=new Dictionary<string,string>{{"colors","M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"},{"abilities","M4 6h.1 M8 6h12 M4 12h.1 M8 12h12 M4 18h.1 M8 18h12"},{"diagnostics","M3 5h18M3 12h18M3 19h18M8 2v6M16 9v6M10 16v6"},{"practice","M4 4h16v16H4z M4 10h16 M10 10v10"},{"clicks","M5 3l15 10-7 1-3 7z"},{"results","M4 20V9M11 20V4M18 20v-7"},{"activity","M2 12h5l3-8 4 16 3-8h5"}};
     static void Theme(){
         ResourceDictionary look;using(var stream=typeof(Calibration).Assembly.GetManifestResourceStream("StudioTheme.xaml"))look=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
         Application.Current.Resources=look;Palette.Shape=button=>{button.Style=Look("Plain");};Palette.Begin(L);
@@ -197,7 +197,7 @@ sealed partial class Calibration {
             if(view.ScrollableHeight>0)return;
         }
     }
-    void Turn(string to){if(elsewhere)return;page=to;scroller.ScrollToTop();if(narrow)sideFrame.Visibility=Visibility.Collapsed;Draw();}
+    void Turn(string to){if(elsewhere)return;if(to=="speed" && ForEyes)to="sight";page=to;scroller.ScrollToTop();if(narrow)sideFrame.Visibility=Visibility.Collapsed;Draw();}
     // Back to where the person came from, with the focus on the button that led away.
     void Back(string otherwise){
         if(elsewhere)return;
@@ -217,14 +217,14 @@ sealed partial class Calibration {
     }
     void Left(params Button[] all){foreach(var b in all.Where(b=>b!=null))footLeft.Children.Add(b);}
     void Right(params Button[] all){foreach(var b in all.Where(b=>b!=null))footRight.Children.Add(b);}
-    static readonly HashSet<string> Full=new HashSet<string>{"results.tests","results.models","results.chats","results.requests","results.parts","test","fields","activity"};
+    static readonly HashSet<string> Full=new HashSet<string>{"results.tests","results.vision","results.models","results.chats","results.requests","results.parts","test","fields","activity"};
     void Draw(){
         string focus=window.IsKeyboardFocusWithin?KeyOf(Keyboard.FocusedElement):"";bool inBody=focus!="" && (host.IsKeyboardFocusWithin || foot.IsKeyboardFocusWithin);tickJob=null;
         longBody.Children.Clear();fullBody.Children.Clear();footLeft.Children.Clear();footRight.Children.Clear();filling=Full.Contains(page);body=filling?(Panel)fullBody:longBody;scroller.Visibility=filling?Visibility.Collapsed:Visibility.Visible;fullBody.Visibility=filling?Visibility.Visible:Visibility.Collapsed;
         pages[page]();
         noteLine.Text=note;noteLine.Visibility=note==""?Visibility.Collapsed:Visibility.Visible;foot.Visibility=footLeft.Children.Count+footRight.Children.Count==0 && note==""?Visibility.Collapsed:Visibility.Visible;
         foreach(var one in nav){
-            bool here=homes[page]==one.Key;one.Value.Tag=here?"here":null;AutomationProperties.SetItemStatus(one.Value,here?L("wizard.here"):"");var line=(DockPanel)one.Value.Content;var ring=line.Children[0] as Border;
+            NavWords(one.Key,one.Value);bool here=homes[page]==one.Key;one.Value.Tag=here?"here":null;AutomationProperties.SetItemStatus(one.Value,here?L("wizard.here"):"");var line=(DockPanel)one.Value.Content;var ring=line.Children[0] as Border;
             if(ring!=null){ring.SetResourceReference(Border.BackgroundProperty,here?"Accent":"Page");ring.SetResourceReference(Border.BorderBrushProperty,here?"Accent":"Edge");((TextBlock)ring.Child).SetResourceReference(TextBlock.ForegroundProperty,here?"OnAccent":"Text");}
             else ((System.Windows.Shapes.Path)line.Children[0]).SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,here?"ChosenText":"Text");
         }
