@@ -678,6 +678,18 @@ BEFORE_EFFECT_TOOLS=frozenset("yak."+key for key in """
     surface_observe surface_input control_list control_action desktop_click pointer_move
 """.split())
 
+def refused_step(req,name,args):
+    """A press that was refused before anything was sent is no try that changed nothing. It is taken out of that count and counted by itself; returns how often this very step was refused."""
+    what=req.pop("_still_key",None);tries=req.get("_still_tries") or {}
+    if what in tries:
+        count,seen=tries[what]
+        if count>1:tries[what]=(count-1,seen)
+        else:tries.pop(what)
+        req["_still"]=count-1
+    refused=req.setdefault("_refused_steps",{});key=(name,what or str(args.get("ref")),str(args.get("operation")))
+    refused[key]=refused.get(key,0)+1
+    return refused[key]
+
 def before_effect(exc,name,req):
     """One rule for every program: a failure before anything was sent is known to have changed nothing."""
     if name not in BEFORE_EFFECT_TOOLS or req.get("_native_effect_started") is not False:
@@ -15222,9 +15234,20 @@ def type_into_observed_control(item,binding,text,req):
         focused=IUIA().iuia.GetFocusedElement()
         if focused.CurrentIsPassword or element_rid(focused)!=expected:
             raise InterruptedError("Focus changed")
+        # Reading the focus takes a moment. A question that opens meanwhile first closes its own program's window to input, so this is asked last, right before the key.
+        if win32gui.GetForegroundWindow()!=binding[0] or not win32gui.IsWindowEnabled(binding[0]):raise InterruptedError("Foreground changed")
+    req.pop("_typing_stopped",None)
     guard()
-    for char in text:
-        guard()
+    for place,char in enumerate(text):
+        try:guard()
+        except InterruptedError:
+            check_cancellation() # The person's own Stop stays a stop.
+            until=time.monotonic()+.6
+            while win32gui.GetForegroundWindow() in (0,binding[0]) and time.monotonic()<until:time.sleep(.05)
+            front=win32gui.GetForegroundWindow()
+            if front and front!=binding[0]:req["_typing_stopped"]=dict(typed=place,total=len(text),window=front,title=win32gui.GetWindowText(front)[:120])
+            diagnostic("typing_stopped",typed=place,count=len(text),other_window=bool(front and front!=binding[0]))
+            raise
         if char in ("\n","\t"):
             _,key,send=native_input_executor()
             vk=13 if char=="\n" else 9
@@ -26144,6 +26167,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                 what=what or str(args.get("ref") or "")+str(tuple(round(float(v)/40) for v in (args.get("x"),args.get("y")) if isinstance(v,(int,float))))
                 tries=req.setdefault("_still_tries",{});was=tries.get(what)
                 tries[what]=(was[0]+1,seen) if was and seen and was[1]==seen else (1,seen)
+                req["_still_key"]=what
                 req["_still"]=tries[what][0]
             if req.get("_still",0)>3:
                 diagnostic("input_without_change_stopped",count=req["_still"])

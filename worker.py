@@ -2023,6 +2023,14 @@ def work_turn(req,choice):
             emit("blocked",rt.tr("mode.input_required"),reason="input_disabled")
             return
         rt.trace("error",{"where":"tool_turn","type":type(exc).__name__})
+        halted=req.pop("_typing_stopped",None)
+        if halted and isinstance(exc,InterruptedError):
+            # Another window came to the front in the middle of a text. The person hears that in plain words, and what is still open.
+            import win32gui
+            message=rt.tr("agent.typing_stopped",halted["typed"],halted["total"],halted["title"] or rt.tr("agent.window_without_name"))
+            if win32gui.IsWindow(halted["window"]) and win32gui.IsWindowVisible(halted["window"]):message+="\n"+rt.tr("agent.typing_waits")
+            emit("blocked",message,reason="execution_failed")
+            return
         if isinstance(exc,rt.McpRejection):
             dispatch=getattr(exc,"dispatch_attempted",None)
             fields=dict(rejection_category=exc.category,dispatch_outcome="not_dispatched" if dispatch is False else "uncertain")
@@ -6126,6 +6134,10 @@ def run_tools(req,choice):
                 exc=rt.NativeActionRejected("window_access_denied")
             if isinstance(exc,rt.NativeActionRejected):
                 rt.note_obstacle(req,name,call["arguments"],exc.category)
+                if name in ("yak.control_action","yak.surface_input") and rt.refused_step(req,name,call["arguments"])>=3 and exc.category=="operation_unavailable":
+                    # Nothing was sent any of these times. What was done and seen before still stands and is told; it is not called a failure.
+                    rt.diagnostic("refused_step_stopped",tool=name)
+                    stopped(req,closure_checks,observations,"\n"+rt.tr("agent.step_not_offered"));return
                 if exc.category=="unresolved_effect":
                     blocked=dict(status="blocked_by_unresolved_effect",dispatch_attempted=False,
                                  native_executed=False,requires_review=True,retry_same_action=False)
