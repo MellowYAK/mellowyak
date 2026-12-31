@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.866 Yak can look at old Control Panel windows
+2026-12-31. From alpha.865. Windows such as Date and Time or Mouse Properties belong to a window that is never shown. Yak could press in them but refused to look at the result, so it could not say that it had succeeded. It now looks at them like at any other window.
+
 ### Alpha.865 Small arrow buttons inside a row can be pressed
 2026-12-31. From alpha.864. Some programs answer every point of a small button with the row around it. Yak took the row for something lying over the button and did not press. Such a button is now pressed through its own function.
 
