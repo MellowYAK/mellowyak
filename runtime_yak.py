@@ -6584,6 +6584,92 @@ def small_window_asks(req,emit):
     name=_in_way.get("name");_in_way.clear();diagnostic("small_window_told",named=bool(name))
     emit("answer",tr("way.named",name) if name else tr("way.unnamed"),reason="clarification");return True
 
+def always_on_top(hwnd,req):
+    """Whether this is a window of another program that stays above all others, such as the On-Screen Keyboard. Menus, hints and Yak himself are not meant."""
+    import win32gui
+    try:
+        style=win32gui.GetWindowLong(hwnd,-20)
+        if not style&8 or style&0x20 or not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd) or yak_own_window(hwnd,req):return False
+        if win32gui.GetClassName(hwnd) in ("#32768","tooltips_class32","SysShadow","SysDragImage"):return False
+        l,t,r,b=win32gui.GetWindowRect(hwnd)
+        if r-l<40 or b-t<30:return False
+        state=composition_state(hwnd)
+        return not state["cloaked"] and state["alpha"]!=0 # Some programs lay a window over the whole screen that nobody can see.
+    except Exception:return False
+
+def standing_over(hwnd,point,req):
+    """The window of another program that stays on top and lies over this point of our window, or 0. Bringing our window to the front does not help against it."""
+    import win32gui,win32process
+    try:
+        root=win32gui.GetAncestor(hwnd,2);over=win32gui.GetAncestor(win32gui.WindowFromPoint(tuple(point)),2)
+        if not over or over==root or win32gui.GetWindow(over,4)==root or not always_on_top(over,req):return 0
+        # A small window of the same program is usually its own message or menu. One with a title and without an owner stands for itself, like a film that a browser keeps on top.
+        if win32process.GetWindowThreadProcessId(over)[1]==win32process.GetWindowThreadProcessId(root)[1] and (win32gui.GetWindow(over,4) or not win32gui.GetWindowText(over).strip()):return 0
+        return over
+    except Exception:return 0
+
+def place_beside(own,part,work,blocks):
+    """Where a window can stand so that a part of it is not covered: (left, top, right, bottom), with another size only when it fits nowhere as it is. None when there is no such place."""
+    width,height=own[2]-own[0],own[3]-own[1];l,t,r,b=work
+    shared=lambda p,q:max(0,min(p[2],q[2])-max(p[0],q[0]))*max(0,min(p[3],q[3])-max(p[1],q[1]))
+    if width<=r-l and height<=b-t:
+        inside=lambda x,y:(min(max(x,l),r-width),min(max(y,t),b-height))
+        spots={inside(x,y) for x in (own[0],l,r-width,*(q[2] for q in blocks),*(q[0]-width for q in blocks)) for y in (own[1],t,b-height,*(q[3] for q in blocks),*(q[1]-height for q in blocks))}
+        free=[]
+        for x,y in spots:
+            moved=(part[0]-own[0]+x,part[1]-own[1]+y,part[2]-own[0]+x,part[3]-own[1]+y)
+            if any(shared(moved,q) for q in blocks):continue
+            free.append((sum(shared((x,y,x+width,y+height),q) for q in blocks),abs(x-own[0])+abs(y-own[1]),x,y))
+        if free:_,_,x,y=min(free);return x,y,x+width,y+height
+    strips=[s for q in blocks for s in ((l,t,r,q[1]),(l,q[3],r,b),(l,t,q[0],b),(q[2],t,r,b)) if s[2]-s[0]>=480 and s[3]-s[1]>=320 and not any(shared(s,o) for o in blocks)]
+    return max(strips,key=lambda s:(s[2]-s[0])*(s[3]-s[1])) if strips else None
+
+def step_from_under(hwnd,part,req):
+    """The window that Yak works in moves out from under one that always stays on top. The other one is left alone: the person may need it, like the On-Screen Keyboard.
+    "moved": the same window at another place. "resized": it has another size too, so its controls must be read again. "": nothing could be done."""
+    import win32gui,win32api
+    root=win32gui.GetAncestor(hwnd,2);steps=req.setdefault("_stepped_aside",{})
+    if quiet_mode(req) or steps.get(root,0)>=3 or win32gui.GetWindowLong(root,-16)&0xC00000!=0xC00000:return "" # Only a window with a title is moved.
+    blocks=[]
+    def one(h,_):
+        if h!=root and always_on_top(h,req):blocks.append(win32gui.GetWindowRect(h))
+        return True
+    try:
+        win32gui.EnumWindows(one,None);own=win32gui.GetWindowRect(root);work=win32api.GetMonitorInfo(win32api.MonitorFromWindow(root,2))["Work"]
+        place=place_beside(own,part,work,blocks)
+        if not place or place==tuple(own):return ""
+        steps[root]=steps.get(root,0)+1;size=(place[2]-place[0],place[3]-place[1])!=(own[2]-own[0],own[3]-own[1])
+        # Moving the window is a step of its own. The press that follows was not sent by it, and is not counted as sent.
+        apart=_invocation_state.set(None)
+        try:told=place_window(root,dict(x=place[0],y=place[1],**(dict(width=place[2]-place[0],height=place[3]-place[1]) if size else {})))
+        finally:_invocation_state.reset(apart)
+        now=told["placed"];same=(now[2]-now[0],now[3]-now[1])==(own[2]-own[0],own[3]-own[1])
+        if list(now)==list(own):return ""
+        diagnostic("stepped_from_under",resized=not same,verified=told["placement_verified"]);return "moved" if same else "resized"
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("not_stepped_from_under",type=type(exc).__name__);return ""
+
+def covered_error(over,stepped=""):
+    error=NativeExecutionError("frame_changed","input_prepare");error.covered_by=over;error.stepped=stepped;error.input_not_started=True;return error
+
+def clear_of_windows_above(hwnd,items,req):
+    """Makes sure that no window that always stays on top lies over these controls. True when the window was moved for it, so that places read before are old. Says which window is in the way when that did not help."""
+    import win32gui
+    if quiet_mode(req):return False
+    def look():
+        l,t,r,b=win32gui.GetWindowRect(win32gui.GetAncestor(hwnd,2));boxes=[]
+        for item in items:
+            box=item.rectangle();x,y=(box.left+box.right)//2,(box.top+box.bottom)//2
+            if box.right>box.left and box.bottom>box.top and l<=x<r and t<=y<b:boxes.append((box.left,box.top,box.right,box.bottom)) # One that is scrolled out of the window is not covered.
+        return boxes,next((over for q in boxes if (over:=standing_over(hwnd,((q[0]+q[2])//2,(q[1]+q[3])//2),req))),0)
+    boxes,over=look()
+    if not over:return False
+    stepped=step_from_under(hwnd,(min(q[0] for q in boxes),min(q[1] for q in boxes),max(q[2] for q in boxes),max(q[3] for q in boxes)),req)
+    if stepped!="moved":raise covered_error(over,stepped)
+    _,over=look()
+    if over:raise covered_error(over,"moved")
+    return True
+
 def uncover_field(item,binding,args,frame,req):
     """A text field can show parts of its own on top until it has the focus, like the path in the address bar of a file window. Give it the focus and look again."""
     if args.get("operation") not in ("fill","replace","append","set"):return False
@@ -6686,6 +6772,12 @@ def prepare_control_operation(args,req):
                 raise NativeActionRejected("control_scope_changed") from exc
             if not any(w[0]==foreground for w in owners):
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
+        # Several buttons in a row are looked at together, so that none of them is pressed when a later one cannot be reached.
+        known=req["_uia_control_refs"];together=[record]+[known[k] for k in (args.get("refs") or []) if args.get("operation")=="invoke" and k!=args["ref"] and k in known and known[k][1]==scope]
+        if clear_of_windows_above(scope[0],[one[0] for one in together],req):
+            for one in together:
+                at=one[0].rectangle();one[3]["bounds_screen"]=[at.left,at.top,at.right,at.bottom]
+            rect=item.rectangle()
         exposed=control_press_point(item,rect,scope,req,prepare=True)
         point=exposed or ((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
@@ -14009,6 +14101,7 @@ def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     foreground=win32gui.GetForegroundWindow()
     if foreground!=binding[0] and not any(owner[0]==foreground for owner in host.window_owner_chain(binding)):
         raise InterruptedError("Foreground changed")
+    clear_of_windows_above(binding[0],[item],req)
     rect=item.rectangle()
     point=control_press_point(item,rect,binding,req) or ((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
     guard_implicit_close(binding,req,point=point)
@@ -16039,6 +16132,8 @@ def physical_input(a,req):
                 except Exception:pass
             observed=req.get("_surface_observations",{}).get(a.get("frame"),{})
             overlay=observed.get("owned_overlays",{}).get(hit)
+            over=standing_over(hwnd,pos,req)
+            if over:raise covered_error(over,"" if dragging else step_from_under(hwnd,(pos[0]-8,pos[1]-8,pos[0]+8,pos[1]+8),req)) # The picture no longer fits the new place, so it is looked at again.
             if not overlay:raise ValueError("Occluded point")
             host.check_identity(overlay)
             if binding not in host.window_owner_chain(overlay):raise ValueError("Popup ownership changed")
@@ -20140,20 +20235,24 @@ def portable_apps(name):
             if time.monotonic()>deadline or visited>40000 or len(results)>=8:return list(results.values())
             folder,depth=stack.pop()
             visited+=1
-            try:entries=list(folder.iterdir())
-            except OSError:continue
             folder_match=norm(folder.name)==wanted
-            for entry in entries:
-                try:
-                    if entry.is_dir():
-                        if depth<4 and entry.name.casefold() not in skip and not entry.name.startswith("."):
-                            stack.append((entry,depth+1))
-                    elif entry.suffix.casefold()==".exe":
-                        if norm(entry.stem)==wanted or folder_match:
-                            path=native_path(entry)
-                            results[str(path).casefold()]=dict(kind="win32",path=str(path),sha256=file_digest(path),
-                                                              display_name=entry.stem,match_evidence="filesystem_name")
-                except (OSError,ValueError):continue
+            until=min(deadline,time.monotonic()+1.5)
+            try:
+                with os.scandir(folder) as entries:
+                    for count,entry in enumerate(entries):
+                        # A folder that takes so long is a store of data and not a program. One with 122,000 files held the search up for most of a minute.
+                        if count%200==199 and time.monotonic()>until:break
+                        try:
+                            if entry.is_dir():
+                                if depth<4 and entry.name.casefold() not in skip and not entry.name.startswith("."):
+                                    stack.append((Path(entry.path),depth+1))
+                            elif entry.name[-4:].casefold()==".exe":
+                                if norm(entry.name[:-4])==wanted or folder_match:
+                                    path=native_path(Path(entry.path))
+                                    results[str(path).casefold()]=dict(kind="win32",path=str(path),sha256=file_digest(path),
+                                                                      display_name=entry.name[:-4],match_evidence="filesystem_name")
+                        except (OSError,ValueError):continue
+            except OSError:continue
     return list(results.values())
 
 def process_aumid(pid):

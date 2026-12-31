@@ -4801,6 +4801,20 @@ def observation_recovery(name,args,req,error):
                     instruction=("Nothing was sent. What answers at that place is named "+json.dumps(found)+", which is not what you aimed at. "
                                  "The place was wrong, so repeating it presses the wrong thing. Look at the window again and use a listed control with its ref. "
                                  "If what you want is not in the window at all, say so instead of choosing a place."))
+    if (name in ("yak.control_action","yak.surface_input") and (name=="yak.control_action" or not req.get("_physical_input_started")) and getattr(error,"covered_by",None)
+        and getattr(error,"stage",None)=="input_prepare" and str(args.get("target","")).startswith("window:")):
+        import win32gui
+        over=error.covered_by;title=win32gui.GetWindowText(over)[:120]
+        if getattr(error,"stepped",""):
+            return dict(status="frame_changed",dispatch_attempted=False,moved_from_under=title,
+                        next_observation=dict(name="yak.surface_observe",arguments={"target":args["target"]}),
+                        instruction="Nothing was sent. The window named in moved_from_under always stays on top and lay over this place, so Yak moved the window you work in to where it is free. Look at it again and carry out the same action with the fresh frame and refs.")
+        # A program with higher rights cannot be bound. Its name still says what is in the way.
+        try:look=dict(next_observation=dict(name="yak.surface_observe",arguments={"target":rt.bind_observation_window(window_identity(over),req)}))
+        except InterruptedError:raise
+        except Exception:rt.check_cancellation();look={}
+        return dict(status="control_covered",dispatch_attempted=False,covered_by=title,**look,
+                    instruction="Nothing was sent: the window named in covered_by lies over this place, so looking again and repeating gives the same. Move the window you work in to a free place with window_present, operation place, or use another control or a keyboard shortcut. Finish and close the window in covered_by only if this task opened it and nothing is lost. If nothing helps, tell the person which window is in the way.")
     if (name=="yak.surface_input" and not req.get("_physical_input_started") and
         getattr(error,"category",None)=="frame_changed" and
         getattr(error,"stage",None) in ("input_prepare","native_preview") and
@@ -4811,15 +4825,6 @@ def observation_recovery(name,args,req,error):
     if (name=="yak.control_action" and getattr(error,"category",None)=="frame_changed" and
         getattr(error,"stage",None)=="input_prepare" and
         str(args.get("target","")).startswith("window:")):
-        over=getattr(error,"covered_by",None)
-        if over:
-            try:
-                import win32gui
-                target=rt.bind_observation_window(window_identity(over),req)
-                return dict(status="control_covered",dispatch_attempted=False,covered_by=win32gui.GetWindowText(over)[:120],
-                            next_observation=dict(name="yak.surface_observe",arguments={"target":target}),
-                            instruction="Nothing was sent: the window named in covered_by lies over this control, so looking again and repeating gives the same. Move that window aside, or finish and close it if this task opened it and nothing is lost, or use another control or a keyboard shortcut of the window you need.")
-            except Exception:rt.check_cancellation()
         return dict(status="frame_changed",dispatch_attempted=False,
                     next_observation=dict(name="yak.surface_observe",arguments={"target":args["target"]}),
                     instruction="The referenced frame or control reference changed before dispatch. Observe the same window again and use the frame and control refs it returns. Never replay input automatically.")

@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.871 Steps out from under windows that stay on top
+2026-12-31. From alpha.870. When a window of another program that always stays on top, such as the On-Screen Keyboard, covers a control, Yak now moves the window it works in to a free place and goes on; the other window is left alone. When no place is free the answer names the window in the way instead of repeating 'frame_changed'. Covers control actions, several buttons in a row, typing into web boxes and presses by place. The search of the disks for a program gives up a folder after 1.5 s (one with 122,000 files had held it up for about 40 s). Reviewed; the test on the screen follows after installation.
+
 ### Alpha.870 Quick way: open uses what stands further down in the window first
 2026-12-31. From alpha.869. ﻿When a request said open and the thing was a button further down the page, version 869 first searched for a program of that name and lost about 17 seconds. The button is used now. Only a link further down does not come before a program that the request names.
 
