@@ -6520,7 +6520,9 @@ def refuse_offer(req,uia,box,handle):
 def answers_for_it(above,el):
     """Some programs answer every point of a small button with the row that holds it, although nothing lies over it. Only a button with an own function to press it or to open and close it counts, and only the row around it, never a window or a pane."""
     from pywinauto.uia_defines import IUIA
-    if above.CurrentControlType in (50032,50033) or el.CurrentIsOffscreen or not el.CurrentIsEnabled or not (el.GetCurrentPattern(10000) or el.GetCurrentPattern(10005)):return False
+    if above.CurrentControlType in (50030,50032,50033) or el.CurrentIsOffscreen or not el.CurrentIsEnabled or not (el.GetCurrentPattern(10000) or el.GetCurrentPattern(10005)):return False
+    mine=el.CurrentBoundingRectangle
+    if mine.top-above.CurrentBoundingRectangle.top>2*(mine.bottom-mine.top):return False # A row has its button near its top, also when it stands open. A form or a page does not.
     uia=IUIA().iuia;up=el
     for _ in range(3):
         up=uia.ControlViewWalker.GetParentElement(up)
@@ -6702,7 +6704,7 @@ def prepare_control_operation(args,req):
                 diagnostic("tab_selection_by_pattern")
                 req.setdefault("_placeless",set()).add(args["ref"])
                 return
-            if args.get("operation")=="invoke" and not args.get("refs") and cover.get("same_process") and not cover.get("same_id") and answers_for_it(above,el):
+            if args.get("operation")=="invoke" and not args.get("refs") and not _in_way and cover.get("same_process") and not cover.get("same_id") and answers_for_it(above,el):
                 diagnostic("row_answers_for_button",role=row.get("role"),cover_type=cover.get("cover_type"))
                 req.setdefault("_placeless",set()).add(args["ref"]);req.setdefault("_row_answers",set()).add(args["ref"]);return # Nothing covers it. It is pressed through its own function.
             diagnostic("control_point_covered",role=row.get("role"),**cover)
@@ -13366,10 +13368,10 @@ def caption_part(hwnd,point):
 
 def shown_controls(root,kinds,hwnd,name=None,cap=400,hidden=False,states=False):
     """Visible controls of these kinds below one element, in the order of the program, with one question to it. (rows, whether that was all)
-    With hidden, entries outside the visible part count as well, as far as the program describes them. With states, each row also says what it holds now."""
+    With hidden, entries outside the visible part count as well, as far as the program describes them; with hidden "only", just those that can be scrolled to. With states, each row also says what it holds now."""
     from pywinauto.uia_defines import IUIA
     uia=IUIA().iuia;cache=uia.CreateCacheRequest()
-    for prop in (30001,30003,30005,*((30010,30019,30041,30045,30079,30086) if states else ())):cache.AddProperty(prop) # Enabled, password, can be switched, value, chosen, switched on.
+    for prop in (30001,30003,30005,*((30000,30010,30019,30041,30045,30079,30086) if states else ())):cache.AddProperty(prop) # Identity, enabled, password, can be switched, value, chosen, switched on.
     sets=True
     try:
         for prop in (30152,30153):cache.AddProperty(prop) # PositionInSet, SizeOfSet
@@ -13381,6 +13383,7 @@ def shown_controls(root,kinds,hwnd,name=None,cap=400,hidden=False,states=False):
         one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
     visible=uia.CreatePropertyCondition(30016,True)
     if not hidden:visible=uia.CreateAndCondition(uia.CreatePropertyCondition(30022,False),visible)
+    elif hidden=="only":visible=uia.CreateAndCondition(uia.CreateAndCondition(uia.CreatePropertyCondition(30022,True),uia.CreatePropertyCondition(30035,True)),visible) # Outside the visible part, and it can be scrolled to.
     wanted=visible if wanted is None else uia.CreateAndCondition(wanted,visible)
     if name is not None:
         named=uia.CreatePropertyConditionEx(30005,name,1)
@@ -13415,7 +13418,7 @@ def shown_controls(root,kinds,hwnd,name=None,cap=400,hidden=False,states=False):
                     edge=own.GetElement(i).CachedBoundingRectangle;parts.add((int(edge.left),int(edge.top),int(edge.right),int(edge.bottom)))
             except Exception:check_cancellation()
         rows=[r for r in rows if r["kind"] not in frames and r["box"] not in parts]
-    if 50000 in kinds:rows=[r for r in rows if not caption_part(hwnd,((r["box"][0]+r["box"][2])//2,(r["box"][1]+r["box"][3])//2))]
+    if 50000 in kinds and hidden!="only":rows=[r for r in rows if not caption_part(hwnd,((r["box"][0]+r["box"][2])//2,(r["box"][1]+r["box"][3])//2))]
     # The arrow inside a split button is a part of that one button.
     split=[r for r in rows if r["kind"]==50031]
     rows=[r for r in rows if r["kind"]==50031 or not any(boxes_inside(r["box"],o["box"]) for o in split)]

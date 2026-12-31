@@ -402,14 +402,15 @@ class Runner:
         if last[0]!="answer" or source["_instant_told"].get("outcome") in ("unchanged","unknown"):raise Stop("effect",True)
         return True
 
-    def work_window(self):
+    def work_window(self,result=False):
         """The window to work in, still there and without a question of its own in front of it. Such a question is for the person."""
         import win32gui,win32process,__main__ as host
         if not self.handle or not win32gui.IsWindow(self.handle):raise Stop("window")
         for h in rt.program_windows(self.handle):
             # Some small programs are a dialog themselves. A question belongs to another window.
             box=rt.message_box(h) if win32gui.GetWindow(h,4) else None
-            if box and box["text"] and len(box["buttons"])<=3:raise Stop("message")
+            # A box with one button asks nothing. When it is the window of the task itself, it may be the result, and the separate look decides that.
+            if box and box["text"] and len(box["buttons"])<=3 and not (result and h==self.handle and len(box["buttons"])==1):raise Stop("message")
         if not rt.quiet_mode(self.req) and (win32gui.IsIconic(self.handle) or win32gui.GetForegroundWindow()!=self.handle):
             try:rt.present_user_window(self.handle,host.window_identity(self.handle))
             except InterruptedError:raise
@@ -809,6 +810,10 @@ SHORT_WAYS=dict(TabItem=("select","invoke"),RadioButton=("select","invoke"),List
 
 def plain(text):return " ".join(str(text or "").replace("&","").split()).casefold()
 
+def same_kind(r):
+    """What a person cannot tell apart by name. A switch and the arrow beside it often have the same name; they differ in what they do."""
+    return r["kind"],plain(r["name"]),r.get("state") is None
+
 class Short(Runner):
     def __init__(self,source,emit,read):
         import win32gui
@@ -821,7 +826,7 @@ class Short(Runner):
         own=[h for h in rt.program_windows(self.handle) if h!=self.handle and (win32gui.GetWindow(h,4)==self.handle or h not in self.fronts)]
         return [*own,self.handle]
 
-    def look(self,seconds=2.5,settle=True):
+    def look(self,seconds=2.5,settle=True,far=True):
         """What can be used now, read twice alike, so that a window that still builds itself is not taken as it is."""
         import win32gui
         from pywinauto.uia_defines import IUIA
@@ -841,22 +846,23 @@ class Short(Runner):
             now=[(r["window"],r["kind"],r["name"],r.get("state")) for r in rows if r["kind"]!="Text"]
             if now and (now==before or not settle) or time.monotonic()>=until:break
             before=now;time.sleep(.3)
-        self.rows=rows;self.whole=whole;self.title=win32gui.GetWindowText(self.handle);self.folder=rt.shown_folder(self.handle);self.below=self.further()
+        self.rows=rows;self.whole=whole;self.title=win32gui.GetWindowText(self.handle);self.folder=rt.shown_folder(self.handle);self.below=self.further() if far else []
         return rows
 
     def further(self):
         """What stands outside the visible part and can be scrolled to, as the program itself says. A question, or what deletes, sends or pays, is only used where it can be seen."""
         from pywinauto.uia_defines import IUIA
-        near={(r["window"],r["kind"],r["name"],r["box"]) for r in self.rows};out=[]
+        near={(r["kind"],r["name"],r["box"]) for r in self.rows};seen=set();out=[]
         for h in self.places():
-            try:found,_=rt.shown_controls(IUIA().iuia.ElementFromHandle(h),FURTHER_KINDS,h,hidden=True,states=True)
+            try:found,_=rt.shown_controls(IUIA().iuia.ElementFromHandle(h),FURTHER_KINDS,h,hidden="only",states=True)
             except InterruptedError:raise
             except Exception:rt.check_cancellation();continue
             for r in found:
                 r=dict(r,window=h,kind=SHORT_KINDS.get(r["kind"],""),below=True)
-                if not r["name"] or r.get("enabled") is False or (h,r["kind"],r["name"],r["box"]) in near or self.confirms(r["name"]) or self.risky(r["name"]):continue
+                if not r["name"] or r.get("enabled") is False or (r["kind"],r["name"],r["box"]) in near or self.confirms(r["name"]) or self.risky(r["name"]):continue
                 try:
-                    if r["element"].GetCurrentPattern(10017):out.append(r) # ScrollItem
+                    mark=rt.cached_rid(r["element"]) # A dialog is seen inside its owner and as a window of its own. The own window comes first and counts.
+                    if not mark or mark not in seen:seen.add(mark);out.append(r)
                 except Exception:rt.check_cancellation()
         return out
 
@@ -864,10 +870,11 @@ class Short(Runner):
 
     def beyond(self,goal,most=1500):
         """The names further down or up, those that share a word with the request first."""
-        words={w for w in re.findall(r"\w{3,}",plain(goal))};here={(plain(r["name"]),r.get("state") is None) for r in self.usable()};lines=[];size=0
+        words={w for w in re.findall(r"\w{3,}",plain(goal))};here={(plain(r["name"]),r.get("state") is None) for r in self.usable()};lines=[];size=0;count={}
+        for r in self.below:count[same_kind(r)]=count.get(same_kind(r),0)+1
         for r in sorted(self.below,key=lambda r:-len(words&set(re.findall(r"\w{3,}",plain(r["name"]))))):
             if len(r["name"])>80 or rt.private_text(r["name"]) or (plain(r["name"]),r.get("state") is None) in here:continue
-            line=r["name"]+(" = "+("on" if r["state"] else "off") if r.get("state") is not None else "")+" (%s)"%r["kind"]
+            line=r["name"]+(" = "+("on" if r["state"] else "off") if r.get("state") is not None else "")+(", several" if count[same_kind(r)]>1 else "")+" (%s)"%r["kind"]
             if line in lines or size+len(line)>most:continue
             lines.append(line);size+=len(line)+2
         return "; ".join(lines)
@@ -875,8 +882,7 @@ class Short(Runner):
     def listing(self,most=6000):
         """The controls as the model reads them. What is private stays here."""
         lines=[];size=0;left=0;count={}
-        one=lambda r:(r["kind"],plain(r["name"]),r.get("state") is None) # A switch and the arrow beside it often have the same name. They are told apart by what they do.
-        for r in self.usable():count[one(r)]=count.get(one(r),0)+1
+        for r in [*self.usable(),*self.below]:count[same_kind(r)]=count.get(same_kind(r),0)+1 # Also when the others stand further down.
         for r in [*self.usable(),*[r for r in self.rows if r["kind"]=="Text"]]:
             name=r["name"];value=str(r.get("value") or "").strip()
             if r.get("password"):value="filled" if value else ""
@@ -886,7 +892,7 @@ class Short(Runner):
             if r.get("state") is not None and r["kind"] in ("CheckBox","Button"):line+=" = "+("on" if r["state"] else "off")
             elif value and plain(value)!=plain(name) and r["kind"] in ("Edit","ComboBox","Slider","Spinner","Text"):line+=" = "+value[:80]
             if r.get("chosen"):line+=", chosen"
-            if count.get(one(r),0)>1:line+=", several"
+            if count.get(same_kind(r),0)>1:line+=", several"
             if r.get("enabled") is False:line+=", disabled"
             line+=" (%s)"%r["kind"]
             if line in lines:continue
@@ -907,6 +913,7 @@ class Short(Runner):
             if rows and (rows[0].get("state") is not None)!=switch and not rows[0].get("below"):
                 other=[r for r in self.below if far and plain(r["name"])==plain(rows[0]["name"]) and (r.get("state") is not None)==switch]
                 if len(other)==1:return other[0]
+            if rows and not rows[0].get("below") and any(same_kind(r)==same_kind(rows[0]) for r in self.below):raise Stop("several")
             if rows:return rows[0]
         return None
 
@@ -921,6 +928,32 @@ class Short(Runner):
         return web or not self.whole or any(re.search(rt.spoken("short_risky"),t,re.I) or re.search(rt.spoken("short_warns"),t,re.I) or t.rstrip().endswith(("?","\u061f")) for t in (self.title,*[r["name"] for r in self.rows]))
 
     def confirms(self,name):return bool(re.fullmatch(rt.spoken("short_confirm"),plain(name),re.I))
+
+    def came(self,since,wait):
+        """A window of another program that the last step brought to the front, such as the page that a link opened. 0: none. What the person put there is not it."""
+        import win32gui
+        if rt.quiet_mode(self.req):return 0
+        until=time.monotonic()+wait
+        try:
+            while True:
+                rt.check_cancellation();front=rt.front_window(self.req)
+                if not win32gui.IsWindow(self.handle) or not win32gui.IsWindowVisible(self.handle) or win32gui.IsIconic(self.handle) or rt.ensure_input_monitor().touched>since:return 0
+                if front and front[0]!=self.handle and win32gui.GetWindowLong(front[0],-16)&0xC00000==0xC00000:return front[0]
+                if time.monotonic()>=until:return 0
+                time.sleep(.1)
+        except InterruptedError:raise
+        except Exception:rt.check_cancellation();return 0
+
+    def meant(self,names,do):
+        """The very controls that these names mean in the last look. The same name on another page is another control."""
+        out=[]
+        for n in names:
+            try:row=self.match(n,switch=do=="switch")
+            except Stop:row=None
+            try:out.append(row and (row["window"],row["kind"],rt.element_rid(row["element"])))
+            except InterruptedError:raise
+            except Exception:rt.check_cancellation();out.append((row["window"],"gone"))
+        return out
 
     def question(self):
         """All words of the windows that hold an OK, a Yes or a Continue. An answer is pressed only while these are still the same."""
@@ -938,8 +971,10 @@ class Short(Runner):
         target=rt.bind_observation_window(host.window_identity(row["window"]),self.req)
         page=self.call("control_list",target=target,query=row["name"],limit=20)
         rows=[r for r in page.get("items") or [] if plain(r.get("label"))==plain(row["name"]) and r.get("role")==row["kind"]]
-        if len(rows)>1:
-            # Several with one name: exactly the one that was read is taken.
+        if len(rows)>1 or rows and (row.get("below") or (rows[0].get("now") is None)!=(row.get("state") is None)):
+            # A switch and the arrow beside it are told apart by what they do. Equal ones are never guessed, and in doubt it must be exactly the one that was read.
+            if len(rows)>1:rows=[r for r in rows if (r.get("now") is None)==(row.get("state") is None)]
+            if len(rows)>1:raise Stop("several")
             known=self.req.get("_uia_control_refs") or {};own=rt.element_rid(row["element"])
             rows=[r for r in rows if own and r.get("ref") in known and rt.element_rid(known[r["ref"]][0].element_info.element)==own]
         if len(rows)!=1 or page.get("next_offset") is not None:raise Stop("name")
@@ -957,12 +992,12 @@ class Short(Runner):
     def press(self,names):
         """Press these names in order. What appears only later is waited for and looked up then, without asking the model again."""
         if any(self.risky(re.sub(r"\s*\(\w+\)$","",n)) for n in names):raise Stop("risky")
-        pid=self.work_window();left=list(names);sent=[]
+        pid=self.work_window();left=list(names);sent=[];was=None;stands=lambda:(self.handle,[(r["window"],r["kind"],r["name"],r.get("state"),r.get("chosen")) for r in self.usable()])
         try:
             while left:
                 rt.check_cancellation();until=time.monotonic()+3;row=self.match(left[0],far=not sent)
-                while row is None and sent and time.monotonic()<until:time.sleep(.15);self.follow(pid);self.look(.4);row=self.match(left[0],far=False)
-                if row is None:row=self.match(left[0])
+                while row is None and sent and time.monotonic()<until:time.sleep(.15);self.follow(pid);self.look(.4,far=False);row=self.match(left[0],far=False)
+                if sent:self.below=self.further();row=self.match(left[0],far=was!=stands()) # While the window stands as before the last press, the next page may only be slow. Then nothing further down on the old one is taken.
                 if row is None:raise Stop("name")
                 if sent:
                     # A question that the last press opened is read before its button is pressed.
@@ -980,7 +1015,7 @@ class Short(Runner):
                     if more is None or self.confirms(more["name"]) or more["kind"] not in SHORT_ROW or more["window"]!=row["window"] or more.get("enabled") is False or more.get("state") is not None:break
                     group.append(more)
                 if row["kind"]=="RadioButton" and row.get("chosen"):sent.append(row["name"]);left=left[1:];continue # It stands so already.
-                self.act(row,[r["name"] for r in group[1:]])
+                was=stands();self.act(row,[r["name"] for r in group[1:]])
                 sent+=[r["name"] for r in group];left=left[len(group):]
                 self.follow(pid)
         except InterruptedError:raise
@@ -998,8 +1033,10 @@ class Short(Runner):
     def open(self,name):
         """Go into one folder, file or entry, or start a program that the request names."""
         import win32gui
-        row=self.match(name);bare=re.sub(r"\s*\(\w+\)$","",name)
+        row=self.match(name,far=False);bare=re.sub(r"\s*\(\w+\)$","",name)
         if self.risky(bare):raise Stop("risky")
+        # A program that the request names is started. Only an entry of a list further down comes before it, never a link.
+        if row is None and (any(r["kind"] in ("ListItem","TreeItem") and plain(r["name"])==plain(bare) for r in self.below) or not rt.tab_named(str(self.source.get("goal") or ""),bare)):row=self.match(name)
         if row is None:
             # A text of the window is no program to look for.
             if any(plain(r["name"])==plain(bare) for r in self.rows):raise Stop("name")
@@ -1026,6 +1063,8 @@ class Short(Runner):
         if used and used!=self.handle and win32gui.IsWindow(used) and used==win32gui.GetForegroundWindow():self.handle=used
         else:self.follow(pid)
 
+NOTHING_CHANGED="nothing changed that can be read"
+
 def short_difference(title,before,runner):
     """What the last step changed, in one line of facts."""
     key=lambda r:(r["kind"],r["name"]);old={key(r):(r.get("state"),str(r.get("value") or ""),r.get("chosen")) for r in before};new={key(r):(r.get("state"),str(r.get("value") or ""),r.get("chosen")) for r in runner.rows}
@@ -1033,7 +1072,7 @@ def short_difference(title,before,runner):
     parts=["window is now "+runner.title[:80]] if runner.title!=title and not rt.private_text(runner.title) else []
     for word,keys in (("new",[k for k in new if k not in old]),("gone",[k for k in old if k not in new]),("changed",[k for k in new if k in old and new[k]!=old[k]])):
         if keys and names(keys):parts.append(word+": "+names(keys))
-    return "; ".join(parts) or "nothing changed that can be read"
+    return "; ".join(parts) or NOTHING_CHANGED
 
 def short_fits(req):
     """Why this request is not for the short way, or nothing. No model is asked."""
@@ -1083,7 +1122,10 @@ def short(req,emit,read,ask,see,judge):
                 import __main__ as host
                 rt.bind_observation_window(host.window_identity(runner.handle),source);row=see(source);found=judge(source,row,dict(original=goal,**({"conversation_so_far":said_before} if said_before else {}))) if row else None
             except InterruptedError:raise
-            except (rt.PlanningExpired,rt.StreamProtocolError,OSError,ValueError,KeyError):rt.check_cancellation();found=None
+            except (rt.PlanningExpired,rt.StreamProtocolError,OSError,ValueError,KeyError) as exc:
+                rt.check_cancellation();found=None
+                # An outside agent that let the whole wait pass is gone. It is not waited for a second time.
+                if brain and isinstance(exc,(rt.PlanningExpired,rt.StreamProtocolError)) and time.monotonic()-at>=rt.BRAIN_STEP_SECONDS-1:raise
             if found or source.get("_assessment_missing"):break # Only a technical failure is looked at once more.
         rt.diagnostic("short_done",code_proof=there,look_verdict=bool(found),duration_ms=round((time.monotonic()-at)*1000))
         if found:
@@ -1093,7 +1135,7 @@ def short(req,emit,read,ask,see,judge):
         return False if verdicts>1 or not missing else None
     def in_front():
         """After a long thought the window may lie behind another one. Nothing is called finished while a question stands in front of it."""
-        try:runner.work_window();return ""
+        try:runner.work_window(True);return ""
         except InterruptedError:raise
         except Exception as exc:rt.check_cancellation();return stopped(exc).stage
     def rules():
@@ -1117,7 +1159,7 @@ def short(req,emit,read,ask,see,judge):
         rt.check_cancellation()
         packet=dict(request=goal,**({"parts":parts} if parts else {}),window="" if rt.private_text(runner.title) else runner.title[:120],controls=runner.listing(),**({"further":further} if (further:=runner.beyond(goal)) else {}),**({"steps":done[-8:]} if done else {}),**({"failed":failed[-6:]} if failed else {}),**({"missing":missing} if missing else {}))
         if brain:
-            if runner.handle!=ruled:taught=rules();ruled=runner.handle
+            if (runner.handle,runner.title)!=ruled:taught=rules();ruled=(runner.handle,runner.title) # Another page in the same tab may be another site.
             packet.update(**({"before":said_before} if said_before else {}),**({"taught":taught} if taught else {}))
         try:said=timed("model_ms",ask,SHORT_RULE+SHORT_BRAIN if brain else SHORT_RULE,packet)
         except (ValueError,TypeError,KeyError):said=None
@@ -1130,11 +1172,12 @@ def short(req,emit,read,ask,see,judge):
         if do=="other":return hand_over("other")
         if brain and spent["model_ms"]>1500:
             # The window was read before the agent began to think. It is read again, and an OK is not given to a question that the agent never saw.
-            answers=do=="press" and any(runner.confirms(re.sub(r"\s*\(\w+\)$","",n)) for n in names);stood=runner.question()
+            spot=lambda:(runner.folder,re.sub(r"[\W\d_]+","",runner.title));place=spot();meant=runner.meant(names,do)
+            answers=do in ("press","open") and any(runner.confirms(re.sub(r"\s*\(\w+\)$","",n)) for n in names);stood=runner.question()
             try:rt.yield_to_person("yak.control_action",runner.watch);timed("look_ms",runner.look,1,False)
             except InterruptedError:raise
             except Exception:rt.check_cancellation();return hand_over("no_look")
-            if answers and stood!=runner.question():
+            if answers and stood!=runner.question() or do in ("press","open","switch") and (spot()!=place or any(a and a!=b for a,b in zip(meant,runner.meant(names,do)))):
                 changed+=1;rt.diagnostic("short_step",number=number,kind="changed",**spent)
                 if changed>1:return hand_over("changed")
                 missing="The window changed while you were deciding, so nothing was pressed. Decide again from controls.";continue
@@ -1153,6 +1196,7 @@ def short(req,emit,read,ask,see,judge):
         text=", ".join(names);line=do+" "+text+(" "+state if do=="switch" else "");before=runner.rows;title=runner.title
         if line in tried:return hand_over("repeated")
         emit("toolStep",label(dict(do="press" if do=="switch" else do,name=", ".join(re.sub(r"\s*\((?:%s)\)$"%"|".join(SHORT_KINDS.values()),"",n) for n in names)[:120])))
+        pressed=time.monotonic()
         try:timed("act_ms",runner.press if do=="press" else runner.switch if do=="switch" else runner.open,*([names] if do=="press" else [names[0],state] if do=="switch" else [names[0]]))
         except InterruptedError:raise
         except Exception as exc:
@@ -1175,6 +1219,7 @@ def short(req,emit,read,ask,see,judge):
             timed("look_ms",runner.look)
             # A dialog may come a moment after the press.
             at=runner.handle;runner.follow(win32process.GetWindowThreadProcessId(at)[1])
+            if runner.handle==at:runner.handle=runner.came(pressed,1.5 if short_difference(title,before,runner)==NOTHING_CHANGED else 0) or at
             if runner.handle!=at:timed("look_ms",runner.look)
         except InterruptedError:raise
         except Exception:rt.check_cancellation();note("app_open" if do=="open" else "control_action",names);return hand_over("no_look")

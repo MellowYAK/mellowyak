@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.869 Quick way: safer choice between controls with one name
+2026-12-31. From alpha.868. ﻿A review of the quick way found faults that could press the wrong thing; they are repaired. A name that stands more than once, also further down the page, is never guessed. A control outside the visible part is used only when it is exactly the one that was read. A button behind a dialog or a waiting shade is not pressed. When a page or folder changed while the model was thinking, nothing is pressed and it is asked again. A request to open a program starts the program and does not follow a link further down. A window of another program that a step opened is worked in next instead of being covered. Reading what stands further down now takes a few hundredths of a second. An outside brain that stops answering is not waited for twice in the final look.
+
 ### Alpha.868 The quick way reaches what stands further down the page
 2026-12-31. From alpha.867. The short question now also names what stands outside the visible part of a window, and Yak scrolls there by itself. A switch and the arrow beside it with the same name are told apart. Arrows that only open and close can be pressed too.
 
