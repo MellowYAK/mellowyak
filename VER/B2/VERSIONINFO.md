@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.863 Yak knows which folder is open, and Studio ranks unproven settings behind proven ones
+2026-12-31. From alpha.862. Yak now gets the place of an open file window and the names in it, and moves a file at once into a folder that lies beside the open one. In Yak Studio, a setting that answered only half of the questions right no longer stands before settings that are known to answer well.
+
 ### Alpha.862 A plain press leaves a switch alone in every program
 2026-12-31. From alpha.861. Pressing a name no longer turns a switch that changes a setting, in any program or on any page. A switch is turned only when the request asks for on or off, and Yak looks for the page or entry of the same name instead.
 

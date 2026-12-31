@@ -1660,7 +1660,12 @@ def file_work_plan(plan,folder):
     if plan["work"]=="enter":return dict(source=Path(folder),target=Path(folder)/name,name=name,into=name) if entries[name][0] else None
     if plan["work"]!="rename":
         into=named_entry(entries,plan["b"],True)
-        if not into or into==name:return None
+        if into==name:return None
+        if not into and plan["work"]=="move":
+            # The folder can also lie beside the one that is shown.
+            beside=folders_beside(folder);near=named_entry({n:(True,0) for n in beside},plan["b"],True)
+            if near:return dict(source=Path(folder)/name,target=Path(folder).parent/near/name,name=name,into=near,beside=True) if not (Path(folder).parent/near/name).exists() else None
+        if not into:return None
         path=Path(folder)/into/name
     else:
         raw=plan["b"].strip();new=raw.strip("\"'")
@@ -2029,10 +2034,11 @@ def instant_command(source,emit,read):
                 emit("answer",tr("instant.opened_quietly",plan["path"].name or str(plan["path"])));return True
             emit("answer",tr("instant.opened",plan["path"].name or str(plan["path"])));return True
         if kind=="file_work":
-            used=program_in_use(req) or {};folder=used.get("folder");work=file_work_plan(plan,folder) if folder else None
+            used=program_in_use(req) or looking_at(req) or {};folder=used.get("folder") or used and shown_folder(used["window_handle"]);work=file_work_plan(plan,folder) if folder else None
             if not work:return False
             # This mode changes files only through the desktop itself, so the same work is done there with mouse and keyboard.
             visible=desktop_mode(req)==2
+            if visible and work.get("beside"):return False
             mark("look")
             if plan["work"]=="enter":
                 sent=True;good=show_folder(used["window_handle"],work["target"])
@@ -2681,6 +2687,24 @@ def folder_entries(folder):
             if len(found)>=3000:raise ValueError("Large folder")
             found[item.name]=(item.is_dir(follow_symlinks=False),os.stat(item.path,follow_symlinks=False).st_ino)
     return found
+
+def folders_beside(folder):
+    """The names of the folders that lie in the same place as this one."""
+    place=Path(folder)
+    if place.parent==place:return []
+    try:return [n for n,(directory,_) in folder_entries(place.parent).items() if directory and n.casefold()!=place.name.casefold()]
+    except (OSError,ValueError):return []
+
+def folder_facts(handle,goal):
+    """Where a file window stands and what lies in it, so that nobody has to search the disk for what the person sees. A folder beside it only when the request names it."""
+    try:
+        folder=shown_folder(handle)
+        if not folder:return {}
+        entries=folder_entries(folder);said=str(goal or "").casefold();named=lambda n:n.casefold() in said or len(Path(n).stem)>2 and Path(n).stem.casefold() in said
+        names=sorted(entries,key=lambda n:(not named(n),n.casefold()));beside=[n for n in folders_beside(folder) if n.casefold() in said][:10]
+        return dict(folder=folder,in_this_folder=[n+("\\" if entries[n][0] else "") for n in names[:40]],**({"entries_in_all":len(names)} if len(names)>40 else {}),**({"folders_beside_it":[str(Path(folder).parent/n) for n in beside]} if beside else {}))
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("folder_facts_failed",type=type(exc).__name__);return {}
 
 def folder_change(view,operation):
     """What an action in a file window did on the disk: moved into a folder shown there, renamed, new or gone. None when nothing changed there."""
@@ -9872,6 +9896,7 @@ def goal_context(req):
             if largest:current["largest_on_this_page"]=dict(links=largest,note="By the room they take on the screen. The main story, headline or offer of a page is the largest one, not the first in the list and not a line of short news at the top. An advertisement can be large too: judge by its words.")
         heard=[] if current["minimized"] else heard_on_screen(req,current["window_handle"])
         if heard:current["said_in_another_language"]=dict(names=heard,note=HEARD_NOTE)
+        if not current["minimized"]:current.update(folder_facts(current["window_handle"],req["goal"]))
         packet["program_in_use"]=with_window_target(req,current)
         req["_in_use_window"]=current["window_handle"]
         glide_to_named_control(req,None if current["minimized"] else current["window_handle"])
@@ -9897,6 +9922,7 @@ def goal_context(req):
             if labels:seen["visible_now"]=labels
         heard=heard_on_screen(req,seen["window_handle"]) if not current else []
         if heard:seen["said_in_another_language"]=dict(names=heard,note=HEARD_NOTE)
+        seen.update(folder_facts(seen["window_handle"],req["goal"]))
         packet["looking_at"]=with_window_target(req,seen)
         # After a dialog was closed no window is in use any more. The one the person was just looking at takes its place,
         # so that it comes back to the front when the task looks at it.

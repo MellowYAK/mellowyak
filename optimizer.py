@@ -341,7 +341,7 @@ def choose(rows,objective,least=.03,right=0):
         # The answer check is passed or not: a row checked with more questions does not beat a faster row that passed too.
         this=bench.order(row,value)
         if best:that=bench.order(best,score(best,objective,floor))
-        if not best or this[1]<that[1] or (this[1]==that[1] and this[2]*(1 if best.get("older") and not row.get("older") else 1+least)<that[2]):best=row
+        if not best or this[:-1]<that[:-1] or (this[:-1]==that[:-1] and this[-1]*(1 if best.get("older") and not row.get("older") else 1+least)<that[-1]):best=row
     return best
 
 def counters(category,counter,instance="*"):

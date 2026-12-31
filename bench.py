@@ -49,7 +49,8 @@ def order(row,value=None):
     """The one order of every list and every winner, the smallest first. An estimate from an earlier test stands before a real
     measurement only when it is clearly better, because a few percent are within what an estimate can be off."""
     value=row.get("step") if value is None else value
-    return (not row.get("ok",True),not passed(row),(value or 9999)*(1.08 if row.get("older") else 1))
+    # Half of the answers right and never looked at more closely: that stands behind everything that is known to answer well, however quick it is.
+    return (not row.get("ok",True),not passed(row),row.get("quality") is None and row.get("right")==1,(value or 9999)*(1.08 if row.get("older") else 1))
 def scaled(row,wrote=None):
     if row.get("bench")==VERSION or not row.get("ok") or not row.get("reading") or not row.get("writing"):return row
     row=dict(row,older=True,wrote=wrote or WROTE,quality=None if (wrote or WROTE)>WROTE else row.get("quality") or None); # The earlier questions cut a thinking model off, so their result says nothing.

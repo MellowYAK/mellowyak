@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.863 Yak knows which folder is open, and Studio ranks unproven settings behind proven ones
+2026-12-31. From alpha.862. Yak now gets the place of an open file window and the names in it, and moves a file at once into a folder that lies beside the open one. In Yak Studio, a setting that answered only half of the questions right no longer stands before settings that are known to answer well.
+
 ### Alpha.862 A plain press leaves a switch alone in every program
 2026-12-31. From alpha.861. Pressing a name no longer turns a switch that changes a setting, in any program or on any page. A switch is turned only when the request asks for on or off, and Yak looks for the page or entry of the same name instead.
 
