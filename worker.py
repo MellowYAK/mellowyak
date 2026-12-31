@@ -617,8 +617,9 @@ def window_owner_chain(binding,allow_hidden=False):
         if not hwnd:break
         if hwnd in seen:raise DesktopUnavailable("desktop.identity")
         seen.add(hwnd)
-        owner=read_window_identity(hwnd,require_visible=not allow_hidden)
-        result.append(owner)
+        # Old Control Panel pages and many small programs hang on an owner that is never shown. It is no window to work in, and no fault either.
+        shown=win32gui.IsWindowVisible(hwnd);owner=read_window_identity(hwnd,require_visible=False)
+        if shown or allow_hidden:result.append(owner)
     check_identity(binding,allow_hidden=allow_hidden)
     return result
 

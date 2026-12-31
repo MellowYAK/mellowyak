@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.867 Yak can look at old Control Panel windows (now really)
+2026-12-31. From alpha.866. Windows such as Date and Time or Mouse Properties belong to a window that is never shown. Yak could press in them but refused to look at the result, so it could not say that it had succeeded. It now looks at them like at any other window. Version 866 named this repair, but it was missing there.
+
 ### Alpha.866 Yak can look at old Control Panel windows
 2026-12-31. From alpha.865. Windows such as Date and Time or Mouse Properties belong to a window that is never shown. Yak could press in them but refused to look at the result, so it could not say that it had succeeded. It now looks at them like at any other window.
 
