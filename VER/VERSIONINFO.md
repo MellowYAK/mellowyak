@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.848 Vision path polish: values beside each change, vision setup in the model list
+2026-12-31. From alpha.847. ﻿Summary says that it is reading instead of not tested; each change shows its value so that two rows never look the same; the model list shows the vision setup when the model is only the eyes; progress bar in the Studio colour. Measured: picture 1600 wide finds 20/20 in 2.30 s on the RTX 3050. The width search was cut off by a restart request of the PC at 03:10 and continues from its last finished round.
+
 ### Alpha.847 Studio asks what the model is for; vision settings search in the main path
 2026-12-31. From alpha.846. ﻿The Model page asks whether the model works on the computer or only finds things on the screen, and the menu, model list, step 2 and Summary follow. New page with everything Studio can do. Vision search: accuracy first, halving search of the picture width, slow settings stop after one round, run any test again, history tab. Result for GUI-Owl 1.5 8B Q5 on the RTX 3050: q8_0 cache 20/20 in 3.39 s; picture 1280 wide 1.49 s but 18/20; widths between are still to be measured.
 

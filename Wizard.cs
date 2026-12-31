@@ -138,8 +138,8 @@ sealed partial class Calibration {
                     Number(m,"fastest_step")>0 && (Number(m,"in_use_step")<=0 || Number(m,"fastest_step")<Number(m,"in_use_step")*.97 && Number(m,"fastest_step").ToString("0.0")!=Number(m,"in_use_step").ToString("0.0"))?String.Format(L("say.fastest_known"),String.Format(L("report.seconds"),Number(m,"fastest_step").ToString("0.0",CultureInfo.CurrentCulture))):"");
             if(ForEyes)text=text.Split('\n')[0]+"\n"+SightOf(name);
             var more=Sizes.Of(m,L)+" · "+L(Yes(m,"sees")?"say.sees":"say.blind")+" · "+Skilled(m)+(Number(m,"tried")>0?" · "+String.Format(L("say.configs_measured"),Value(m,"tried")):"")+(Number(m,"best_writing")>0?"\n"+String.Format(L("say.best_speed"),Value(m,"best_reading"),Value(m,"best_writing"),FirstWord(m))+(Value(m,"best_quality")!=""?" · "+String.Format(L("say.best_quality"),Value(m,"best_quality")):" · "+String.Format(L("say.best_right"),Value(m,"best_right"),Value(m,"best_of"))):"")+(Value(m,"fit")=="too_big"?" · "+L("say.too_big"):Value(m,"fit")!="card"?" · "+L("say.slow_here"):"");
-            var used=Part(m,"best_layout");
-            var below=new StackPanel();if(used!=null)below.Children.Add(SetupStrip(used,Part(m,"best_result")));
+            var used=Part(m,"best_layout");if(ForEyes)used=Part(Part(Part(sightAll,"best"),name),"layout");
+            var below=new StackPanel();if(used!=null)below.Children.Add(SetupStrip(used,ForEyes?null:Part(m,"best_result")));
             var moreText=T(Short(name)+"\n"+more,13,"Soft");moreText.TextWrapping=TextWrapping.Wrap;moreText.Margin=new Thickness(0,4,0,0);
             // A plain button inside the row opens the details in place: it does not choose the row or draw the page again.
             bool isOpen=openDetails.Contains(name);moreText.Visibility=isOpen?Visibility.Visible:Visibility.Collapsed;

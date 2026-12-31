@@ -237,7 +237,7 @@ def everything():
     out=[];best={}
     for model,found in engine.read(STORE).items():
         out+=[dict(r,model=model) for r in found];top=next(iter(ranked(rows(model))),None)
-        if top:best[model]=dict(hits=top["hits"],asked=top["asked"],seconds=top["seconds"])
+        if top:best[model]=dict(hits=top["hits"],asked=top["asked"],seconds=top["seconds"],layout=top["layout"])
     return dict(rows=sorted(out,key=lambda r:r["time"],reverse=True),best=best)
 def told(model):
     about=history.facts(model);found=placed(rows(model));data=known_set();line=""

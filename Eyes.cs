@@ -78,7 +78,7 @@ sealed partial class Calibration {
     // What was changed, in plain words. The exact value stands in the details.
     string SightChange(Data change,string stage){
         if(change==null || change.Count==0)return L("eyes.default");
-        return String.Join(" + ",change.Select(p=>L("eyes.did_"+p.Key+(p.Key=="pack" || p.Key=="flash"?"_"+Plain(p.Value):""))).Distinct());
+        return String.Join(" + ",change.Select(p=>L("eyes.did_"+p.Key+(p.Key=="pack" || p.Key=="flash"?"_"+Plain(p.Value):""))+(p.Key=="pack" || p.Key=="flash"?"":" ("+Plain(p.Value)+")")).Distinct());
     }
     string SightExact(Data change){return change==null || change.Count==0?"":String.Join(" · ",change.Select(p=>String.Format(L("eyes.set_"+p.Key),Plain(p.Value)=="on" || Plain(p.Value)=="off"?L("eyes."+Plain(p.Value)):Plain(p.Value))));}
     string SightMemory(Data r){var m=Part(r,"memory");return m==null?"":String.Join(" + ",m.Where(p=>Number(m,p.Key)>=300).Select(p=>CardName(pc,p.Key)+" "+String.Format(L("size.short"),(Number(m,p.Key)/1024).ToString("0.0",CultureInfo.CurrentCulture))));}
@@ -140,7 +140,7 @@ sealed partial class Calibration {
         var box=new StackPanel();box.Children.Add(T(L("run.now_testing"),15,"Soft",true,2));var stage=T(sightStage==""?L("wizard.starting"):sightStage,20,"Text",true,6);AutomationProperties.SetLiveSetting(stage,AutomationLiveSetting.Polite);box.Children.Add(stage);
         if(sightTry!=null){
             box.Children.Add(SetupStrip(Part(sightTry,"layout"),sightTry));
-            var bar=new ProgressBar {Height=9,Minimum=0,Maximum=Math.Max(1,job.Total),Value=job.Done,Margin=new Thickness(0,12,0,8)};AutomationProperties.SetName(bar,L("run.progress"));box.Children.Add(bar);
+            var bar=new ProgressBar {Height=9,Minimum=0,Maximum=Math.Max(1,job.Total),Value=job.Done,Margin=new Thickness(0,12,0,8)};bar.SetResourceReference(Control.ForegroundProperty,"Accent");AutomationProperties.SetName(bar,L("run.progress"));box.Children.Add(bar);
             double pace=sightNow==null?0:Number(sightNow,"seconds");
             box.Children.Add(T(sightNow==null?L("eyes.loading"):String.Format(L("eyes.live"),Value(sightNow,"turn"),Value(sightNow,"turns"),job.Done,job.Total),15,"Text",false,2));
             if(sightNow!=null){
@@ -202,7 +202,7 @@ sealed partial class Calibration {
         NeedSight();var best=Rows(sight,"rows").FirstOrDefault(r=>Value(r,"place")=="1");
         Put(Group(new[]{
             Entry(L("nav.model")+" · "+Nice(model),L("role.eyes"),L("role.only_eyes"),B(L("btn.change_model"),delegate {Go("model");})),
-            Entry(L("nav.speed")+" · "+(best==null?L("eyes.not_yet"):SightLine(best)),best==null?"":Joined(" · ",SightPlace(Value(best,"setup")),SightChange(Part(best,"change"),""),Value(sight,"saved")==Value(best,"key")?L("eyes.saved"):""),"",B(L(best==null?"eyes.start_short":"eyes.results"),delegate {OpenPart("speed");},"Plain","OpenSight")),
+            Entry(L("nav.speed")+" · "+(best==null?L(sight==null?"say.reading_result":"eyes.not_yet"):SightLine(best)),best==null?"":Joined(" · ",SightPlace(Value(best,"setup")),SightChange(Part(best,"change"),""),Value(sight,"saved")==Value(best,"key")?L("eyes.saved"):""),"",B(L(best==null?"eyes.start_short":"eyes.results"),delegate {OpenPart("speed");},"Plain","OpenSight")),
             Entry(L("nav.skills"),L("role.not_needed_short"),"")}));
         Left(B(L("btn.another_model"),delegate {Go("model");}));
     }
