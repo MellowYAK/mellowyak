@@ -938,6 +938,8 @@ class Short(Runner):
         row=self.match(name);bare=re.sub(r"\s*\(\w+\)$","",name)
         if self.risky(bare):raise Stop("risky")
         if row is None:
+            # A text of the window is no program to look for.
+            if any(plain(r["name"])==plain(bare) for r in self.rows):raise Stop("name")
             if not rt.tab_named(str(self.source.get("goal") or ""),bare):raise Stop("name")
             self.do_open(dict(do="open",name=bare),());return
         pid=self.work_window()

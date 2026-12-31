@@ -7789,6 +7789,7 @@ def read_ahead(look):
     global _ahead
     if not _last_request or look.get("ahead") is not True or input_waiting():return
     req=json.loads(_last_request)
+    if req.get("shortWay") is True:return # The quick way asks short questions. Reading the long instruction ahead would only make it wait.
     if req.get("provider") or req.get("llama") or not req.get("directVisualProfile") or req.get("readOnly") or rt.brain_mode():return
     req.update(photo="",document="")
     try:

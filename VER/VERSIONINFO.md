@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.859 The quick way no longer waits for the long instruction
+2026-12-31. From alpha.858. With the quick way for plain steps on, the model no longer reads the long instruction ahead when the person turns to Yak. That reading could not be stopped and held up the request by about 23 seconds. A Clear button in a calculator and the Hebrew zero are plain buttons again. A text of the window is no longer looked for as a program.
+
 ### Alpha.858 Yak looks behind menus for a place to go to
 2026-12-31. From alpha.857. When the person asks to switch or go to something that is not in the window, Yak now looks for it behind menus and tabs instead of giving up with a question. A named button that is missing is still not replaced by another one. The quick way for plain steps, on trial, now also takes requests without a known action word, such as working something out in Calculator.
 
