@@ -166,7 +166,7 @@ sealed partial class Calibration {
             grid.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});int place=(int)Number(r,"place");bool ok=Yes(r,"ok");
             var line=new Border {Height=1,VerticalAlignment=VerticalAlignment.Top};line.SetResourceReference(Border.BackgroundProperty,"Line");Grid.SetRow(line,grid.RowDefinitions.Count-1);Grid.SetColumnSpan(line,play?6:5);grid.Children.Add(line);
             bool shared=place>0 && place==before;before=place;if(place>=1 && place<=3 && !shared)cell(0,Medal(place));else {var n=word(place>0?place.ToString():"–","Soft",false);n.HorizontalAlignment=HorizontalAlignment.Center;cell(0,n);}
-            cell(1,word(SightPlace(Value(r,"setup")),"Text",place==1));cell(2,word(SightChange(Part(r,"change"),Value(r,"stage")),"Text",place==1));cell(3,word(ok?SightCount(r):SightWhy(r),ok?"Text":"Danger",place==1));cell(4,word(ok?SightTime(Number(r,"seconds")):"–","Text",place==1));
+            cell(1,word(SightPlace(Value(r,"setup")),"Text",place==1));cell(2,word(SightChange(Part(r,"change"),Value(r,"stage"))+(play && ok && Value(r,"key")==Value(sight,"saved")?"\n"+L("eyes.saved"):""),"Text",place==1));cell(3,word(ok?SightCount(r):SightWhy(r),ok?"Text":"Danger",place==1));cell(4,word(ok?SightTime(Number(r,"seconds")):"–","Text",place==1));
             if(play){string key=Value(r,"key"),long_=ok?SightLong(SightRuns(r)):"";var again=B("▶ "+long_,delegate {RunSight("--eyes-again "+key);},"Plain","SightPlay_"+key.Substring(0,Math.Min(6,key.Length)),L("eyes.play")+": "+SightPlace(Value(r,"setup"))+" · "+SightChange(Part(r,"change"),"")+(long_==""?"":", "+String.Format(L("eyes.takes"),long_)));again.IsEnabled=job==null;again.Margin=new Thickness(4,4,4,4);again.Padding=new Thickness(8,4,8,4);again.HorizontalAlignment=HorizontalAlignment.Left;cell(5,again);}
         }
         return Frame(grid);
@@ -182,9 +182,14 @@ sealed partial class Calibration {
             card.Children.Add(T(SightLine(best),28,"Text",true,6));card.Children.Add(SetupStrip(Part(best,"layout"),best));card.Children.Add(T(SightChange(Part(best,"change"),""),16,"Text",true,2));
             card.Children.Add(T(Joined(" ",String.Format(L("eyes.found_all"),SightCount(best)),SightGain(best,rows)),15,"Text",false,10));
             if(Yes(best,"tight"))card.Children.Add(Notice("warn",L("eyes.tight"),L("eyes.tight_help")));
-            bool kept=Value(sight,"saved")==Value(best,"key");if(kept)card.Children.Add(T(L("eyes.saved"),15,"goodText",true,0));
-            else {string id=Value(best,"key");card.Children.Add(Buttons(B(L("eyes.save"),delegate {string asked=model;Ask("models.py","--eyes-list \""+model+"\" --eyes-save "+id,false,delegate(Data r){TakeSight(r,asked);},delegate {});},"Primary","SightSave")));}
+            var roomy=Value(sight,"roomy")==""?null:rows.FirstOrDefault(r=>Value(r,"key")==Value(sight,"roomy"));
+            card.Children.Add(SightKeep(best,L("eyes.save"),roomy==null?"Primary":"Plain","SightSave"));
             var frame=Frame(card,"Page","Accent",18);frame.BorderThickness=new Thickness(2);Put(frame);
+            if(roomy!=null){
+                var other=new StackPanel();other.Children.Add(T(L("eyes.roomy"),16,"Soft",true,4));other.Children.Add(T(SightLine(roomy),20,"Text",true,6));other.Children.Add(SetupStrip(Part(roomy,"layout"),roomy));
+                if(SightChange(Part(roomy,"change"),"")!="")other.Children.Add(T(SightChange(Part(roomy,"change"),""),16,"Text",true,2));
+                other.Children.Add(T(L("eyes.roomy_help"),15,"Text",false,10));other.Children.Add(SightKeep(roomy,L("eyes.save_roomy"),"Primary","SightSaveRoomy"));Put(Frame(other,"Page","Line",18));
+            }
         }
         if(Yes(sight,"more")){var further=B(L("eyes.more"),delegate {RunSight("--eyes-more");},"Plain","SightMore");further.IsEnabled=job==null;Put(Group(new[]{Entry(L("eyes.more_head"),L("eyes.more_help"),"",further)}));}
         Put(T(L("eyes.rule"),15,"Soft",false,12));Put(SightTable(rows,true));
@@ -194,12 +199,17 @@ sealed partial class Calibration {
         inside.Children.Add(T(L("eyes.by_kind"),16,"Text",true,6));
         inside.Children.Add(LiveTable(new[]{L("eyes.col_where"),L("eyes.col_change")}.Concat(kinds.Select(k=>L("eyes.kind_"+k))).ToArray(),new[]{1.5,2.0,1.0,1.2,1.2,1.2},good.Select(r=>new Line {Cells=new[]{SightPlace(Value(r,"setup")),SightChange(Part(r,"change"),"")}.Concat(kinds.Select(k=>{var n=Strings(Part(r,"groups"),k).ToList();return n.Count<2?"":String.Format(L("say.of"),n[0],n[1]);})).ToArray()})));
         if(best!=null && Rows(best,"lost").Count>0){inside.Children.Add(T(L("eyes.lost"),16,"Text",true,6));inside.Children.Add(LiveTable(new[]{L("eyes.col_what"),L("eyes.col_answer"),L("eyes.col_missed")},new[]{2.6,1.2,.8},Rows(best,"lost").Select(r=>new Line {Cells=new[]{Value(r,"what"),Value(r,"reply"),String.Format(L("say.of"),Value(r,"times"),Value(best,"passes"))}})));}
-        if(Value(sight,"command")!="")inside.Children.Add(Buttons(B(L("eyes.copy"),delegate {try{Clipboard.SetText(Value(sight,"command"));Say(L("eyes.copied"));}catch(System.Runtime.InteropServices.ExternalException){Say(L("eyes.not_copied"));}},"Plain","SightCopy")));
+        if(Value(sight,"command")!=""){var of=rows.FirstOrDefault(r=>Yes(r,"ok") && Value(r,"key")==Value(sight,"saved")) ?? best;if(of!=null)inside.Children.Add(T(String.Format(L("eyes.copy_of"),Joined(" · ",SightPlace(Value(of,"setup")),SightChange(Part(of,"change"),""))),15,"Soft",false,4));inside.Children.Add(Buttons(B(L("eyes.copy"),delegate {try{Clipboard.SetText(Value(sight,"command"));Say(L("eyes.copied"));}catch(System.Runtime.InteropServices.ExternalException){Say(L("eyes.not_copied"));}},"Plain","SightCopy")));}
         Put(Fold(L("eyes.details"),"sight.details",inside));
         Right(B(L("eyes.again"),delegate {Go("sight");},"Plain","SightAgain"),B(L("btn.to_summary"),delegate {Go("summary");},"Primary"));
     }
+    // Says that a setting is the saved one, or offers to save it.
+    FrameworkElement SightKeep(Data row,string words,string look,string id){
+        string key=Value(row,"key");if(Value(sight,"saved")==key)return T(L("eyes.saved"),15,"goodText",true,0);
+        return Buttons(B(words,delegate {string asked=model;Ask("models.py","--eyes-list \""+model+"\" --eyes-save "+key,false,delegate(Data r){sightAllAsked=false;TakeSight(r,asked);ReadAllSight();},delegate {});},look,id));
+    }
     void SightSummary(){
-        NeedSight();var best=Rows(sight,"rows").FirstOrDefault(r=>Value(r,"place")=="1");bool ready=best!=null && Value(sight,"saved")==Value(best,"key");
+        NeedSight();var saved=Rows(sight,"rows").FirstOrDefault(r=>Yes(r,"ok") && Value(r,"key")!="" && Value(r,"key")==Value(sight,"saved"));var best=saved ?? Rows(sight,"rows").FirstOrDefault(r=>Value(r,"place")=="1");bool ready=saved!=null;
         if(ready)Put(Notice("good",L("role.ready"),L("role.ready_help")));
         Put(Group(new[]{
             Entry(L("nav.model")+" · "+Nice(model),L("role.eyes"),L("role.only_eyes"),B(L("btn.change_model"),delegate {Go("model");})),

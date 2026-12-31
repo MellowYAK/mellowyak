@@ -233,7 +233,23 @@ def roomier(found):
         change=dict(change,side=wider[0])
     ids=wide["setup"].split("+");total={p.split(":")[0]:int(p.rsplit(":",1)[1]) for p in str(best.get("cards") or "").split("|") if p.count(":")>1}
     share=max(5,min(95,round(100*(1-1200/max(1,best["memory"].get(ids[0],0) or total.get(ids[0],8000))))-6));rest=[max(1,round((100-share)/(len(ids)-1)))]*(len(ids)-1)
-    layout={k:v for k,v in best["layout"].items() if k!="zero"};layout.update(change,cards=ids,split=[share]+rest);return wide["setup"],layout,change
+    layout={k:v for k,v in best["layout"].items() if k!="zero"};layout.update(change,cards=ids,split=[share]+rest)
+    # Without any change the same split was already measured: there is nothing new to try.
+    if not change and [round(100*float(n)/max(1,sum(map(float,wide["layout"].get("split") or [1])))) for n in wide["layout"].get("split") or []]==[round(100*n/sum(layout["split"])) for n in layout["split"]]:return None
+    return wide["setup"],layout,change
+def roomy(found):
+    """The key of the setting to offer for daily use when the best one almost fills its card: as accurate, wholly on the cards, with free room, and not much slower. Or nothing."""
+    good=[r for r in found if r.get("ok") and r.get("place")];best=good[0] if good else None
+    if not best or not tight(best):return ""
+    most=max(r["hits"] for r in good)
+    def whole(r):
+        try:return int(r["layers"][0])>=int(r["layers"][1])
+        except (KeyError,TypeError,ValueError,IndexError):return False
+    return next((r["key"] for r in good if not tight(r) and not r.get("early") and whole(r) and missed(r,most)==missed(best,most) and r["seconds"]<=1.5*best["seconds"]),"")
+def chosen(model,found):
+    """The setting that the person saved for this model, as long as it belongs to these cards and pictures, else the best one."""
+    kept=(engine.read(SAVED).get(model) or {}).get("key","");good=[r for r in found if r.get("ok") and r.get("place")]
+    return next((r for r in good if r["key"]==kept),good[0] if good else None)
 def placed(found):
     """Accuracy comes first, then time. Settings within one in a hundred of the same time share a place, and of these the one that takes less memory stands first."""
     good=[dict(r,tight=tight(r)) for r in found if r.get("ok")];most=max((r["hits"] for r in good),default=0);good.sort(key=lambda r:(missed(r,most),r["seconds"]));out=[]
@@ -254,17 +270,17 @@ def everything():
     """All that was ever measured, for the history, and the best of every model that belongs to these cards and pictures."""
     out=[];best={}
     for model,found in engine.read(STORE).items():
-        out+=[dict(r,model=model) for r in found];top=next(iter(ranked(rows(model))),None)
+        out+=[dict(r,model=model) for r in found];top=chosen(model,ranked(rows(model)))
         if top:best[model]=dict(hits=top["hits"],asked=top["asked"],seconds=top["seconds"],layout=top["layout"])
     return dict(rows=sorted(out,key=lambda r:r["time"],reverse=True),best=best)
 def told(model):
     about=history.facts(model);found=placed(rows(model));data=known_set();line=""
-    if found and found[0]["place"]:
-        best=found[0]
+    best=chosen(model,found)
+    if best:
         try:line=" ".join(f'"{x}"' if " " in str(x) or "\\" in str(x) else str(x) for x in [engine.for_layout(best["layout"])[0],*engine.arguments(about,best["layout"],8080)])
         except (OSError,ValueError,TypeError):pass
     run=left(model);part=run.get("part") or {}
-    return dict(model=model,left=dict(setups=run["setups"],passes=run["passes"],done=sum(r.get("run")==run["id"] for r in found),rounds=len(part.get("score",[]))) if run else None,saved=(engine.read(SAVED).get(model) or {}).get("key",""),rows=found,more=not run and bool(next_side(last_run(model)) or roomier(last_run(model))),command=line,targets=len(data["targets"]) if data else 20,set_time=data["time"] if data else "")
+    return dict(model=model,left=dict(setups=run["setups"],passes=run["passes"],done=sum(r.get("run")==run["id"] for r in found),rounds=len(part.get("score",[]))) if run else None,saved=(engine.read(SAVED).get(model) or {}).get("key",""),roomy=roomy(found),rows=found,more=not run and bool(next_side(last_run(model)) or roomier(last_run(model))),command=line,targets=len(data["targets"]) if data else 20,set_time=data["time"] if data else "")
 
 # ---- the three stages ----
 def changes(base,about):
@@ -378,7 +394,9 @@ def search(models,model,setups,passes,fresh=False,resume=False,more=False):
     if len(helped)>1 and one("joined",setup,dict(base,**helped),helped) is None:return end("stopped")
     while (more_room:=roomier(mine())):
         plan["total"]+=1
-        if one("room",*more_room) is None:return end("stopped")
+        measured=one("room",*more_room)
+        if measured is None:return end("stopped")
+        if measured.get("stage")!="room":break
     best=ranked([r for r in rows(model) if r.get("run")==run["id"]])[0]
     if one("final",best["setup"],best["layout"],best["change"],True) is None:return end("stopped")
     engine.write(RUN,{});end("done")

@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.854 Studio offers the setting that stays fast when other programs are open
+2026-12-31. From alpha.853. ﻿When the best vision setting almost fills the card, the results now offer an equally accurate one with free room, wholly on the cards and at most half as slow again. The saved setting is marked in the table, used in the summary, the model list and the copied command. 10 rounds in Studio: both cards 77/23, picture 1600 wide, 200 of 200, 2.39 s. An independent code review found and this version fixes a possible endless search and a wrong offer on one-card PCs.
+
 ### Alpha.853 Studio tries the next wider picture when two cards lose a small thing
 2026-12-31. From alpha.852. ﻿The 1440 wide winner on both cards lost the round refresh arrow in 10 of 10 rounds (190 of 200), so the search now goes on to the next wider picture that found everything.
 
