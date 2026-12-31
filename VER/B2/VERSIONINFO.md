@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.868 The quick way reaches what stands further down the page
+2026-12-31. From alpha.867. The short question now also names what stands outside the visible part of a window, and Yak scrolls there by itself. A switch and the arrow beside it with the same name are told apart. Arrows that only open and close can be pressed too.
+
 ### Alpha.867 Yak can look at old Control Panel windows (now really)
 2026-12-31. From alpha.866. Windows such as Date and Time or Mouse Properties belong to a window that is never shown. Yak could press in them but refused to look at the result, so it could not say that it had succeeded. It now looks at them like at any other window. Version 866 named this repair, but it was missing there.
 

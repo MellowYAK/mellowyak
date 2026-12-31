@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.868 The quick way reaches what stands further down the page
+2026-12-31. From alpha.867. The short question now also names what stands outside the visible part of a window, and Yak scrolls there by itself. A switch and the arrow beside it with the same name are told apart. Arrows that only open and close can be pressed too.
+
 ### Alpha.867 Yak can look at old Control Panel windows (now really)
 2026-12-31. From alpha.866. Windows such as Date and Time or Mouse Properties belong to a window that is never shown. Yak could press in them but refused to look at the result, so it could not say that it had succeeded. It now looks at them like at any other window. Version 866 named this repair, but it was missing there.
 

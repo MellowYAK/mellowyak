@@ -6518,9 +6518,9 @@ def refuse_offer(req,uia,box,handle):
     return None
 
 def answers_for_it(above,el):
-    """Some programs answer every point of a small button with the row that holds it, although nothing lies over it. Only a button with an own press function counts, and only the row around it, never a window or a pane."""
+    """Some programs answer every point of a small button with the row that holds it, although nothing lies over it. Only a button with an own function to press it or to open and close it counts, and only the row around it, never a window or a pane."""
     from pywinauto.uia_defines import IUIA
-    if above.CurrentControlType in (50032,50033) or el.CurrentIsOffscreen or not el.CurrentIsEnabled or not el.GetCurrentPattern(10000):return False
+    if above.CurrentControlType in (50032,50033) or el.CurrentIsOffscreen or not el.CurrentIsEnabled or not (el.GetCurrentPattern(10000) or el.GetCurrentPattern(10005)):return False
     uia=IUIA().iuia;up=el
     for _ in range(3):
         up=uia.ControlViewWalker.GetParentElement(up)
@@ -14080,7 +14080,11 @@ def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=F
     if native_only:
         own=operation=="invoke" and any(ref in known and known[ref][0] is item for ref in req.get("_row_answers") or ())
         if operation not in ("toggle","select") and not own:raise NativeActionRejected("operation_unavailable")
-        try:action=item.iface_invoke.Invoke if own else item.iface_toggle.Toggle if operation=="toggle" else item.iface_selection_item.Select
+        try:
+            if own:
+                action,kind=direct_action(item,operation)
+                if action is None:action,kind=item.iface_expand_collapse.Collapse,"accessibility_expand_collapse" # It stands open, and pressing it closes it.
+            else:action=item.iface_toggle.Toggle if operation=="toggle" else item.iface_selection_item.Select
         except Exception:check_cancellation();raise NativeActionRejected("operation_unavailable") from None
     elif not physical_preferred(req):
         try:action,kind=direct_action(item,operation)
