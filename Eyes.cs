@@ -71,7 +71,7 @@ sealed partial class Calibration {
     // The same count everywhere: every single look, in all rounds.
     static string SightCount(Data r){double n=Math.Max(1,Number(r,"passes"));return String.Format(L("say.of"),Math.Round(Number(r,"hits")*n),Math.Round(Number(r,"asked")*n));}
     static string SightTime(double s){return String.Format(L("unit.seconds"),s.ToString("0.00",CultureInfo.CurrentCulture));}
-    static string SightLong(double seconds){int m=(int)Math.Max(1,Math.Round(seconds/60));return m<60?String.Format(L("eyes.minutes"),m):String.Format(L("eyes.hours"),m/60,m%60/5*5);}
+    static string SightLong(double seconds){int m=(int)Math.Max(1,Math.Round(seconds/60));return m<60?String.Format(L("eyes.minutes"),m):m%60<5?String.Format(L("eyes.whole_hours"),m/60):String.Format(L("eyes.hours"),m/60,m%60/5*5);}
     static double SightRuns(Data r){return Number(r,"seconds")*Number(r,"asked")*Math.Max(1,Number(r,"passes"))+45;}
     List<string> SightPlaces(){var cards=Rows(pc,"cards").Select(c=>Value(c,"id")).Where(x=>x!="").ToList();if(cards.Count>1)cards.Add(String.Join("+",cards));return cards;}
     string SightPlace(string setup){var names=setup.Split('+').Select(c=>CardName(pc,c)).ToList();return names.Count==1?names[0]:String.Join(" + ",names);}
@@ -158,7 +158,7 @@ sealed partial class Calibration {
 
     // Five things in a row: place, where, what was changed, what it found, how long it took. Everything else is in the details.
     FrameworkElement SightTable(List<Data> rows,bool play=false){
-        int before=0;var grid=new Grid();foreach(double share in play?new[]{.45,1.9,2.2,1.15,.95,1.25}:new[]{.45,2.1,2.4,1.1,1.1})grid.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(share,GridUnitType.Star)});
+        int before=0;var grid=new Grid();foreach(double share in play?new[]{.45,1.75,2.1,1.35,.95,1.3}:new[]{.45,2.1,2.4,1.1,1.1})grid.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(share,GridUnitType.Star)});
         Action<int,FrameworkElement> cell=delegate(int column,FrameworkElement what){what.VerticalAlignment=VerticalAlignment.Center;Grid.SetRow(what,grid.RowDefinitions.Count-1);Grid.SetColumn(what,column);grid.Children.Add(what);};
         Func<string,string,bool,TextBlock> word=delegate(string text,string colour,bool strong){var t=T(text,15,colour,strong);t.Margin=new Thickness(6,8,6,8);return t;};
         grid.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});int at=0;foreach(var h in new[]{"","eyes.col_where","eyes.col_change","eyes.col_found","eyes.col_time"}.Concat(play?new[]{"eyes.play"}:new string[0]))cell(at++,word(h==""?"":L(h),"Accent",true));

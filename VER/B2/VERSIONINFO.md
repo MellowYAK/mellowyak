@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.851 Vision table fits in Hebrew; whole hours read plainly
+2026-12-31. From alpha.850. ﻿Checked in English, Hebrew and Arabic on the installed program. The found column no longer breaks in Hebrew and a whole number of hours is written without minutes.
+
 ### Alpha.850 Vision path: one table with run again, clear ending, honest duration
 2026-12-31. From alpha.849. ﻿After the third design review: the comparison and the list of tests are one table with a run-again button and its duration; one medal per place; units beside values; Summary says that the vision settings are ready and has Finish and close; the duration of a search is counted from what was measured; Explore Studio in Tools; Performance opens on the results when there are any.
 

@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.851 Vision table fits in Hebrew; whole hours read plainly
+2026-12-31. From alpha.850. ﻿Checked in English, Hebrew and Arabic on the installed program. The found column no longer breaks in Hebrew and a whole number of hours is written without minutes.
+
 ### Alpha.850 Vision path: one table with run again, clear ending, honest duration
 2026-12-31. From alpha.849. ﻿After the third design review: the comparison and the list of tests are one table with a run-again button and its duration; one medal per place; units beside values; Summary says that the vision settings are ready and has Finish and close; the duration of a search is counted from what was measured; Explore Studio in Tools; Performance opens on the results when there are any.
 
