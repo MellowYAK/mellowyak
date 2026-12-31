@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.849 Paused vision search shows only what continues it
+2026-12-31. From alpha.848. ﻿A paused search no longer shows the time and choices of a new one; Start over opens them. Final result for GUI-Owl 1.5 8B Q5 on the RTX 3050: q8_0 cache and a picture 1440 wide, 200/200 at 1.84 s and again 200/200 at 1.82 s; 1344 and 1280 lose two small targets each. The setting was handed to the chat that builds the computer-control script.
+
 ### Alpha.848 Vision path polish: values beside each change, vision setup in the model list
 2026-12-31. From alpha.847. ﻿Summary says that it is reading instead of not tested; each change shows its value so that two rows never look the same; the model list shows the vision setup when the model is only the eyes; progress bar in the Studio colour. Measured: picture 1600 wide finds 20/20 in 2.30 s on the RTX 3050. The width search was cut off by a restart request of the PC at 03:10 and continues from its last finished round.
 

@@ -60,7 +60,7 @@ sealed partial class Calibration {
     }
 
     // ---- the results of looking ----
-    readonly HashSet<string> sightOff=new HashSet<string>();int sightPasses=10,sightNumber,sightTotal;double sightEach;bool sightNew,sightAsked,sightAllAsked;string sightModel="",sightStage="",sightJust="";Data sight,sightNow,sightTry,sightEnd,sightAll;List<Data> sightRows=new List<Data>();
+    readonly HashSet<string> sightOff=new HashSet<string>();int sightPasses=10,sightNumber,sightTotal;double sightEach;bool sightNew,sightFresh,sightAsked,sightAllAsked;string sightModel="",sightStage="",sightJust="";Data sight,sightNow,sightTry,sightEnd,sightAll;List<Data> sightRows=new List<Data>();
     void TakeSight(Data r,string asked){if(Value(r,"event")=="eyes" && asked==model)sight=r;}
     void ReadSight(){sightAsked=true;sightModel=model;string asked=model;Ask("models.py","--eyes-list \""+model+"\"",false,delegate(Data r){TakeSight(r,asked);},delegate {});}
     void NeedSight(){if(sightModel!=model || !sightAsked){sight=null;ReadSight();}}
@@ -95,24 +95,24 @@ sealed partial class Calibration {
         bool sees=local && Yes(Own,"sees");Put(Group(new[]{Entry(Nice(model),L(sees?"eyes.model_sees":local?"see.blind":"eyes.local_only"),"",B(L("btn.change_model"),delegate {Go("model");},"Plain","SightModel"))}));
         if(!sees){Left(B(L("wizard.back"),delegate {Back("model");}));Right(B(L("btn.change_model"),delegate {Go("model");},"Primary"));return;}
         NeedSight();if(sight==null){Put(T(L("say.reading_result"),16,"Soft"));Left(B(L("wizard.back"),delegate {Back("model");}));return;}
-        var rows=Rows(sight,"rows");var rest=Part(sight,"left");if(rest!=null)Put(Notice("info",L("eyes.unfinished"),String.Format(L("eyes.unfinished_help"),Value(rest,"done"),Value(rest,"rounds"),Value(rest,"passes"))));
+        var rows=Rows(sight,"rows");var rest=sightFresh?null:Part(sight,"left");if(rest!=null)Put(Notice("info",L("eyes.unfinished"),String.Format(L("eyes.unfinished_help"),Value(rest,"done"),Value(rest,"rounds"),Value(rest,"passes"))));
         var best=rows.FirstOrDefault(r=>Value(r,"place")=="1");if(best!=null)Put(Notice("good",String.Format(L("eyes.best_so_far"),SightLine(best)),SightPlace(Value(best,"setup"))+" · "+SightChange(Part(best,"change"),"")));
-        Put(Under(L("eyes.where")));foreach(var one in SightPlaces()){string id=one;Put(Mark(id.Contains("+")?String.Format(L("eyes.split"),SightPlace(id)):String.Format(L("eyes.only"),SightPlace(id)),!sightOff.Contains(id),delegate(bool on){if(on)sightOff.Remove(id);else sightOff.Add(id);Draw();},"Sight_"+id.Replace("+","_")));}
+        if(rest==null){Put(Under(L("eyes.where")));foreach(var one in SightPlaces()){string id=one;Put(Mark(id.Contains("+")?String.Format(L("eyes.split"),SightPlace(id)):String.Format(L("eyes.only"),SightPlace(id)),!sightOff.Contains(id),delegate(bool on){if(on)sightOff.Remove(id);else sightOff.Add(id);Draw();},"Sight_"+id.Replace("+","_")));}}
         var chosen=SightPlaces().Where(p=>!sightOff.Contains(p)).ToList();double each=best!=null?Number(best,"seconds"):3.5;int targets=(int)Math.Max(1,Number(sight,"targets"));
-        var facts=T(String.Format(L("eyes.facts"),targets,sightPasses,SightLong((chosen.Count+10)*(sightPasses*targets*each+45))),17,"Text",true,4);facts.Margin=new Thickness(0,14,0,4);Put(facts);Put(T(L("eyes.facts_help"),15,"Soft",false,14));
+        var facts=T(String.Format(L("eyes.facts"),targets,sightPasses,SightLong((chosen.Count+10)*(sightPasses*targets*each+45))),17,"Text",true,4);facts.Margin=new Thickness(0,14,0,4);if(rest==null){Put(facts);Put(T(L("eyes.facts_help"),15,"Soft",false,14));}
         if(rest==null || rows.Count==0)Put(Notice("info",L("eyes.windows"),L("eyes.windows_help")));
         var more=new StackPanel();foreach(var k in new[]{"eyes.plan_1","eyes.plan_2","eyes.plan_3"})more.Children.Add(T(L(k),15,"Text",false,4));
         var times=Pick(new[]{1,3,10}.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L("eyes.passes"),n))),sightPasses.ToString(),delegate(string v){sightPasses=Int32.Parse(v);Draw();});times.HorizontalAlignment=HorizontalAlignment.Left;times.MinWidth=260;AutomationProperties.SetName(times,L("eyes.times"));AutomationProperties.SetAutomationId(times,"SightPasses");more.Children.Add(Labelled(L("eyes.times"),times));
-        if(rows.Count>0)more.Children.Add(Mark(L("eyes.new_pictures"),sightNew,delegate(bool on){sightNew=on;},"SightNew"));Put(Fold(L("eyes.advanced"),"sight.more",more));
+        if(rows.Count>0)more.Children.Add(Mark(L("eyes.new_pictures"),sightNew,delegate(bool on){sightNew=on;},"SightNew"));if(rest==null)Put(Fold(L("eyes.advanced"),"sight.more",more));
         Left(B(L("wizard.back"),delegate {Back("model");}));if(rows.Count>0)Right(B(L("eyes.results"),delegate {Go("sight.results");},"Plain","SightResults"));
-        var go=B(L(rest!=null?"eyes.start_over":"eyes.start"),delegate {StartSight(chosen,false);},rest!=null?"Plain":"Primary","SightStart");go.IsEnabled=job==null && chosen.Count>0;Right(go);
+        var go=B(L(rest!=null?"eyes.start_over":"eyes.start"),delegate {if(rest!=null){sightFresh=true;Draw();return;}StartSight(chosen,false);},rest!=null?"Plain":"Primary","SightStart");go.IsEnabled=job==null && chosen.Count>0;Right(go);
         if(rest!=null){var on=B(L("eyes.continue"),delegate {StartSight(Strings(rest,"setups").ToList(),true);},"Primary","SightContinue");on.IsEnabled=job==null;Right(on);}
     }
 
     // ---- while it runs ----
     void StartSight(List<string> places,bool on){RunSight("--eyes-places "+String.Join(",",places)+" --passes "+sightPasses+(on?" --eyes-continue":sightNew?" --eyes-new":""));}
     void RunSight(string how){
-        sightRows=new List<Data>();sightNow=sightTry=sightEnd=null;sightStage=sightJust="";sightNumber=sightTotal=0;sightEach=0;var one=new Job {Kind="see",Page="sight.run",Title=L("eyes.running")};
+        sightRows=new List<Data>();sightNow=sightTry=sightEnd=null;sightStage=sightJust="";sightFresh=false;sightNumber=sightTotal=0;sightEach=0;var one=new Job {Kind="see",Page="sight.run",Title=L("eyes.running")};
         bool begun=Run(one,"models.py","--eyes \""+model+"\" "+how,delegate(Data r){
             string kind=Value(r,"event");
             if(kind=="eyes_pictures")sightStage=L("eyes.taking");
