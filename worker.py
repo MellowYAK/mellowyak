@@ -1998,7 +1998,7 @@ def work_turn(req,choice):
     rt.set_agent_guard(req)
     rt.execution_state(req,"agent","continue",remaining=True,definitions=True)
     try:
-        if not (choice is None and req.get("shortWay") is True and short_way(req)):run_tools(req,choice)
+        if not (choice is None and (req.get("shortWay") is True or rt.brain_mode()) and short_way(req)):run_tools(req,choice)
         if terminal_buffer and terminal_buffer[-1]["kind"]=="answer":
             try:
                 if rt.brain_learning():rt.finalize_tool_shape(req)

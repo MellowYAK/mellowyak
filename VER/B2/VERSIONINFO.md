@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.864 Brain mode asks short questions
+2026-12-31. From alpha.863. When another agent thinks for Yak, plain steps now begin with a short question that holds only the request and the names in the window. The agent can say that its steps finish the request; a separate look still decides. Nothing is confirmed when the question on the screen changed while the agent was thinking.
+
 ### Alpha.863 Yak knows which folder is open, and Studio ranks unproven settings behind proven ones
 2026-12-31. From alpha.862. Yak now gets the place of an open file window and the names in it, and moves a file at once into a folder that lies beside the open one. In Yak Studio, a setting that answered only half of the questions right no longer stands before settings that are known to answer well.
 
