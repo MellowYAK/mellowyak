@@ -6182,6 +6182,8 @@ def run_tools(req,choice):
                         if exc.category=="no_visible_effect" else
                         "This menu command was already carried out in this task and the program changed after it, so it was not sent again. If the person asked for it once, that part is done: check the current picture and finish. Only if the goal needs it once more, make the same call again."
                         if exc.category=="menu_command_already_done" else
+                        "Nothing was sent. '"+str((req.get("_switch_seen") or ("",))[0])+"' is a switch and stands on '"+str((req.get("_switch_seen") or ("",None))[1] or "unknown")+"' now. If the person asked to turn it on or off, use operation toggle with text on or off. If they asked to open or see a page or entry of this name, the switch does not lead there: use the row, arrow or link beside it, with surface_observe and surface_input if it has no control of its own."
+                        if exc.category=="this_is_a_switch" else
                         "No field for a name is open here. Select this entry with operation select. Then call control_action on the menu that holds the rename command of this program, such as Edit, operation invoke, with then naming that command and text holding the whole new name: it is written and confirmed in one go."
                         if exc.category=="rename_command_first" else
                         "Nothing was saved. This tool only writes a new .txt file into documents or desktop. Text in a file that a program has open is saved with that program's own command: call control_action on the menu of the same window that holds Save, such as File, operation invoke, with then naming that command. Do not make up a folder."
@@ -6238,7 +6240,7 @@ def run_tools(req,choice):
                     except Exception as failure:rt.check_cancellation();rt.diagnostic("way_on_failed",type=type(failure).__name__)
                 result=json.dumps(recovery)
                 failed=True
-                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination","other_program_not_asked","tab_not_asked","window_not_asked","message_in_window"):
+                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination","other_program_not_asked","tab_not_asked","window_not_asked","message_in_window","this_is_a_switch"):
                     # Nothing was sent, so the same call stays possible when the goal really needs it again.
                     seen.discard(fingerprint)
                     seen.discard(repeat_fingerprint)

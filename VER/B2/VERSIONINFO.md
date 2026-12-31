@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.862 A plain press leaves a switch alone in every program
+2026-12-31. From alpha.861. Pressing a name no longer turns a switch that changes a setting, in any program or on any page. A switch is turned only when the request asks for on or off, and Yak looks for the page or entry of the same name instead.
+
 ### Alpha.861 The quick way never presses a switch by mistake
 2026-12-31. From alpha.860. On the quick way for plain steps, turning something on or off is now an action of its own. A switch is not pressed when a page with the same name is meant, and one that already stands as asked is left alone.
 

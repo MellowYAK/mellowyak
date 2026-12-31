@@ -2380,9 +2380,12 @@ def instant_command(source,emit,read):
                 # The window comes to the front first: otherwise the picture before the press shows what lay above it.
                 if not quiet_mode(req) and win32gui.GetForegroundWindow()!=handle:present_user_window(handle,binding)
                 rect=win32gui.GetWindowRect(handle);before,moving=resting_view(handle,rect,req);shown=program_windows(handle)
-                own=((req.get("_uia_control_refs") or {}).get(same[0]["ref"]) or (None,))[0];stood=control_state(own) if own is not None else {};req["_reaction_watched"]=True
+                own=((req.get("_uia_control_refs") or {}).get(same[0]["ref"]) or (None,))[0];stood=control_state(own) if own is not None else {}
+                turned=own is not None and is_switch(own)
+                if turned and not plan.get("state") and (plan.get("advised") or not plan.get("clicked")):diagnostic("switch_left_alone");return False # A page or entry of this name may be meant.
+                req["_reaction_watched"]=True
                 if plan.get("advised"):req["_brisk"]=True
-                sent=True;result=call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent");settle=time.monotonic()+.25
+                sent=True;result=call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],**(dict(operation="toggle",**({"text":plan["state"]} if plan.get("state") else {})) if turned else dict(operation=presses[same[0]["role"]])));mark("sent");settle=time.monotonic()+.25
                 good=False
                 if same[0].get("role")=="TreeItem":
                     # A branch that is chosen already looks the same afterwards. It is opened too, because what comes next lies inside it.
@@ -13095,6 +13098,13 @@ def spoken_date(text):
     except ValueError:return None
     return out
 
+def is_switch(item):
+    """A drawn switch that turns something on or off, in a program or on a page. A button that stays down, like Bold, is none: pressing that is what its name says."""
+    try:
+        element=item.element_info.element
+        return element.CurrentControlType==50000 and (element.CurrentClassName=="ToggleSwitch" or str(element.CurrentAriaRole or "").strip().casefold()=="switch") and not element.GetCurrentPropertyValue(30031)
+    except Exception:check_cancellation();return False
+
 def toggle_state(item):
     """0 off, 1 on, 2 in between; None when the control does not say."""
     try:return int(item.iface_toggle.CurrentToggleState)
@@ -14663,7 +14673,7 @@ def press_path(a,req):
         except (InterruptedError,PermissionError):raise
         except Exception as exc:
             check_cancellation();diagnostic("press_path_stopped",type=type(exc).__name__)
-            reason="this item could not be pressed, or the press could not be confirmed";break
+            reason="this is a switch that turns a setting on or off, so it was not pressed; use operation toggle with text on or off only if that was asked" if getattr(exc,"category",None)=="this_is_a_switch" else "this item could not be pressed, or the press could not be confirmed";break
         done.append(name)
         try:near=req["_uia_control_refs"][step["ref"]][3].get("bounds_screen") or near
         except Exception:pass
@@ -19291,6 +19301,9 @@ def ui_action(key,a,req):
     if op in ("set","replace","fill") and quiet_mode(req) and op not in (row.get("actions") or []) and (entry:=list_entry(item,row)) is not None:
         text=a.get("text") if isinstance(a.get("text"),str) else (a.get("values") or [""])[0]
         return rename_in_list(entry,control_binding,str(text),req)
+    if op=="invoke" and key=="control_action" and role=="Button" and is_switch(item):
+        # Pressing a switch changes a setting. A page or an entry often has the same name, so it is only turned by the action that says so.
+        req["_switch_seen"]=(str(row["label"])[:60],{0:"off",1:"on"}.get(toggle_state(item)));raise NativeActionRejected("this_is_a_switch")
     if op=="invoke" and role in ("ListItem","Edit") and quiet_mode(req) and (entry:=list_entry(item,row)) is not None:
         result=open_entry(entry,control_binding,req)
         if result is not None:return result
