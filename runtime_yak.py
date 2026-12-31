@@ -13313,12 +13313,12 @@ def caption_part(hwnd,point):
     if send(hwnd,0x84,0,(x&0xffff)|((y&0xffff)<<16),2,300,ctypes.byref(result)) and result.value in (3,8,9,20,21):return True # system menu, minimize, maximize, close, help
     return caption_close_contains(hwnd,x,y)
 
-def shown_controls(root,kinds,hwnd,name=None,cap=400,hidden=False):
+def shown_controls(root,kinds,hwnd,name=None,cap=400,hidden=False,states=False):
     """Visible controls of these kinds below one element, in the order of the program, with one question to it. (rows, whether that was all)
-    With hidden, entries outside the visible part count as well, as far as the program describes them."""
+    With hidden, entries outside the visible part count as well, as far as the program describes them. With states, each row also says what it holds now."""
     from pywinauto.uia_defines import IUIA
     uia=IUIA().iuia;cache=uia.CreateCacheRequest()
-    for prop in (30001,30003,30005):cache.AddProperty(prop)
+    for prop in (30001,30003,30005,*((30010,30019,30041,30045,30079,30086) if states else ())):cache.AddProperty(prop) # Enabled, password, can be switched, value, chosen, switched on.
     sets=True
     try:
         for prop in (30152,30153):cache.AddProperty(prop) # PositionInSet, SizeOfSet
@@ -13349,6 +13349,9 @@ def shown_controls(root,kinds,hwnd,name=None,cap=400,hidden=False):
             if sets:
                 pos,size=element.GetCachedPropertyValue(30152),element.GetCachedPropertyValue(30153)
                 if type(pos) is int and type(size) is int:row.update(pos=pos,size=size)
+            if states:
+                held=element.GetCachedPropertyValue;row.update(enabled=bool(held(30010)),password=bool(held(30019)),value=held(30045) if isinstance(held(30045),str) else "",chosen=held(30079) is True)
+                if held(30041) and held(30086) in (0,1):row["state"]=held(30086)==1
             rows.append(row)
         except Exception:check_cancellation()
     if frames:

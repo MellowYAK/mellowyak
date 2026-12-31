@@ -1972,6 +1972,23 @@ def tool_turn(req,choice):
     finally:
         if noted:rating_ends(req,started)
 
+def short_way(req):
+    """Plain steps with a short question to the model, checked by code. False: the usual loop goes on from there."""
+    import expert_plan
+    def ask(rule,packet):
+        return structured_object(planned_chat(dict(req,_usage_phase="planning"),[dict(role="system",content=rule),dict(role="user",content=json.dumps(packet,ensure_ascii=False))]))
+    req.setdefault("_planner",dict(remaining=planning_seconds(req),calls=0))
+    try:return expert_plan.short(req,emit,read,ask,current_state_row,native_completion_assessment)
+    except (InterruptedError,HTTPError,rt.PlanningExpired,rt.StreamProtocolError):raise
+    except Exception as exc:
+        rt.check_cancellation();import traceback
+        rt.diagnostic("short_way",stage="failed",type=type(exc).__name__,frames=[[f.filename.rsplit(chr(92),1)[-1],f.lineno,f.name] for f in traceback.extract_tb(exc.__traceback__)[-4:]])
+        return False
+    finally:
+        # What was sent before a fault or a stop is told, so that it is not done twice.
+        if req.get("_short_told"):req.setdefault("_steps_done",[]).extend(req.pop("_short_told"))
+        rt.set_agent_guard(req)
+
 def work_turn(req,choice):
     if not rt.agent_tools_allowed(req):
         rt.execution_state(req,"blocked","tools_disabled")
@@ -1981,7 +1998,7 @@ def work_turn(req,choice):
     rt.set_agent_guard(req)
     rt.execution_state(req,"agent","continue",remaining=True,definitions=True)
     try:
-        run_tools(req,choice)
+        if not (choice is None and req.get("shortWay") is True and short_way(req)):run_tools(req,choice)
         if terminal_buffer and terminal_buffer[-1]["kind"]=="answer":
             try:
                 if rt.brain_learning():rt.finalize_tool_shape(req)
@@ -5000,6 +5017,8 @@ def without_sight(req,share):
     req["directVisualProfile"]=False;req["interactionMode"]=req["browserMode"]=0;req["_sightless"]=req.get("model")
     rt.diagnostic("works_without_sight",selected=True)
     return True
+STEPS_NOTE=("These steps are ordered oldest first. Parts marked unconfirmed are not proven: inspect them before deciding what remains. Compare with the goal, "
+    "do only what is still missing, and never carry out a finished part again. If nothing is missing, check once and finish.")
 
 @rt.measured("run_tools")
 def run_tools(req,choice):
@@ -5170,6 +5189,7 @@ def run_tools(req,choice):
             rt.diagnostic("memory_read_failed",type=type(exc).__name__)
         choice=agent_json(req,follow+" Start with first_decision: many messages are conversation and need a final result without any function. For a requested action choose one valid tool action and continue until the entire original goal is verified.",
             dict(goal=goal,tool_contracts=contracts,**(dict(known_interface=interface) if interface else {}),
+                 **(dict(steps_already_done=list(req["_steps_done"]),steps_instruction=STEPS_NOTE) if req.get("_steps_done") else {}),
                  **(dict(methods_that_worked_before=earlier) if earlier else {}),
                  **(dict(ways_that_worked_here=rt.expert_examples(req)) if rt.expert_examples(req) else {}),
                  **(dict(pages_reached_before=req["_sites_known"],pages_note=SITES_NOTE) if req.get("_sites_known") else {}),
@@ -7283,8 +7303,7 @@ def run_tools(req,choice):
                 "Compare them with the goal and do only what is still missing, usually the last button that applies or searches; then look once at the result and finish.")
         if req.get("_steps_done"):
             packet["steps_already_done"]=list(req["_steps_done"])
-            packet["steps_instruction"]=("These steps are ordered oldest first. Parts marked unconfirmed are not proven: inspect them before deciding what remains. Compare with the goal, "
-                "do only what is still missing, and never carry out a finished part again. If nothing is missing, check once and finish.")
+            packet["steps_instruction"]=STEPS_NOTE
         if projected:packet["inventory_evidence"]=projected
         progress=None if direct else desktop_progress_evidence(req,observations)
         if progress:
