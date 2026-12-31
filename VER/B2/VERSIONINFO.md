@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.850 Vision path: one table with run again, clear ending, honest duration
+2026-12-31. From alpha.849. ﻿After the third design review: the comparison and the list of tests are one table with a run-again button and its duration; one medal per place; units beside values; Summary says that the vision settings are ready and has Finish and close; the duration of a search is counted from what was measured; Explore Studio in Tools; Performance opens on the results when there are any.
+
 ### Alpha.849 Paused vision search shows only what continues it
 2026-12-31. From alpha.848. ﻿A paused search no longer shows the time and choices of a new one; Start over opens them. Final result for GUI-Owl 1.5 8B Q5 on the RTX 3050: q8_0 cache and a picture 1440 wide, 200/200 at 1.84 s and again 200/200 at 1.82 s; 1344 and 1280 lose two small targets each. The setting was handed to the chat that builds the computer-control script.
 

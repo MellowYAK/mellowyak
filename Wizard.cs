@@ -105,7 +105,7 @@ sealed partial class Calibration {
     void OpenPart(string key){
         if(job!=null && job.Page!="" && homes[job.Page]==key){Go(job.Page);return;}
         if(ForEyes){
-            if(key=="speed"){Go(sightModel==model && sight!=null && Rows(sight,"rows").Count>0 && Part(sight,"left")==null?"sight.results":"sight");return;}
+            if(key=="speed"){sightSeek=sightModel!=model || sight==null;Go(sightModel==model && sight!=null && Rows(sight,"rows").Count>0 && Part(sight,"left")==null?"sight.results":"sight");return;}
             if(key=="skills" || key=="improve"){Go("skip."+key);return;}
         }
         Go(key=="speed" && local && Tuned?"speed.results":key=="skills" && Tested?"skills.results":key=="practice"?"practice.apps":key=="clicks"?"clicks.buttons":key=="results"?"results.tests":key);
@@ -148,7 +148,7 @@ sealed partial class Calibration {
             AutomationProperties.SetName(link,L("say.details")+", "+Friendly(name));AutomationProperties.SetAutomationId(link,"ModelDetails");
             link.Click+=delegate {bool o=!openDetails.Contains(name);if(o)openDetails.Add(name);else openDetails.Remove(name);moreText.Visibility=o?Visibility.Visible:Visibility.Collapsed;head.Text=(o?"▴ ":"▾ ")+L("say.details");};
             below.Children.Add(link);below.Children.Add(moreText);
-            rows.Add(Marked(name,Choice("models",Friendly(name),text,now?L("say.current"):pick==name?L("say.selected"):Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,below)));
+            rows.Add(Marked(name,Choice("models",Friendly(name),text,now?L("say.current"):pick==name?L("say.selected"):!ForEyes && Yes(m,"recommended")?L("say.recommended"):"",pick==name,delegate {pick=name;Draw();},null,below)));
         }
         if(rows.Count>0)Put(Group(rows));else if(ForEyes && mine.Count>0)Put(Notice("info",L("role.none_see"),L("role.none_see_help")));else if(server)Put(Notice("info",L("say.no_models"),L("say.no_models_help")));
         var chosen=Mine(pick);
@@ -1641,7 +1641,7 @@ sealed partial class Calibration {
 
     // ---- 5 summary ----
     void SummaryPage(){
-        Top(L("page.summary"),L("page.summary_help"));if(!loaded){Put(T(L("wizard.looking")));return;}
+        Top(L("page.summary"),ForEyes?"":L("page.summary_help"));if(!loaded){Put(T(L("wizard.looking")));return;}
         if(ForEyes){SightSummary();return;}
         var unsafeTasks=TaskNames(Raw(map,"unsafe"));bool weak=unsafeTasks!="" || local && Yes(Own,"weak") || Value(map,"verdict")=="unfit";
         if(weak)Put(Notice("warn",L(unsafeTasks!=""?"say.unsafe":"suits.not_all"),unsafeTasks!=""?L("say.unsafe_help"):SuitedWords()));else if(!Tested)Put(Notice("good",L("say.ready"),L("say.ready_help")));else if(Value(map,"verdict")=="unknown")Put(Notice("good",L("say.can_start"),L("say.can_start_help")+" "+L("wizard.first_words")));else Put(Notice(Value(map,"verdict")=="fits"?"good":"info",L("wizard.verdict_"+Value(map,"verdict")),L("wizard.first_words")));

@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.850 Vision path: one table with run again, clear ending, honest duration
+2026-12-31. From alpha.849. ﻿After the third design review: the comparison and the list of tests are one table with a run-again button and its duration; one medal per place; units beside values; Summary says that the vision settings are ready and has Finish and close; the duration of a search is counted from what was measured; Explore Studio in Tools; Performance opens on the results when there are any.
+
 ### Alpha.849 Paused vision search shows only what continues it
 2026-12-31. From alpha.848. ﻿A paused search no longer shows the time and choices of a new one; Start over opens them. Final result for GUI-Owl 1.5 8B Q5 on the RTX 3050: q8_0 cache and a picture 1440 wide, 200/200 at 1.84 s and again 200/200 at 1.82 s; 1344 and 1280 lose two small targets each. The setting was handed to the chat that builds the computer-control script.
 
