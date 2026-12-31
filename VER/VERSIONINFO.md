@@ -6762,6 +6762,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 Skip repeat checks below twenty new tries, reuse stored samples and reserve opening checks for long runs. Account for transitions, drift and final comparisons. Show load and input reasons, signal voice activity without recording speech and use explicit live grid headings. Check throttle after measured requests and compare adapter memory before and after loading when available. Long search time limits are estimates.
 Verification: source review and language validation. CheckLanguages passed. EXE built and verified, source 1deb8ce pushed to main. No installation or speed search by the assistant. Owner check: run two new tries with checks enabled, confirm no repeated measurements, explicit wait reasons and clean live headings.
 
+### Alpha.865 Small arrow buttons inside a row can be pressed
+2026-12-31. From alpha.864. Some programs answer every point of a small button with the row around it. Yak took the row for something lying over the button and did not press. Such a button is now pressed through its own function.
+
 ### Alpha.864 Brain mode asks short questions
 2026-12-31. From alpha.863. When another agent thinks for Yak, plain steps now begin with a short question that holds only the request and the names in the window. The agent can say that its steps finish the request; a separate look still decides. Nothing is confirmed when the question on the screen changed while the agent was thinking.
 

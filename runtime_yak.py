@@ -6517,6 +6517,17 @@ def refuse_offer(req,uia,box,handle):
                 diagnostic("offer_refused",way=kind);return name
     return None
 
+def answers_for_it(above,el):
+    """Some programs answer every point of a small button with the row that holds it, although nothing lies over it. Only a button with an own press function counts, and only the row around it, never a window or a pane."""
+    from pywinauto.uia_defines import IUIA
+    if above.CurrentControlType in (50032,50033) or el.CurrentIsOffscreen or not el.CurrentIsEnabled or not el.GetCurrentPattern(10000):return False
+    uia=IUIA().iuia;up=el
+    for _ in range(3):
+        up=uia.ControlViewWalker.GetParentElement(up)
+        if not up:return False
+        if uia.CompareElements(up,above):return True
+    return False
+
 def clear_cover(el,point,scope,req=None):
     """Only handle identified offers under the existing popup policy. A nameless overlay may itself be a live command."""
     from comtypes import COMError
@@ -6691,6 +6702,9 @@ def prepare_control_operation(args,req):
                 diagnostic("tab_selection_by_pattern")
                 req.setdefault("_placeless",set()).add(args["ref"])
                 return
+            if args.get("operation")=="invoke" and not args.get("refs") and cover.get("same_process") and not cover.get("same_id") and answers_for_it(above,el):
+                diagnostic("row_answers_for_button",role=row.get("role"),cover_type=cover.get("cover_type"))
+                req.setdefault("_placeless",set()).add(args["ref"]);req.setdefault("_row_answers",set()).add(args["ref"]);return # Nothing covers it. It is pressed through its own function.
             diagnostic("control_point_covered",role=row.get("role"),**cover)
             error=NativeExecutionError("frame_changed","input_prepare")
             over=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
@@ -14064,8 +14078,9 @@ def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=F
     known=req.get("_uia_control_refs") or {}
     native_only=any(ref in known and known[ref][0] is item for ref in req.get("_placeless") or ())
     if native_only:
-        if operation not in ("toggle","select"):raise NativeActionRejected("operation_unavailable")
-        try:action=item.iface_toggle.Toggle if operation=="toggle" else item.iface_selection_item.Select
+        own=operation=="invoke" and any(ref in known and known[ref][0] is item for ref in req.get("_row_answers") or ())
+        if operation not in ("toggle","select") and not own:raise NativeActionRejected("operation_unavailable")
+        try:action=item.iface_invoke.Invoke if own else item.iface_toggle.Toggle if operation=="toggle" else item.iface_selection_item.Select
         except Exception:check_cancellation();raise NativeActionRejected("operation_unavailable") from None
     elif not physical_preferred(req):
         try:action,kind=direct_action(item,operation)

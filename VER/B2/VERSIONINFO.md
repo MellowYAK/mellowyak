@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.865 Small arrow buttons inside a row can be pressed
+2026-12-31. From alpha.864. Some programs answer every point of a small button with the row around it. Yak took the row for something lying over the button and did not press. Such a button is now pressed through its own function.
+
 ### Alpha.864 Brain mode asks short questions
 2026-12-31. From alpha.863. When another agent thinks for Yak, plain steps now begin with a short question that holds only the request and the names in the window. The agent can say that its steps finish the request; a separate look still decides. Nothing is confirmed when the question on the screen changed while the agent was thinking.
 
