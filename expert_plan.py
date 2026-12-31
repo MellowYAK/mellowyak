@@ -1035,8 +1035,8 @@ class Short(Runner):
         import win32gui
         row=self.match(name,far=False);bare=re.sub(r"\s*\(\w+\)$","",name)
         if self.risky(bare):raise Stop("risky")
-        # A program that the request names is started. Only an entry of a list further down comes before it, never a link.
-        if row is None and (any(r["kind"] in ("ListItem","TreeItem") and plain(r["name"])==plain(bare) for r in self.below) or not rt.tab_named(str(self.source.get("goal") or ""),bare)):row=self.match(name)
+        # What stands further down in this window comes first, such as the button of a page in Settings. Only a link does not: a program that the request names is started instead.
+        if row is None and (any(r["kind"]!="Hyperlink" and plain(r["name"])==plain(bare) for r in self.below) or not rt.tab_named(str(self.source.get("goal") or ""),bare)):row=self.match(name)
         if row is None:
             # A text of the window is no program to look for.
             if any(plain(r["name"])==plain(bare) for r in self.rows):raise Stop("name")
