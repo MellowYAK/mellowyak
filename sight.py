@@ -89,6 +89,10 @@ def prepare(stop):
     finally:
         for h in hidden:
             if win32gui.IsWindow(h):win32gui.ShowWindow(h,8) # Shown again as it was, without taking the keyboard.
+def neighbours(box,others):
+    """Other controls within reach of the allowed margin. What holds the thing, or is held by it, is no neighbour."""
+    holds=lambda p,q:p[0]<=(q[0]+q[2])/2<=p[2] and p[1]<=(q[1]+q[3])/2<=p[3]
+    return [o for o in others if not holds(o,box) and not holds(box,o) and o[0]<=box[2]+2*SLACK and o[2]>=box[0]-2*SLACK and o[1]<=box[3]+2*SLACK and o[3]>=box[1]-2*SLACK]
 def pictures_of(stop):
     """Opens three programs of Windows, takes one picture of each and notes where everything really is. Only windows that this opened are closed again."""
     import shutil,win32api,win32gui,win32con
@@ -97,7 +101,7 @@ def pictures_of(stop):
     for folder in ("Letters","Photos"):(room/folder).mkdir(parents=True,exist_ok=True)
     for name in ("Shopping list.txt","Travel plan.txt","Recipe book.txt"):(room/name).write_text(name,encoding="utf-8")
     image=Image.new("RGB",(900,500),"white");ImageDraw.Draw(image).polygon([(450,80),(700,420),(200,420)],outline="#FF0000",width=6);image.save(room/"Shape.png")
-    targets=[];pictures={};spare=[];back=win32gui.GetForegroundWindow()
+    targets=[];pictures={};boxes={};spare=[];back=win32gui.GetForegroundWindow()
     def look(label,start,kind):
         handle,own=opened(start,kind,stop)
         if not handle:return None,[]
@@ -108,7 +112,7 @@ def pictures_of(stop):
             win32api.SetCursorPos((area[0]+(area[2]-area[0])*2//3,area[3]-60));time.sleep(1.2)
             seen=controls(handle,area);image=shot(area)
             if image is None:return None,[]
-            image.save(SET/(label+".png"));pictures[label]=image.size;return image,seen
+            image.save(SET/(label+".png"));pictures[label]=image.size;boxes[label]=[[c["box"][0]-area[0],c["box"][1]-area[1],c["box"][2]-area[0],c["box"][3]-area[1]] for c in seen];return image,seen
         finally:
             if own:win32gui.PostMessage(handle,win32con.WM_CLOSE,0,0)
             else:win32gui.SetWindowPlacement(handle,was)
@@ -149,6 +153,8 @@ def pictures_of(stop):
     for one_more in spare:add(*one_more) # Only as many as are missing.
     if win32gui.IsWindow(back):ctypes.windll.user32.SetForegroundWindow(back)
     if len(targets)<18 or len(pictures)<3:return None
+    for t in targets:
+        if t["box"]:t["beside"]=neighbours(t["box"],boxes.get(t["picture"],[]))
     data=dict(id=time.strftime("%Y%m%d-%H%M%S"),version=VERSION,area=area,targets=targets,time=time.strftime("%Y-%m-%d %H:%M"));engine.write(SET/"set.json",data);return data
 def known_set():
     data=engine.read(SET/"set.json");return data if data.get("version")==VERSION and data.get("targets") and all((SET/(t["picture"]+".png")).is_file() for t in data["targets"]) else None
@@ -166,7 +172,9 @@ def judged(reply,target,size):
     if target["box"] is None:return False,None
     if len(numbers)>=4:numbers=[(numbers[0]+numbers[2])/2,(numbers[1]+numbers[3])/2]
     x,y=numbers[0]*size[0]/1000,numbers[1]*size[1]/1000;a,b,c,d=target["box"]
-    return a-SLACK<=x<=c+SLACK and b-SLACK<=y<=d+SLACK,((x-(a+c)/2)**2+(y-(b+d)/2)**2)**.5
+    away=lambda box:max(box[0]-x,0,x-box[2])+max(box[1]-y,0,y-box[3]);far=away(target["box"])
+    # Beside the thing counts only where no other control is as near: a click there would press the neighbour.
+    return a-SLACK<=x<=c+SLACK and b-SLACK<=y<=d+SLACK and (far==0 or all(away(o)>far for o in target.get("beside",[]))),((x-(a+c)/2)**2+(y-(b+d)/2)**2)**.5
 def used():
     """The memory that is taken on each card, as its driver counts it."""
     try:text=subprocess.run(["nvidia-smi","--query-gpu=index,memory.used","--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=8,creationflags=0x08000000).stdout

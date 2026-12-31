@@ -5727,6 +5727,9 @@ Verification: source review and language validation. CheckLanguages passed. EXE 
 
 First build met CS0016 because the development executable was running. Retry with compiler-managed isolated inputs and output. Keep the application running.
 
+### Alpha.855 Vision test: a point on a neighbouring control is wrong
+2026-12-31. From alpha.854. sight.py accepted a point up to 8 pixels outside the thing even when it lay on the control next to it. Each target now keeps the boxes of the controls beside it, and the margin counts only where no other control is as near. Checked on 105 saved answers on 10 real windows: 93 were counted right before, 89 now; the four removed ones pointed at a neighbour or nearer to one. The owner's saved pictures and results stay valid: their 20 targets were asked again at 1600 and 1440 wide, 20 of 20 right, only the two drawn triangle corners used the margin and have no neighbour. Built and pushed; not installed yet, because another session is using the graphics cards and opening Studio frees them.
+
 ### Alpha.854 Studio offers the setting that stays fast when other programs are open
 2026-12-31. From alpha.853. ﻿When the best vision setting almost fills the card, the results now offer an equally accurate one with free room, wholly on the cards and at most half as slow again. The saved setting is marked in the table, used in the summary, the model list and the copied command. 10 rounds in Studio: both cards 77/23, picture 1600 wide, 200 of 200, 2.39 s. An independent code review found and this version fixes a possible endless search and a wrong offer on one-card PCs.
 
