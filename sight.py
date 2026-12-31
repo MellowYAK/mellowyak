@@ -223,10 +223,17 @@ def tight(row):
 def roomier(found):
     """The best setting once more on the chosen split of the cards, when it almost fills its own card: the layout to measure, or nothing."""
     best=next(iter(ranked(found)),None);wide=next((r for r in found if r.get("stage")=="box" and "+" in r["setup"] and r.get("ok")),None)
-    if not best or not wide or "+" in best["setup"] or not tight(best) or any(r.get("stage")=="room" for r in found):return None
+    if not best or not wide or "+" in best["setup"] or not tight(best):return None
+    tried=[r for r in found if r.get("stage")=="room"];change=dict(best["change"])
+    if tried:
+        # On two cards the numbers differ a little and a small thing can get lost: then the next wider picture that found everything is tried.
+        if len(tried)>2 or any(r.get("ok") and missed(r,max(r["hits"],best["hits"]))==0 for r in tried) or any(not r.get("ok") for r in tried):return None
+        last=max((r["change"].get("side") or 0) for r in tried);wider=sorted(r["change"]["side"] for r in found if list(r.get("change") or {})==["side"] and r.get("ok") and r["change"]["side"]>last and missed(r,max(r["hits"],best["hits"]))==0)
+        if not last or not wider:return None
+        change=dict(change,side=wider[0])
     ids=wide["setup"].split("+");total={p.split(":")[0]:int(p.rsplit(":",1)[1]) for p in str(best.get("cards") or "").split("|") if p.count(":")>1}
     share=max(5,min(95,round(100*(1-1200/max(1,best["memory"].get(ids[0],0) or total.get(ids[0],8000))))-6));rest=[max(1,round((100-share)/(len(ids)-1)))]*(len(ids)-1)
-    return wide["setup"],dict({k:v for k,v in best["layout"].items() if k!="zero"},cards=ids,split=[share]+rest)
+    layout={k:v for k,v in best["layout"].items() if k!="zero"};layout.update(change,cards=ids,split=[share]+rest);return wide["setup"],layout,change
 def placed(found):
     """Accuracy comes first, then time. Settings within one in a hundred of the same time share a place, and of these the one that takes less memory stands first."""
     good=[dict(r,tight=tight(r)) for r in found if r.get("ok")];most=max((r["hits"] for r in good),default=0);good.sort(key=lambda r:(missed(r,most),r["seconds"]));out=[]
@@ -369,10 +376,9 @@ def search(models,model,setups,passes,fresh=False,resume=False,more=False):
     if len(helped)<2:plan["total"]-=1
     say(event="eyes_helped",change=helped)
     if len(helped)>1 and one("joined",setup,dict(base,**helped),helped) is None:return end("stopped")
-    more_room=roomier(mine())
-    if more_room:
-        plan["total"]+=1;best=ranked(mine())[0]
-        if one("room",*more_room,best["change"]) is None:return end("stopped")
+    while (more_room:=roomier(mine())):
+        plan["total"]+=1
+        if one("room",*more_room) is None:return end("stopped")
     best=ranked([r for r in rows(model) if r.get("run")==run["id"]])[0]
     if one("final",best["setup"],best["layout"],best["change"],True) is None:return end("stopped")
     engine.write(RUN,{});end("done")
